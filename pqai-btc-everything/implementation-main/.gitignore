@@ -1,0 +1,10 @@
+# secrets of real locks: never commit them
+*.lock.json
+lock*.json
+*.spend.hex
+# builds
+solver/search
+solver/search_cpu
+solver/search_armsha_cpu
+verifier/target/
+__pycache__/

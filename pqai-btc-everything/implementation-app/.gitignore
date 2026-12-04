@@ -1,0 +1,18 @@
+# secrets of real locks: never commit them
+*.lock.json
+lock*.json
+*.spend.hex
+# builds
+solver/search
+solver/search_cpu
+solver/search_armsha_cpu
+solver/search_shani_cpu
+solver/search_metal
+solver/search.metallib
+solver/search.air
+solver/search_metal_src.inc
+verifier/target/
+__pycache__/
+# the explorer's index, written by python3 -m qsb2 scan
+explorer/index.json
+explorer/.index-*.json
