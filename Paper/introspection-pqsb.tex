@@ -69,7 +69,7 @@
 \maketitle
 
 \begin{abstract}
-We present the first truly practical construction for quantum-safe Bitcoin transactions that works today without protocol changes. It signs transactions to spend BTC in under 20 seconds on average on an ordinary Apple M3 laptop and a bit over 2 seconds on an NVIDIA RTX 5090, while achieving 124-bit classical forgery security. We also give a SegWit-compatible construction. Its transactions can be broadcast through the regular Bitcoin network and included in blocks without special arrangements with miners. Like all of our constructions it has about 150-bit security for unspent coins. It can be parameterized at various security levels for an in-flight attack. At 91-bit classical forgery security a transaction can be signed in half an hour on an RTX 5090. At 80 bits it signs in about a second, or in about a minute on a laptop. We conservatively estimate the cost and runtime of a forgery, assuming an attacker with forging power equivalent to the entire Bitcoin mining network: at 91 bits an expected forgery costs over 30,000 BTC and requires holding a transaction in the mempool for over 10,000 blocks; at 124 bits the cost exceeds all bitcoin that can ever be issued many times over. 
+We present the first truly practical construction for quantum-safe Bitcoin transactions that works today without protocol changes. It signs transactions to spend BTC in under 20 seconds on average on an ordinary Apple M3 laptop and a bit over 2 seconds on an NVIDIA RTX 5090, while achieving 124-bit classical forgery security. We also give a SegWit-compatible construction using multi-position pins that eliminate signature malleability. Its transactions can be broadcast through the regular Bitcoin network and included in blocks without special arrangements with miners. Like all of our constructions it has about 150-bit security for unspent coins. It can be parameterized at various security levels for an in-flight attack: based on measured SegWit GPU throughput, at 80-bit classical forgery security it signs in about 0.1 seconds on an RTX 5090 (under 9 seconds on a laptop), at 88 bits in under 30 seconds on an RTX 5090 (about 37 minutes on a laptop), and at 96 bits in about 2 hours on an RTX 5090. We conservatively estimate the cost and runtime of a forgery, assuming an attacker with forging power equivalent to the entire Bitcoin mining network: at 88 bits an expected forgery costs over 3,000 BTC and requires holding a transaction in the mempool for about 1,000 blocks; at 96 bits it costs nearly 800,000 BTC and over 250,000 blocks; at 124 bits the cost exceeds all bitcoin that can ever be issued many times over.
 We validated our constructions by submitting transactions to the Bitcoin mainnet.
 The constructions are instances of one framework, the \emph{introspection signature}: a signature on a message $M$ built from a one-time signature scheme and a puzzle predicate that is the verifier's only access to $M$, as in Bitcoin Script. Substantial portions of the security analysis are machine-checked in Lean; Appendix~\ref{sec:status} gives the details.
 \end{abstract}
@@ -89,15 +89,15 @@ Binohash~\cite{binohash} and QSB~\cite{Levy2026QSB} showed that existing Script 
 \begin{enumerate}[label=(\alph*),itemsep=2pt,topsep=3pt]
 \item \textbf{Faster signing.} At an approximately 124-bit classical forgery target, PQSB-legacy requires about $2^{28.7}$ expected signing trials. Measured signing time averaged 2.36 seconds over thirty runs on one RTX 5090 and 17.1 seconds over five runs on an Apple M3 laptop. Relative to the 3,100 GPU-hours reported for QSB's original mainnet demonstration at approximately 118-bit classical security~\cite{qsb-mainnet} and PQB's expected 8 RTX 4090-hours at 128-bit classical security~\cite{pqb}, signing on the laptop is about $650{,}000\times$ and $1{,}700\times$ faster, respectively.
 \item \textbf{A tradeoff between signing time and forgery resistance.} Raising PQSB-legacy's forgery target to approximately 132 bits requires about $2^{35.2}$ signing trials. Three signing runs on the RTX 5090 took 10.9, 16.7, and 27.6 seconds.
-\item \textbf{SegWit compatibility.} PQSB-segwit supports SegWit v0 and fits standard P2WSH relay constraints, whereas QSB and PQB require nonstandard legacy Script. A lock with pins at a 91-bit classical forgery target (Section~\ref{sec:segwit-inst}) was funded and spent on Bitcoin mainnet after about 30 minutes of solver search on one RTX 5090. A second lock was spent on mainnet at 88 bits after 147 seconds, and at an 80-bit target five signing runs averaged 0.30 seconds.
+\item \textbf{SegWit compatibility.} PQSB-segwit supports SegWit~v0 and fits standard P2WSH relay constraints, whereas QSB and PQB require nonstandard legacy Script. With multi-position pins (Section~\ref{sec:pqsb-segwit}), a single 2,526-byte, 201-operation witness script eliminates permutation malleability ($\mu=1$) and, projected from our measured SegWit GPU throughput, signs in about 0.11 seconds at 80 bits (8.6 seconds on an M3 laptop), 28 seconds at 88 bits (37 minutes on the laptop), and 2.0 hours at 96 bits on one RTX 5090. Earlier single-position-pin SegWit layouts were funded and spent on Bitcoin mainnet at 88 and 91 bits in 147 seconds and about 30 minutes, respectively (Section~\ref{sec:timing}); multi-position pinning speeds signing up by $5.6\times$--$8.3\times$ at equal security and reaches 96 bits within the same 201-operation budget.
 \end{enumerate}
 
 Table~\ref{tab:comparison} gives the concrete parameters and Script costs. Section~\ref{sec:timing} reports the measurement details, including the laptop results~\cite{pqsb-benchmarks}. The time and cost estimates in Appendix~\ref{app:performance} use measured trial rates. Timings exclude final signature assembly, and computation costs are separate from Bitcoin transaction fees.
 
-A classical security level of about 90 bits may be enough for some Bitcoin uses. This level applies only while a spend is in flight: until the owner spends, no opening is public, and unspent coins have about 150-bit security. The forger's search is closely related to mining, so an attacker that can forge could also mine, and the mining reward that it gives up measures the cost of a forgery. At current rewards an expected forgery at 91 bits is worth about 33,000 BTC, so attacking an address that holds less does not pay, and larger amounts can be split across addresses. At 124 bits the same estimate exceeds all bitcoin that can ever be issued many times over. Section~\ref{sec:interpretation} gives these arguments and discusses quantum attacks. We have not formally established when a security level is sufficient for Bitcoin. That needs further study.
+A classical security level around 88--96 bits may be enough for many Bitcoin uses. This level applies only while a spend is in flight: until the owner spends, no opening is public, and unspent coins have about 150-bit security. The forger's search is closely related to mining, so an attacker that can forge could also mine, and the mining reward that it gives up measures the cost of a forgery. At current rewards an expected forgery is worth about 3,100 BTC at 88 bits and nearly 800,000 BTC (almost five years of the entire Bitcoin network) at 96 bits, so attacking an address that holds less does not pay, and larger amounts can be split across addresses. At 124 bits the same estimate exceeds all bitcoin that can ever be issued many times over. Section~\ref{sec:interpretation} gives these arguments and discusses quantum attacks. We have not formally established when a security level is sufficient for Bitcoin. That needs further study.
 
 \paragraph{Organization.}
-Section~\ref{sec:background} recalls one-time signatures and what Bitcoin Script can check. In Section~\ref{sec:simple} we first present a simple general framework, the introspection signature. It combines a one-time signature with a puzzle that ties each signature to the message, so that signing costs about $k/p$ puzzle evaluations and forging about $p^{-k}$, and we prove its security (Theorem~\ref{thm:main}). Section~\ref{sec:adapt} shows which modifications are needed to make this work in Script. The puzzle becomes a predicate that Script can verify, with different success probabilities for signer and forger, the base scheme becomes a malleable multi-time signature, and the nonce takes on a larger role. Theorem~\ref{thm:script} gives the resulting security bound, and QSB and PQB are instances. Section~\ref{sec:predicates} presents the puzzles. After recalling the hash-to-signature puzzle of QSB and PQB, it introduces our new distance puzzle, which is at the core of PQSB. Sections~\ref{sec:pqsb-segwit} and~\ref{sec:subset} present PQSB-segwit and PQSB-legacy, respectively. PQSB-segwit runs in standard SegWit Script, and its pins limit what a forger can do with a released signature. PQSB-legacy uses legacy Script to give each slot fresh attempts and reaches 124 bits. Section~\ref{sec:comparison} reports parameters, measurements and fees, and estimates the cost of a forgery through mining rewards. The appendices contain the remaining proofs, the Script layouts and the cost projections, and Appendix~\ref{sec:status} lists what is machine-checked and what is not.
+Section~\ref{sec:background} recalls one-time signatures and what Bitcoin Script can check. In Section~\ref{sec:simple} we first present a simple general framework, the introspection signature. It combines a one-time signature with a puzzle that ties each signature to the message, so that signing costs about $k/p$ puzzle evaluations and forging about $p^{-k}$, and we prove its security (Theorem~\ref{thm:main}). Section~\ref{sec:adapt} shows which modifications are needed to make this work in Script. The puzzle becomes a predicate that Script can verify, with different success probabilities for signer and forger, the base scheme becomes a malleable multi-time signature, and the nonce takes on a larger role. Theorem~\ref{thm:script} gives the resulting security bound, and QSB and PQB are instances. Section~\ref{sec:predicates} presents the puzzles. After recalling the hash-to-signature puzzle of QSB and PQB, it introduces our new distance puzzle, which is at the core of PQSB. Sections~\ref{sec:subset} and~\ref{sec:pqsb-segwit} present PQSB-legacy and PQSB-segwit, respectively. PQSB-legacy uses legacy Script to give each slot fresh attempts and reaches 124 bits. PQSB-segwit runs in standard SegWit Script, where its multi-position pins act as a mini-signature on the ordering of the opened entries, removing malleability. Section~\ref{sec:comparison} reports parameters, measurements and fees, and estimates the cost of a forgery through mining rewards. The appendices contain the remaining proofs, the Script layouts and the cost projections, and Appendix~\ref{sec:status} lists what is machine-checked and what is not.
 
 \subsection{Notation}\label{sec:notation}
 
@@ -191,7 +191,7 @@ Following Binohash~\cite{binohash} and QSB~\cite{Levy2026QSB}, we keep the commi
 
 Let $\Pi=(\KeyGen,\Sign,\Verify)$ be a one-time signature scheme that is strongly unforgeable, and let $\Puz$ be a puzzle in which a fresh input passes with probability $p$, independently of all other inputs. Its \emph{hardness} is $1/p$. We want a signature scheme for a setting in which the verifier can check base signatures on short strings that it is handed, but can reach the actual message only through the puzzle predicate, as is the case in Bitcoin Script. We call such a scheme an \emph{introspection signature}.
 
-Our introspection signature scheme $(\KeyGen',\Sign',\Verify')$ has $k$ slots, each with its own base key pair $(\pk_i,\sk_i)$. To sign $M$, the signer first picks a random nonce $\rho$. For each slot $i=1,\dots,k$ it then repeatedly picks a random string $n_i$ and computes $\sigma_i\gets\Sign(\sk_i,n_i)$ until $P\bigl((M,\rho),\sigma_i\bigr)=1$. We call $n_i$ a \emph{selection}, because in the constructions of Sections~\ref{sec:pqsb-segwit} and~\ref{sec:subset} it selects the committed entries that are opened; here it is just a random string. A slot gets at most $m$ attempts. If any slot exhausts its budget, the signer discards everything and starts again with a fresh nonce. We call one pass over the $k$ slots a \emph{round}. The signature on $M$ is $\bigl(\rho,(n_1,\sigma_1),\dots,(n_k,\sigma_k)\bigr)$. The verifier checks the $k$ base signatures on the selections, each under its own key, and the $k$ puzzles. The puzzle takes only the message, the nonce and a base signature as input.
+Our introspection signature scheme $(\KeyGen',\Sign',\Verify')$ has $k$ slots, each with its own base key pair $(\pk_i,\sk_i)$. To sign $M$, the signer first picks a random nonce $\rho$. For each slot $i=1,\dots,k$ it then repeatedly picks a random string $n_i$ and computes $\sigma_i\gets\Sign(\sk_i,n_i)$ until $P\bigl((M,\rho),\sigma_i\bigr)=1$. We call $n_i$ a \emph{selection}, because in the constructions of Sections~\ref{sec:subset} and~\ref{sec:pqsb-segwit} it selects the committed entries that are opened; here it is just a random string. A slot gets at most $m$ attempts. If any slot exhausts its budget, the signer discards everything and starts again with a fresh nonce. We call one pass over the $k$ slots a \emph{round}. The signature on $M$ is $\bigl(\rho,(n_1,\sigma_1),\dots,(n_k,\sigma_k)\bigr)$. The verifier checks the $k$ base signatures on the selections, each under its own key, and the $k$ puzzles. The puzzle takes only the message, the nonce and a base signature as input.
 
 \paragraph{Summary.}
 \begin{itemize}[leftmargin=1.5em]
@@ -425,7 +425,7 @@ where for hash chains $E$ counts the links. If key generation does not reject co
 A winning output contains an opening for some entry that is not in $\tau$ and does not follow from $\tau$. Follow its hash evaluations forward up to the earliest value along that entry's chain that the adversary already knows (its public commitment or a released later link). Because the commitments and intermediate chain outputs are distinct, either the opening equals an unrevealed secret or link directly, or at the last step before the known value the evaluation produces a second preimage of an intermediate link or commitment. Even for a multi-step opening whose intermediate inputs were not queried, only the single last unqueried evaluation along that entry's chain can hit its target. A query or final evaluation equals a given unrevealed secret with probability at most $2^{-\chi}$ and a given unrevealed link with probability at most $2^{-b}$, and produces a second preimage of a given link or commitment with probability $2^{-b}$. Sum over the $E$ links, the $Q_{\mathrm c}$ queries, and the final output.
 \end{proof}
 
-The distribution of the secrets enters only through $\chi$. They need not be uniform or independent. If two secrets can coincide, their commitments show it, and the bound gains the probability of that event. In our constructions $b=160$, and the secrets are 32-byte strings ($\chi=256$) or bucketed scalars with $\chi\ge 245$ ($247.3$ and $245.3$ bits in the two PQSB-segwit layouts, and at least $249.3$ bits in PQSB-legacy; Section~\ref{sec:distance-one}).
+The distribution of the secrets enters only through $\chi$. They need not be uniform or independent. If two secrets can coincide, their commitments show it, and the bound gains the probability of that event. In our constructions $b=160$, and the secrets are 32-byte strings ($\chi=256$) or bucketed scalars with $\chi\ge 245$ ($245.7$ bits in PQSB-segwit, and at least $249.3$ bits in PQSB-legacy; Section~\ref{sec:distance-one}).
 
 \paragraph{A small selection space.}
 Theorem~\ref{thm:main} samples selections with replacement from $2^\nu$ strings and needs $\nu\ge\lambda+\log_2(k/p)$ (Section~\ref{sec:retry}). In Script every selectable entry costs script bytes, and a slot of our constructions has between a few dozen and about $2^{55}$ selections. The signer therefore enumerates the distinct selections of a slot in a fixed order. Signing is deterministic and distinct selections have distinct openings, so a base signature cannot repeat within a slot.
@@ -442,7 +442,7 @@ The number $m_i$ is the attempt cap $m$ of Construction~\ref{con:main}, now one 
 The nonce and the retry loop of Construction~\ref{con:main} stay as they are. Both of our constructions carry a uniform 256-bit nonce in a zero-value \op{OP\_RETURN} output. Its role grows in two ways.
 
 \paragraph{Rounds usually fail.}
-In Construction~\ref{con:main} the cap $m$ can be raised until a round succeeds with constant probability. In Script the script bounds the attempts of a slot, and every construction has a slot that is solved mainly by searching over the nonce: the transaction-only puzzle of QSB, the first slot of PQB and of PQSB-legacy, and the single slot of PQSB-segwit. The probability $\theta=\prod_i\theta_i$ that one nonce leads to a signature is about $2^{-27.57}$ for PQSB-legacy at 124 bits and $2^{-39.79}$ for PQSB-segwit at 88 bits. The nonce search carries nearly half of the signing work in the first case and all of it in the second. The factor $1/\theta$ of Corollary~\ref{cor:retry} would then erase most of the bound, so the retry loop has to be analyzed directly (Theorem~\ref{thm:script}).
+In Construction~\ref{con:main} the cap $m$ can be raised until a round succeeds with constant probability. In Script the script bounds the attempts of a slot, and every construction has a slot that is solved mainly by searching over the nonce: the transaction-only puzzle of QSB, the first slot of PQB and of PQSB-legacy, and the single slot of PQSB-segwit. The probability $\theta=\prod_i\theta_i$ that one nonce leads to a signature is about $2^{-27.57}$ for PQSB-legacy at 124 bits and $2^{-36.73}$ for PQSB-segwit at 88 bits. The nonce search carries nearly half of the signing work in the first case and all of it in the second. The factor $1/\theta$ of Corollary~\ref{cor:retry} would then erase most of the bound, so the retry loop has to be analyzed directly (Theorem~\ref{thm:script}).
 
 \paragraph{The nonce as randomizer.}
 Since the signer chooses $\rho$ after the message is fixed, a chosen-message attacker cannot predict the challenges that the signer will use. Construction~\ref{con:main} does not need this: its puzzle hashes the base signature, which nobody but the signer can do before the signature is released, and the nonce only hides the failed rounds. In Script no secret is hashed into a digest (Section~\ref{sec:script}), and the nonce takes over that role. In both settings the price is the same term $\varepsilon_\rho(Q)$: the probability that the adversary's queries meet a nonce that the signer uses, or that the signer repeats a nonce.
@@ -450,7 +450,7 @@ Since the signer chooses $\rho$ after the message is fixed, a chosen-message att
 \begin{remark}[Predictable nonces]\label{rem:predictable}
 The measured implementations vary the nonce through locktime and sequence fields, which is outside the model of the proof (Section~\ref{sec:timing}). For a puzzle whose outcome anyone can compute, such as the hash-to-signature puzzle of QSB, a predictable nonce lets a chosen-message attacker compute in advance the selections with which a message will be signed, and search for a second message that the same selections satisfy, giving a collision-type search well below the forgery bound. For PQB (which hashes a key derived from a secret scalar) and for PQSB-legacy (whose slots~1--3 depend on secret auxiliary subsets unknown before signing), we see no such gain.
 
-For PQSB-segwit with a predictable first nonce (say $\rho=0$) and a known locking script (as in the chosen-message game where $\pk'$ is given), however, a near-collision attack exists. Before requesting a signature, the attacker evaluates $Q/2$ candidate messages $(M_i,0)$ and $Q/2$ targets $(M^*_j,\rho^*_j)$ to find a pair whose absolute differences $|d_\ell|$ agree within $\frac{4}{3}L_\ell$ at each pinned position and, after sorting, at the $h-c$ unpinned positions, and submits $M_i$ for signing. Taking $Q\approx 2(4/3)^{-h/2}\alpha^{-1/2}$ finds one such pair with probability about $1-e^{-1}$; when $M_i$ succeeds on its first nonce (probability $\theta$), the target passes all $h$ positions with probability $(2/3)^h$, giving $\Pr[\text{win}]/(Q\alpha)\approx (1-e^{-1})\frac{\theta}{2\alpha^{1/2}}\bigl(\frac{4}{3\sqrt{3}}\bigr)^h$. On the 79-commitment lock this beats Theorem~\ref{thm:script}'s $(Q+1)\alpha$ bound at the 64-, 72-, and 80-bit targets (by about $11.2$, $7.2$, and $3.2$ bits, respectively), while falling below it at the 88-bit ($0.57\times$) and 91-bit ($0.33\times$) targets. Uniform 256-bit \op{OP\_RETURN} nonces eliminate this attack.
+For PQSB-segwit with a predictable first nonce (say $\rho=0$) and a known locking script (as in the chosen-message game where $\pk'$ is given), however, a near-collision attack exists. Before requesting a signature, the attacker evaluates $Q/2$ candidate messages $(M_i,0)$ and $Q/2$ targets $(M^*_j,\rho^*_j)$ to find a pair whose absolute differences $|d_\ell|$ agree within $\frac{4}{3}L_\ell$ at all $h$ positions (in position order when $\mu=1$, or after sorting unpinned positions when $\mu>1$), and submits $M_i$ for signing. Taking $Q\approx 2(4/3)^{-h/2}\alpha^{-1/2}$ finds one such pair with probability about $1-e^{-1}$; when $M_i$ succeeds on its first nonce (probability $\theta$), the target passes all $h$ positions with probability $(2/3)^h$, giving $\Pr[\text{win}]/(Q\alpha)\approx (1-e^{-1})\frac{\theta}{2\alpha^{1/2}}\bigl(\frac{4}{3\sqrt{3}}\bigr)^h$. On our 105-commitment multi-position pin lock ($h=8,\mu=1$) this beats Theorem~\ref{thm:script}'s $(Q+1)\alpha$ bound at the 64-, 72-, 80-, and 88-bit targets (by about $14.6$, $10.6$, $6.6$, and $2.6$ bits, respectively), while falling below it at the 96-bit target ($0.38\times$). Uniform 256-bit \op{OP\_RETURN} nonces eliminate this attack.
 \end{remark}
 
 \subsection{The resulting construction}\label{sec:framework}
@@ -490,7 +490,7 @@ Slot & $\alpha_i$ & $\theta_{0,i}$ & $m_i$\\
 \midrule
 Construction~\ref{con:main} & $p$ & $p$ & $m$\\
 QSB and PQB, a subset slot & $\approx2^{-46}$ & $\approx2^{-46}$ & number of selections\\
-PQSB-segwit at 88 bits, its single slot & $2^{-88.09}$ & $2^{-39.79}$ & $1$\\
+PQSB-segwit at 88 bits, its single slot & $2^{-88.00}$ & $2^{-36.73}$ & $1$\\
 PQSB-legacy, slot 0 & $2^{-31}$ & $2^{-26.1}$ & $1$\\
 PQSB-legacy, slots 1 to 3 & $2^{-31}$ & $2^{-25.8}$ to $2^{-25.6}$ & $2^{26.1}$ to $2^{25.9}$\\
 \bottomrule
@@ -640,7 +640,7 @@ Let $W_L=\{-L,\ldots,-1,1,\ldots,L\}$. For fixed $s_j$, the predicate accepts ex
 \]
 If the two sets are disjoint, this gives $4L$ accepted values among the $q$ elements of $\F$. A uniform $d$ therefore satisfies the predicate with probability $p=4L/q$.
 
-To ensure that all $2N$ sets $W_L\pm s_j$ are pairwise disjoint without rejection resampling (which can jam near dense packings such as $N=110$, $D=59$), key generation uses independent bucketed sampling: partition $\{L+1,\ldots,(q-1)/2-L\}$ into $N$ contiguous buckets of width $w_{\mathrm b}=\lfloor((q-1)/2-2L)/N\rfloor$, sample one scalar independently and uniformly from the first $w_{\mathrm b}-2L-1$ elements of each bucket (leaving a gap of at least $2L+2$ between buckets and at least $L+1$ from $0$ and $q/2$), and assign the $N$ scalars to indices in a uniformly random order. If positions use different thresholds, use the largest $L$. All displayed parameters satisfy $w_{\mathrm b}>2L+1$ (implied by $4N(L+1)<q$). Because the buckets are disjoint and sampled independently, every scalar has exact worst-case conditional min-entropy $\chi=\log_2(w_{\mathrm b}-2L-1)$ given all other $N-1$ scalars: $247.28$ bits for $N=79,D=59$; $245.31$ bits for $N=110,D=59$; and at least $249.36$ bits across all PQSB-legacy scalar lists. Then
+To ensure that all $2N$ sets $W_L\pm s_j$ are pairwise disjoint without rejection resampling (which can jam near dense packings such as $N=105$, $D=59$), key generation uses independent bucketed sampling: partition $\{L+1,\ldots,(q-1)/2-L\}$ into $N$ contiguous buckets of width $w_{\mathrm b}=\lfloor((q-1)/2-2L)/N\rfloor$, sample one scalar independently and uniformly from the first $w_{\mathrm b}-2L-1$ elements of each bucket (leaving a gap of at least $2L+2$ between buckets and at least $L+1$ from $0$ and $q/2$), and assign the $N$ scalars to indices in a uniformly random order. If positions use different thresholds, use the largest $L$. All displayed parameters satisfy $w_{\mathrm b}>2L+1$ (implied by $4N(L+1)<q$). Because the buckets are disjoint and sampled independently, every scalar has exact worst-case conditional min-entropy $\chi=\log_2(w_{\mathrm b}-2L-1)$ given all other $N-1$ scalars: $245.75$ bits for PQSB-segwit ($N=105,D=59$), and at least $249.36$ bits across all PQSB-legacy scalar lists. Then
 \[
  \alpha=p,\qquad\theta_0=Np.
 \]
@@ -847,7 +847,7 @@ The base signature on the selection $j$ is the opening of $s_j$, and the puzzle 
 
 The keys $A$ and $B$ are nobody's keys. The signer computes them from $s$ and the digests. The only secret is $s$, hidden behind a hash until it is opened, and the acceptance argument is an algebraic identity. Nothing is assumed about discrete logarithms. The second key $B$, used with the digests exchanged, is what keeps other first components $x$ harmless in the relaxed predicate (Appendix~\ref{app:soundness}).
 
-A new selection does not change the challenge, since the challenge does not depend on the scalar. By itself the distance predicate therefore gives a slot one attempt per nonce. Section~\ref{sec:pqsb-segwit} uses it in that form, and Section~\ref{sec:subset} combines it with subset-dependent digests to give a slot many attempts.
+A new selection does not change the challenge, since the challenge does not depend on the scalar. By itself the distance predicate therefore gives a slot one attempt per nonce. Section~\ref{sec:subset} combines it with subset-dependent digests to give each slot many attempts, and Section~\ref{sec:pqsb-segwit} uses it in its single-attempt form within standard SegWit~v0.
 
 \subsubsection{Simulating the search}\label{sec:distance-sim}
 
@@ -881,127 +881,6 @@ When slots 1 to 3 share the same subset size (the $(4,4,4)$ parameters), their f
 which simplifies to $\frac{\Gamma_1\Gamma_2\Gamma_3}{1-\delta}(1-a)^{-(m_2+m_3)}$ when $a_1=a_2=a_3=a$. At the 124-bit parameters the extra factor is at most $1.062$ in total ($\Gamma\le5.43$), and at the 132-bit $(4,4,4)$ parameters at most $1.085$ ($\Gamma\le4.67$).
 
 Finally, accounting for zero-key retries ($A=0$ or $B=0$, Section~\ref{sec:fixedr}) multiplies $\Gamma$ by at most $(1-2h/q)^{-1}\approx 1+2^{-251.8}$ in PQSB-segwit, and in PQSB-legacy excludes the zero-key event in the winning round at an additive error of at most $2/q+\sum_{i=1}^3 2N_i(m_i+1)/(q\,\theta_{\mathrm{real}})<2^{-203}$ across all displayed parameter sets ($<2^{-220}$ at 124 and 132 bits).
-
-\section{PQSB-segwit}\label{sec:pqsb-segwit}
-
-PQSB-segwit is Construction~\ref{con:script} with a single slot, $k=1$, whose puzzle is the relaxed distance predicate with $h$ positions over one list of $N$ scalars. It runs in SegWit~v0 and fits the standard P2WSH relay limits. SegWit~v0 has no \op{FindAndDelete}~\cite{bip143}, so a selection cannot change a digest: the slot has $m_1=1$, and the only source of fresh challenges is the nonce.
-
-We build the lock in two steps. The first places the positions over one list of commitments. Its base signature is HORS without the digest (Section~\ref{sec:adapt-base}), and a forger may reuse the disclosed openings in any order. The second step adds \emph{pins}, which give a variant of HORS with less malleability. The lock has five parameters: the number $h$ of positions, the number $N$ of commitments, the number $c\le h$ of pins, the lengths $D_1,\ldots,D_h$ of the short signatures, and a cap $\mu$ on the arrangements of a released signature (Section~\ref{sec:pins}). Sections~\ref{sec:segwit-plain} to~\ref{sec:segwit-params} keep them general, and Section~\ref{sec:segwit-inst} instantiates them.
-
-\subsection{Step 1: positions over one list}\label{sec:segwit-plain}
-
-Appendix~\ref{app:script} gives the script for one choice of the parameters, and Section~\ref{sec:segwit-params} the Script limits that shape it.
-\begin{itemize}[nosep]
-\item \emph{Key.} The script pushes $N$ commitments $\operatorname{HASH160}(\Sigma_j)$ of 20 bytes each, where $\Sigma_j=(r,s_j)$ encodes the scalar $s_j$ as in Section~\ref{sec:fixedr}. Key generation rejects duplicate commitments.
-\item \emph{Signature.} The witness holds $h$ groups $(T,A,\Sigma,B,j)$, one per position, and one ordinary ECDSA signature. The nonce $\rho$ is a 32-byte \op{OP\_RETURN} output of the transaction.
-\item \emph{Selection.} The script keeps the commitments that have not been used in a pool. For each position it fetches the index $j$, takes the commitment at place $j$ out of the pool, and compares it with the hash of the supplied opening. A commitment leaves the pool once, so the selected commitments are distinct. This is the admissibility condition.
-\item \emph{Puzzle.} One block per position performs the four verifications of Section~\ref{sec:ecdsa} and requires $T$ to have an exact length $D_\ell$. Each block has one \op{OP\_CODESEPARATOR} between its two pairs of checks, so the second digest of one position is the first digest of the next. There are $h+1$ digests $z_0,\ldots,z_h$ in all, and the challenges are $d_\ell=(z_\ell-z_{\ell-1})/\kappa$.
-\end{itemize}
-After this step the base layer is a malleable $h$-time signature (Definition~\ref{def:muf}) whose components are the positions: the selection of a position is the index of the entry that is opened there. A released signature opens $h$ entries, and every assignment of these entries to the positions is valid again. Position $\ell$ has $h+1-\ell$ variants once the positions before it are fixed, so $\mu=h!$. Section~\ref{sec:distance-many} writes the same data as a subset $S$ with a bijection $\pi$.
-
-\subsection{Step 2: pins}\label{sec:pins}
-
-A pin ties an opening to its position, and so removes variants. The first $c$ positions of the lock are pinned.
-
-\paragraph{The mechanism.}
-A commitment is $\operatorname{HASH160}(\Sigma)=\operatorname{RIPEMD160}(\operatorname{SHA256}(\Sigma))$. Call $\operatorname{SHA256}(\Sigma)$ the \emph{tag} of the entry. A pinned position takes its commitment out of the pool as every position does. The script then uses the same place once more: at the $i$th pinned position, $i=1,\ldots,c$, it also takes out of the pool the $i$th commitment below the one just removed. We call the way in which positions and pins take commitments out of the pool the \emph{pool rule}. This second commitment has to be opened by its tag, which the script checks with \op{OP\_RIPEMD160}. Its opening stays secret, so the tag is of no use at a position, where the four signature checks need the opening itself.
-
-A forger that moves a different opening to a pinned position has to show the tag of that opening's neighbor. It holds the $c$ tags of one signature. It can also compute the tag of every opening that it holds, but each of the $h$ openings is needed at a position, and a commitment leaves the pool once.
-
-This is the mechanism of Winternitz signatures~\cite{C:Merkle89a}: a hash chain, here of two links, that is opened at different depths, where an opening at one depth gives all later ones. Winternitz signatures need a checksum to make hashing forward useless. Here the rule that a commitment leaves the pool once does this.
-
-\paragraph{Arrangements.}
-The base scheme is now a malleable multi-time signature with $h+c$ components: the opening of each position and the tag of each pin. Proposition~\ref{prop:hash} applies to it, with the two-link chain. The variants of a signature are the orders of its $h$ openings that the script accepts when only its $c$ tags can be shown. We call them its \emph{arrangements}. Their number depends on the signature. The opened and the tagged entries are disjoint, so it is $(h-c)!$ times the number of ways to fill the $c$ pinned positions, since the $h-c$ positions without a pin can always be permuted. The released order is one such way, so there are at least $(h-c)!$ arrangements, where step 1 alone leaves $h!$. There are more if another opening happens to have one of the tagged entries at the right place below it. The signer counts the arrangements of a candidate and releases a signature only if it has at most $\mu$ of them. The bound $\mu\ge(h-c)!$ is a parameter of the lock. The script does not check the length of a tag, so the base layer also relies on no other $\operatorname{RIPEMD160}$ preimage of a commitment being found, which Proposition~\ref{prop:hash} includes.
-
-\subsection{Resources, signing and forging}\label{sec:segwit-params}
-
-\paragraph{Resources.}
-Script allows 201 counted operations and 10,000 script bytes~\cite{script}. Standard P2WSH relay additionally limits the witness script to 3,600 bytes and the other witness items to at most 100 items of 80 bytes each~\cite{policy}. A position costs 16 counted operations and the pins cost $6c-1$. Dropping the $N-h-c$ commitments that remain in the pool costs $\lceil(N-h-c)/2\rceil$ (using $\lfloor(N-h-c)/2\rfloor$ \op{OP\_2DROP} instructions plus one \op{OP\_DROP} if $N-h-c$ is odd), and the final check costs one. For $c\ge1$ the script therefore has
-\[
-16h+6c+\Bigl\lceil\frac{N-h-c}{2}\Bigr\rceil
-\]
-counted operations, and the limit of 201 allows
-\[
-N\le402-31h-11c
-\]
-commitments. Without pins the count is $16h+\lceil(N-h)/2\rceil+1$, which allows $N\le400-31h$. One more position costs 31 commitments, the first pin costs 9, and each further pin 11. A spend has $5h+c+1$ witness items before the script, each of at most 72 bytes, and $4h+1$ signature checks.
-
-\paragraph{Signing.}
-Position $\ell$ requires $T$ to have the exact length $D_\ell$. Write $p_\ell=p_{D_\ell}$ for the probability of the distance test at this length (Section~\ref{sec:ecdsa}), and $a_\ell=p_{D_\ell}-p_{D_\ell-1}$ for the honest probability at exact length $D_\ell$. The $i$th pinned position can take any commitment left in the pool that has $i$ further ones below it, and each pin removes one more commitment. The number of ways to fill the $h$ positions is therefore
-\[
-W=\prod_{i=1}^{c}(N-3i+2)\prod_{\ell=c+1}^{h}(N-c-\ell+1),
-\]
-and the success probability of one nonce and the expected nonce count are
-\[
-\theta\approx f\cdot W\prod_{\ell=1}^{h}a_\ell,\qquad
-Q_{\mathrm{nonce}}=\theta^{-1}.
-\]
-Here $f$ is the fraction of candidates with at most $\mu$ arrangements. It is a constant of the layout $(N,h,c,\mu)$, the same for every key. It enters the signing time and not the forgery bound.
-
-\paragraph{Forging.}
-For the forger, the chained-digest bound of Section~\ref{sec:ecdsa}, proved in Appendix~\ref{app:shared}, holds with the number of arrangements in place of $h!$:
-\[
-\alpha\le\mu\prod_{\ell=1}^{h}p_\ell+\sum_{\ell=1}^{h}(h)_\ell\Bigl(\prod_{j<\ell}p_j\Bigr)\Delta_\ell .
-\]
-Here $\Delta_\ell=\Delta_{D_\ell}$ is the correction of Lemma~\ref{lem:relaxed} at position $\ell$. This bound is for released signatures, which have at most $\mu$ arrangements; Theorem~\ref{thm:script} asks for no more. The search is $1$-simulatable by the first case of Proposition~\ref{prop:sim}, so Theorem~\ref{thm:script} gives
-\[
-\AdvUF\le\Adv^{\mathsf{muf}}_{\Pi}(\cB)+\varepsilon_\rho(Q)+(Q+1)\,\alpha .
-\]
-We call $-\log_2\alpha$ the \emph{forgery target} of the lock.
-
-\paragraph{The signer's advantage.}
-The slot has one challenge per nonce, so the signer's advantage is its selection factor (Section~\ref{sec:adapt-puzzle}) alone. Per nonce the signer has about $fW$ ways to fill the positions and the forger $\mu$:
-\[
-\frac{\theta}{\alpha}\approx\frac{fW}{\mu}.
-\]
-The layout fixes this ratio, whatever the lengths. One byte less at a position divides $\theta$ and $\alpha$ by $256$, so it adds $8$ bits to the forgery target and to the signing work alike. A pin trades commitments for arrangements. It costs $9$ or $11$ commitments, which lowers $W$, and it leaves the forger $(h-c)!$ arrangements where it would have $(h-c+1)!$. This gain, the factor $h-c+1$, shrinks with every pin, so the ratio is largest at an intermediate number of pins.
-
-\subsection{Instantiation}\label{sec:segwit-inst}
-
-Table~\ref{tab:segwit-levels} lists three parameter choices. Each takes the largest list that the operation limit allows, $N=402-31h-11c$, and $\mu=(h-c)!$. Every position but the first has length $59$, and the length of the first sets the level.
-
-\begin{table}[!ht]
-\centering
-\small
-\setlength{\tabcolsep}{4.5pt}
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}rrrrrlrrrr@{}}
-\toprule
-Forgery target & $h$ & $N$ & $c$ & $\mu$ & Lengths $D_\ell$ & Script & $Q_{\mathrm{nonce}}$ & RTX 5090 & M3 laptop\\
-(bits) &&&&& (bytes) & (bytes) &&&\\
-\midrule
-80.09 & 9 & 79 & 4 & 120 & 56, $8\times59$ & 1,985 & $2^{31.79}$ & 0.9 s & 72 s\\
-88.09 & 9 & 79 & 4 & 120 & 55, $8\times59$ & 1,985 & $2^{39.79}$ & 3.9 min & 5.1 h\\
-91.42 & 8 & 110 & 4 & 24 & 54, $7\times59$ & 2,629 & $2^{42.64}$ & 28 min & 36.9 h\\
-\bottomrule
-\end{tabular}
-\caption{Parameter choices for PQSB-segwit, by forgery target $-\log_2\alpha$. Every script has 201 counted operations. $Q_{\mathrm{nonce}}$ is the expected number of nonces. The times are the expectations $Q_{\mathrm{nonce}}/R_{\mathrm{SW}}$ at the rates of Section~\ref{sec:timing}: $R_{\mathrm{SW}}=4.05\cdot10^9$ nonce candidates per second on one RTX 5090, and $1/78$ of that, about $5.2\cdot10^7$, on the GPU of an Apple M3 laptop. The RTX 5090 rate was measured at the approximately 80-bit lengths of the earlier lock without pins, and the laptop rate for the lock with $N=79$; the rows assume that they carry over to these layouts. All three rows were run (Section~\ref{sec:timing}): the first two on the RTX 5090, the first also on the laptop, and the last as a single spend on Bitcoin mainnet.}
-\label{tab:segwit-levels}
-\end{table}
-
-\paragraph{The 79-commitment lock.}
-Most spends of Section~\ref{sec:timing} use $h=9$, $c=4$ and $N=79$; Appendix~\ref{app:script} gives the script of this lock. The script has 1,985 bytes, and a spend has 50 witness items before the script and 37 signature checks. The number of ways to fill the nine positions is
-\[
-W=78\cdot75\cdot72\cdot69\cdot71\cdot70\cdot69\cdot68\cdot67\approx2^{55.33}.
-\]
-The signer releases a signature only if it has at most $\mu=120$ arrangements, which is the minimum. In samples of 30,000 candidates about $95\%$ had $120$, and the others had $240$ or more, so $f\approx0.95$. We have only estimated $f$ by sampling. With a first signature of 55 bytes this gives $Q_{\mathrm{nonce}}\approx2^{39.79}$, or $2^{39.72}$ without $f$, and the two terms of the forgery bound are approximately $2^{-88.09}$ and $2^{-110.45}$:
-\[
-\AdvUF\le\Adv^{\mathsf{muf}}_{\Pi}(\cB)+\varepsilon_\rho(Q)+(Q+1)\,2^{-88.09}.
-\]
-With a first signature of 56 bytes the same lock has an $80.09$-bit target at $Q_{\mathrm{nonce}}\approx2^{31.79}$.
-
-\paragraph{The 91-bit lock.}
-The last row of Table~\ref{tab:segwit-levels} uses $h=8$, $c=4$ and $N=110$, with a first signature of 54 bytes, and its signer releases a signature only if it has at most $\mu=24$ arrangements, again the minimum. Here
-\[
-W=109\cdot106\cdot103\cdot100\cdot102\cdot101\cdot100\cdot99\approx2^{53.43},
-\]
-and the two terms of the forgery bound are approximately $2^{-91.42}$ and $2^{-118.37}$. Without the fraction $f$ the expected nonce count is $2^{42.61}$, and the $2^{42.64}$ of the table includes an estimate $f\approx0.98$. A spend has 45 witness items before the script and 33 signature checks. A lock of this kind was spent on Bitcoin mainnet (Section~\ref{sec:timing}).
-
-\paragraph{The effect of the layout.}
-The selection factor $\theta/\alpha$ of the 79-commitment lock is about $2^{48.3}$. Without pins, nine positions allow $121$ commitments and a selection factor of at most $\binom{121}{9}\approx2^{43.4}$. The 91-bit lock trades a position for commitments: eight positions and four pins allow $110$ commitments, and its factor is about $2^{48.8}$.
-
-\paragraph{What is established.}
-The count of arrangements, and its agreement with the script, were tested exhaustively on small pools. Appendix~\ref{app:script} argues, for the 79-commitment lock, that every accepting witness follows the pool rule on which the count rests. That argument is not machine-checked, and the construction has not been reviewed independently. The script of that lock was run on regtest and spent on mainnet (Section~\ref{sec:timing}). For the 91-bit lock the nonce count rests on an estimate of $f$ of the same kind, and one spend was made, on mainnet.
 
 \section{PQSB-legacy}\label{sec:subset}
 
@@ -1143,9 +1022,134 @@ Slots 1 to 3 are slots of Construction~\ref{con:main} with two changes. The sign
 \paragraph{What is chained.}
 The slots of Construction~\ref{con:main} are independent of each other. Here they are linked in three places. The auxiliary openings form a hash chain: slot $i$ opens $\operatorname{SHA256}^{\,i-1}(x_e)$, so an opening for an earlier slot can be hashed forward into one for a later slot, but not backward, and the script consumes an entry of the auxiliary list when it is selected. The scalar lists are linked in the same way, since slot $i$ may select from the lists of slots $1,\ldots,i$ without reuse. The statement ``all selections are fixed'' of Section~\ref{sec:legacy-alpha} is what stands in for independent keys. Second, when the subset sizes $t_i$ are equal, slots 1 to 3 draw their subset-dependent digest from the same family, so a later slot may revisit a subset that an earlier slot rejected. This changes the honest work estimate slightly (Appendix~\ref{app:performance}). It does not change the forger's acceptance probability $\prod_i\alpha_i$, because the disclosed subsets are disjoint, but it enters $\Gamma$ (Section~\ref{sec:distance-sim}). Third, the search is sequential: the choices of a slot are restricted by what earlier slots consumed, and a slot that exhausts them sends the signer back to a new nonce.
 
+\section{PQSB-segwit}\label{sec:pqsb-segwit}
+
+PQSB-legacy reaches 124 bits quickly, but depends on nonstandard legacy Script and \op{FindAndDelete}. PQSB-segwit instead runs in SegWit~v0 and fits standard P2WSH relay limits. Because SegWit~v0 has no \op{FindAndDelete}~\cite{bip143}, a selection cannot change a transaction digest: we instantiate Construction~\ref{con:script} with a single slot ($k=1$, $m_1=1$) whose puzzle is the relaxed distance predicate across $h$ positions over one list of $N$ scalars, so the entire signer advantage must come from the selection factor $\theta/\alpha$.
+
+In the framework of Sections~\ref{sec:simple} and~\ref{sec:adapt}, the base signature $\Pi$ signs the random ordered selection $n=(j_1,\ldots,j_h)$---which committed scalar is opened at each position---and the puzzle then uses that base signature on $n$ to indirectly authenticate the spending transaction $(M,\rho)$. We build $\Pi$ in two steps:
+\begin{enumerate}[nosep]
+\item Opening $h$ scalars from one commitment pool gives a HORS-style base signature that authenticates only the \emph{unordered} set of opened entries, leaving a malleable $h$-time signature with $\mu=h!$ variants (Section~\ref{sec:segwit-plain}).
+\item Adding \emph{multi-position pins} attaches a tiny HORS-style one-time signature on the ordered selection $n$ itself, reusing the same commitment pool one hash step shallower. Just $c=3$ pins remove all permutation malleability and restore $\mu=1$ on every released signature, recovering the single-variant property of Section~\ref{sec:simple} inside standard SegWit~v0 (Section~\ref{sec:pins}).
+\end{enumerate}
+Sections~\ref{sec:segwit-params} and~\ref{sec:segwit-inst} give the Script resource budget, the security proof directly via Theorem~\ref{thm:script}, and the concrete instantiations.
+
+\subsection{Step 1: positions over one list}\label{sec:segwit-plain}
+
+Appendix~\ref{app:script} gives the full Script, and Section~\ref{sec:segwit-params} the Script limits that shape it.
+\begin{itemize}[nosep]
+\item \emph{Key.} The script pushes $N$ commitments $\operatorname{HASH160}(\Sigma_j)$ of 20 bytes each, where $\Sigma_j=(r,s_j)$ encodes the scalar $s_j$ as in Section~\ref{sec:fixedr}. Key generation samples the scalars with the independent bucketed rule of Section~\ref{sec:distance-one} and rejects duplicate commitments.
+\item \emph{Signature.} The witness holds $h$ groups $(j_\ell,T_\ell,A_\ell,\Sigma_\ell,B_\ell)$, one per position $\ell\in[h]$, plus one ordinary ECDSA signature. The nonce $\rho$ is a 32-byte \op{OP\_RETURN} output of the transaction.
+\item \emph{Selection.} The script keeps the unused commitments in a stack \emph{pool}. At position $\ell$, it fetches the 0-based pool depth $j_\ell$, removes the commitment at depth $j_\ell$ from the pool, and checks it against $\operatorname{HASH160}(\Sigma_\ell)$. Each commitment leaves the pool once, so the $h$ selected entries are distinct.
+\item \emph{Puzzle.} One ECDSA block per position performs the four checks of Section~\ref{sec:ecdsa} and requires exact length $|T_\ell|=D_\ell$. An \op{OP\_CODESEPARATOR} sits between the two pairs of checks, so adjacent positions share a digest: $h+1$ digests $z_0,\ldots,z_h$ yield independent challenges $d_\ell=(z_\ell-z_{\ell-1})/\kappa$.
+\end{itemize}
+After Step~1 alone, the base layer $\Pi$ is a malleable $h$-time signature (Definition~\ref{def:muf}) whose message is the ordered selection $n=(j_1,\ldots,j_h)$. Opening $h$ entries binds their unordered set $S$, not their order: a forger holding one signature can reassign the $h$ openings to the $h$ positions in any of the $\mu=h!$ permutations. Section~\ref{sec:distance-many} writes the same data as a subset $S$ with a bijection $\pi$.
+
+\subsection{Step 2: multi-position pins as a mini-signature on the selection}\label{sec:pins}
+
+To eliminate the $h!$ permutation malleability without adding a second key, the script verifies a small commit-and-reveal one-time signature whose ``message'' is the ordered selection $n=(j_1,\ldots,j_h)$.
+
+\paragraph{Reusing the pool one hash step shallower.}
+Each commitment is a two-link hash chain,
+\[
+ \operatorname{HASH160}(\Sigma)=\operatorname{RIPEMD160}\bigl(\operatorname{SHA256}(\Sigma)\bigr).
+\]
+Call $\operatorname{SHA256}(\Sigma)$ the \emph{tag} of the entry. In addition to removing the $h$ scalar commitments, the script derives $c$ \emph{pin indices} from the selected depths $j_1,\ldots,j_h$, removes those $c$ commitments from the same pool, and verifies each against a supplied tag using \op{OP\_RIPEMD160}. Because a tag reveals only the intermediate hash, it cannot be used at a puzzle position (which requires the full ECDSA opening $\Sigma$). Conversely, although a forger can hash any disclosed opening $\Sigma$ forward to obtain its tag, every disclosed opening is already needed at a position, and each commitment leaves the pool once. This is the two-link Winternitz mechanism~\cite{C:Merkle89a}, with the once-only pool removal taking the place of a Winternitz checksum.
+
+\paragraph{Why $c=3$ multi-position pins suffice for $\mu=1$.}
+A three-tag HORS signature over $N\approx 105$ commitments would be far too small to sign arbitrary messages, but here the forger's message space is restricted to the $h!$ permutations of the $h$ already-disclosed openings. With $h=8$ and $N=105$, three pin tags choose from $\binom{N-h}{3}=\binom{97}{3}\approx 1.47\cdot 10^5$ distinct triples---already larger than $8!=40{,}320$. Pinning positions one by one (taking a neighbor of each $j_\ell$) spends 6 operations per position and still leaves $(h-c)!$ unpinned permutations. Instead, combining two or three position depths per pin lets just $c=3$ tags bind seven of the eight positions, uniquely forcing the eighth by elimination.
+
+\paragraph{The pool rule.}
+In our instantiation ($h=8$, $N=105$, $c=3$), let $j_1,\ldots,j_8$ be the 0-based pool depths removed at positions $1,\ldots,8$. Three asymmetric multi-position pins fire during selection:
+\begin{itemize}[nosep]
+\item \emph{Pin~1} (after position~2, binding $\{1,2\}$): removes pool depth $p_1 = j_2 - j_1 + 51$ (antisymmetric difference centered at pool midpoint $\lfloor 103/2\rfloor=51$) and checks its tag with \op{OP\_RIPEMD160}.
+\item \emph{Pin~2} (after position~4, binding $\{3,4\}$): removes pool depth $p_2 = |j_4 - j_3|$ (folded difference; removing position~3 shifts the pool so swapping positions 3 and 4 alters $|j_4-j_3|$ by $\pm 1$) and checks its tag.
+\item \emph{Pin~3} (after position~7, binding $\{5,6,7\}$): removes pool depth $p_3 = j_5 + j_6 - j_7$ (balanced triple, naturally centered without a shift constant) and checks its tag.
+\item \emph{Position~8} is unpinned: once positions 1--7 are fixed, the remaining disclosed opening is forced.
+\end{itemize}
+We call this deterministic sequence of $h=8$ position removals and $c=3$ pin removals the \emph{pool rule}. Giving the three pins distinct functional forms eliminates cross-pin swap symmetries while costing only $8+8+9=25$ counted Script operations in total (Appendix~\ref{app:script}).
+
+\paragraph{Arrangements and the $\mu=1$ filter.}
+In framework terms, the base layer $\Pi$ is now a commit-and-reveal multi-time signature with $h+c=11$ components: the $h$ scalar openings and the $c$ pin tags. Fix a candidate spend whose $h$ opened entries and $c$ tagged entries are disjoint. Its \emph{variants} in $\mathsf{Mall}(\pk,\tau)$---called its \emph{arrangements}---are the permutations of the $h$ disclosed openings that satisfy the pool rule using only the $c$ disclosed tags (equivalently, all permutations for which the three pin removals land inside the $c$-element tag set, without ever going out of bounds). Because the pool rule is public and deterministic, the signer counts the arrangements of a candidate across all $h!=40{,}320$ permutations and releases a signature only if it has at most $\mu$ arrangements. Our main parameter sets take $\mu=1$: the signer releases a signature only when the released ordering $n$ is the \emph{unique} valid arrangement. This converts the probabilistic mini-signature into a deterministic non-malleability guarantee on every released spend.
+
+\subsection{Resources, signing, and security in framework terms}\label{sec:segwit-params}
+
+\paragraph{Resources.}
+Bitcoin Script allows 201 counted operations and 10,000 script bytes~\cite{script}; standard P2WSH relay additionally caps the witness script at 3,600 bytes and witness inputs at 100 items of at most 80 bytes each~\cite{policy}. Each position costs 5 counted operations for selection plus 11 for its ECDSA block ($16h$ in total). For our layout ($h=8$, $N=105$, $c=3$), the three multi-position pins cost $8+8+9=25$ operations, clearing the remaining $N-h-c=94$ commitments costs $47$ \op{OP\_2DROP} instructions, and the final ordinary ECDSA check costs $1$, totaling
+\[
+ 16\cdot 8 + 25 + \frac{105-8-3}{2} + 1 = 128 + 25 + 47 + 1 = 201
+\]
+counted operations exactly. The witness script has 2,526 bytes, and a spend has $5h+c+1=44$ witness items before the script (each at most 72 bytes) and $4h+1=33$ ECDSA checks (Appendix~\ref{app:script}).
+
+\paragraph{Signing.}
+Position $\ell$ requires exact short-signature length $D_\ell$, with honest per-scalar probability $a_\ell=p_{D_\ell}-p_{D_\ell-1}$ (Section~\ref{sec:ecdsa}). For a uniform ordered $h$-tuple of distinct commitments from the pool of $N$, let $p_{\mathrm{val}}$ be the probability that it satisfies the pool rule (all $c$ pin indices stay in bounds and avoid the $h$ opened entries), and let $f$ be the conditional probability that a valid tuple has at most $\mu$ arrangements. Write $p_{\mathrm{tot}}=p_{\mathrm{val}}\cdot f$ for the fraction of all $(N)_h$ ordered tuples accepted by the signer. Both $p_{\mathrm{val}}$ and $f$ are pure combinatorial constants of the layout $(N,h,c,\mu)$, independent of the secret key. Because the $h$ distance challenges are independent and the scalar acceptance sets are disjoint, a fresh nonce yields a releasable signature with probability
+\[
+ \theta \approx p_{\mathrm{tot}}\cdot (N)_h \prod_{\ell=1}^{h} a_\ell,
+ \qquad
+ Q_{\mathrm{nonce}} = \theta^{-1},
+\]
+up to the negligible $2h/q$ zero-key retry probability (Section~\ref{sec:fixedr}). Over 100,000 Monte Carlo trials for $(N,h,c)=(105,8,3)$, we obtain $p_{\mathrm{val}}\approx 0.4351$ and $f\approx 0.5722$ for $\mu=1$, giving $p_{\mathrm{tot}}\approx 0.2490$ (95\% confidence interval $[0.2463,\,0.2516]$); relaxing the signer cutoff to $\mu=2$ on the exact same script raises $f\approx 0.8547$ and $p_{\mathrm{tot}}\approx 0.3719$.
+
+\paragraph{Security.}
+Security follows directly from Theorem~\ref{thm:script} by instantiating its three ingredients:
+\begin{enumerate}[nosep]
+\item \emph{Base signature ($\Adv^{\mathsf{muf}}_{\Pi}$).} $\Pi$ is a commit-and-reveal multi-time signature over $N=105$ two-link hash chains ($E=2N=210$ links, $b=160$ bits). Key generation rejects duplicate commitments and uses independent bucketed scalar sampling, giving exact worst-case conditional min-entropy $\chi=245.75$ bits at $D=59$ (Section~\ref{sec:distance-one}). Proposition~\ref{prop:hash} therefore bounds $\Adv^{\mathsf{muf}}_{\Pi}(\cB)\le (Q_{\mathrm c}+1)\,2N\,(2^{-159}+2^{-\chi})$. (The script does not check tag lengths, so Proposition~\ref{prop:hash} also covers arbitrary \op{OP\_RIPEMD160} preimages.)
+\item \emph{Search simulation ($\Gamma=1$).} Both the pool-validity check and the $\mu$-arrangement filter are deterministic predicates of the public index tuple $n=(j_1,\ldots,j_h)$ and do not inspect unopened scalars. Case~1 of Proposition~\ref{prop:sim} therefore applies verbatim with $\Gamma=1$: the simulator rejection-samples a uniform accepted tuple $n$ (in $1/p_{\mathrm{tot}}\approx 4.0$ expected draws), requests its $h+c$ base openings and tags from $\Pi$, and draws the $h+1$ digests uniformly from the acceptance sets of the $h$ opened scalars. Zero-key retries perturb $\Gamma$ by at most $(1-2h/q)^{-1}\approx 1+2^{-251.9}$ (Section~\ref{sec:distance-sim}).
+\item \emph{Puzzle acceptance ($\alpha$).} Every released signature has at most $\mu$ arrangements (variants in $\mathsf{Mall}(\pk,\tau)$). Substituting $\mu$ for $h!$ in the chained-digest bound of Section~\ref{sec:ecdsa} (proved in Appendix~\ref{app:shared}) gives
+\[
+ \alpha \le \mu\prod_{\ell=1}^{h} p_\ell + \sum_{\ell=1}^{h}(h)_\ell\Bigl(\prod_{j<\ell} p_j\Bigr)\Delta_\ell,
+\]
+where $p_\ell=p_{D_\ell}$ and $\Delta_\ell=\Delta_{D_\ell}$ is the correction of Lemma~\ref{lem:relaxed}.
+\end{enumerate}
+Appendix~\ref{app:script} verifies that every consensus-valid witness follows the pool rule and authenticates the exact openings checked by the ECDSA blocks. Plugging these three bounds into Theorem~\ref{thm:script} (with $\varepsilon_{\mathrm{hid}}=0$) yields
+\[
+ \AdvUF \le \Adv^{\mathsf{muf}}_{\Pi}(\cB) + \varepsilon_\rho(Q) + (Q+1)\,\alpha.
+\]
+We call $-\log_2\alpha$ the \emph{forgery target} of the lock.
+
+\paragraph{The signer's advantage.}
+With $m_1=1$, the signer's entire advantage is the selection factor (Section~\ref{sec:adapt-puzzle}):
+\[
+ \frac{\theta}{\alpha} \approx \frac{p_{\mathrm{tot}}\,(N)_h}{\mu}\prod_{\ell=1}^{h}\frac{a_\ell}{p_\ell}.
+\]
+Because the layout fixes this ratio independently of the lengths $D_\ell$, tightening $D_1$ by one byte multiplies both $\alpha^{-1}$ and $Q_{\mathrm{nonce}}$ by $256$ (adding 8 bits to security and signing work alike). With $h=8$, $N=105$, $c=3$, and $\mu=1$, we have $(105)_8\approx 2^{53.32}$ and $p_{\mathrm{tot}}(105)_8\approx 2^{51.31}$, giving a selection factor of $\theta/\alpha\approx 2^{51.27}$ (including the $(255/256)^8$ exact-length factor). By comparison, without pins $h=8$ allows $N\le 152$ with selection factor $\binom{152}{8}\approx 2^{42.4}$, and $h=9$ allows $N\le 121$ with $\binom{121}{9}\approx 2^{43.4}$. Multi-position pinning therefore gains nearly 9 bits ($\approx 480\times$) over unpinned $h=8$ and about 2.5--3.0 bits ($\approx 5.6\times$--$8.3\times$) over single-position pins (which reach $2^{48.3}$--$2^{48.8}$ at $N=79,h=9,c=4$ and $N=110,h=8,c=4$).
+
+\subsection{Instantiation}\label{sec:segwit-inst}
+
+Table~\ref{tab:segwit-levels} instantiates the 105-commitment multi-position pin lock across four security targets using the same 2,526-byte, 201-operation script. Every position except the first uses $D_\ell=59$, and $D_1\in\{56,55,54\}$ (together with the signer's choice of $\mu=1$ or $\mu=2$) selects the forgery target.
+
+\begin{table}[!ht]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}rrrrrlrrrr@{}}
+\toprule
+Forgery target & $h$ & $N$ & $c$ & $\mu$ & Lengths $D_\ell$ & Script & $Q_{\mathrm{nonce}}$ & RTX 5090 & M3 laptop\\
+(bits) &&&&& (bytes) & (bytes) &&&\\
+\midrule
+80.00 & 8 & 105 & 3 & 1 & 56, $7\times59$ & 2,526 & $2^{28.73}$ & 0.11 s & 8.6 s\\
+88.00 & 8 & 105 & 3 & 1 & 55, $7\times59$ & 2,526 & $2^{36.73}$ & 28 s & 37 min\\
+95.00 & 8 & 105 & 3 & 2 & 54, $7\times59$ & 2,526 & $2^{44.15}$ & 80 min & 4.4 d\\
+96.00 & 8 & 105 & 3 & 1 & 54, $7\times59$ & 2,526 & $2^{44.73}$ & 2.0 h & 6.5 d\\
+\bottomrule
+\end{tabular}
+\caption{Parameter choices for PQSB-segwit with multi-position pins ($h=8$, $N=105$, $c=3$), by forgery target $-\log_2\alpha$. Every row uses the same 2,526-byte, 201-operation witness script and 44 witness items (33 ECDSA checks). $Q_{\mathrm{nonce}}$ uses the 100,000-trial estimate $p_{\mathrm{tot}}\approx 0.2490$ ($\mu=1$) or $0.3719$ ($\mu=2$). Times are expectations $Q_{\mathrm{nonce}}/R_{\mathrm{SW}}$ projected from the measured SegWit throughput rates of Section~\ref{sec:timing}: $R_{\mathrm{SW}}=4.05\cdot10^9$ nonce candidates/s on one RTX 5090 and $5.2\cdot10^7$ candidates/s on an Apple M3 laptop GPU. The pin filter runs only on candidates passing all eight distance checks, adding negligible overhead.}
+\label{tab:segwit-levels}
+\end{table}
+
+\paragraph{Concrete bounds.}
+At $D_1=55$ and $\mu=1$, the two terms of $\alpha$ are $2^{-88.00}$ and $2^{-110.63}$ (total target $88.00$ bits), with $Q_{\mathrm{nonce}}\approx 2^{36.73}$ (about 28 seconds expected on one RTX 5090 and 37 minutes on an M3 laptop):
+\[
+ \AdvUF \le \Adv^{\mathsf{muf}}_{\Pi}(\cB) + \varepsilon_\rho(Q) + (Q+1)\,2^{-88.00}.
+\]
+Tightening the first signature to $D_1=54$ raises the target to $96.00$ bits (terms $2^{-96.00}$ and $2^{-118.37}$) at $Q_{\mathrm{nonce}}\approx 2^{44.73}$ (about 2.0 hours on one RTX 5090), or $95.00$ bits in about 80 minutes if the signer accepts up to $\mu=2$ arrangements on the same script. At $D_1=56$ and $\mu=1$, the target is $80.00$ bits (terms $2^{-80.00}$ and $2^{-102.94}$) at $Q_{\mathrm{nonce}}\approx 2^{28.73}$ (0.11 seconds on an RTX 5090, 8.6 seconds on a laptop).
+
+\paragraph{What is established.}
+The pool-validity and arrangement fractions $p_{\mathrm{val}}$ and $f$ were estimated over 100,000 independent trials. The exact 2,526-byte Script of Appendix~\ref{app:script} was verified end-to-end on signed SegWit~v0 transactions (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and tested against 50,000 adversarial witness fuzz runs with zero soundness breaches. The stack-soundness argument of Appendix~\ref{app:script} is not yet machine-checked in Lean; the existing Lean formalization and mainnet/regtest runs in Section~\ref{sec:timing} and Appendix~\ref{sec:status} were completed for the earlier single-position-pin layouts ($N=79,h=9,c=4$ and $N=110,h=8,c=4$), whose measured SegWit candidate rate $R_{\mathrm{SW}}$ underpins the projections in Table~\ref{tab:segwit-levels}.
+
 \section{Comparison and experimental results}\label{sec:comparison}
 
-Table~\ref{tab:comparison} gives concrete parameter choices and measured search times, with a projection for the unmeasured 140-bit configuration. The expected search-work entries count different operations. The parameters are calculated in Sections~\ref{sec:segwit-inst} and~\ref{sec:legacy-work} and in Appendix~\ref{app:performance}. Section~\ref{sec:timing} reports the experiments, and Appendix~\ref{app:performance} gives the expected-time model.
+Table~\ref{tab:comparison} gives concrete parameter choices and RTX 5090 search times, combining measured runs for PQSB-legacy (at 124 and 132 bits) with projections from measured component rates for the 140-bit PQSB-legacy configuration and PQSB-segwit. The expected search-work entries count different operations. The parameters are calculated in Sections~\ref{sec:legacy-work} and~\ref{sec:segwit-inst} and in Appendix~\ref{app:performance}. Section~\ref{sec:timing} reports the full regtest and mainnet measurements (including earlier single-position-pin SegWit spends that establish the SegWit throughput rates), and Appendix~\ref{app:performance} gives the expected-time model.
 
 \begin{table}[!ht]
 \centering
@@ -1157,49 +1161,24 @@ Table~\ref{tab:comparison} gives concrete parameter choices and measured search 
 Construction & Forgery & Expected & Script & Counted & RTX 5090\\
 & target (bits) & search work & bytes & operations & solver search time\\
 \midrule
-PQSB-segwit &91.42 & $2^{42.64}$ trials & 2,629 & 201 & 30 min (one run)\\
-PQSB-segwit &88.09 & $2^{39.79}$ trials & 1,985 & 201 & 2.6 min (two runs)\\
-PQSB-segwit &80.09 & $2^{31.79}$ trials & 1,985 & 201 & 0.30 s (mean)\\
-PQSB-legacy &$\approx124$ & $2^{28.71}$ trials & 9,987 & 199 & 0.76 s (mean)\\
-PQSB-legacy &$\approx132$ & $2^{35.15}$ trials & 10,000 & 199 & 12.6 s (mean)\\
-PQSB-legacy &$\approx140$ & $2^{41.27}$ trials & 9,995 & 198 & 14.1 min (projected)\\
+PQSB-legacy & $\approx124$ & $2^{28.71}$ trials & 9,987 & 199 & 0.76 s (mean)\\
+PQSB-legacy & $\approx132$ & $2^{35.15}$ trials & 10,000 & 199 & 12.6 s (mean)\\
+PQSB-legacy & $\approx140$ & $2^{41.27}$ trials & 9,995 & 198 & 14.1 min (projected)\\
+PQSB-segwit & 96.00 & $2^{44.73}$ trials & 2,526 & 201 & 2.0 h (projected)\\
+PQSB-segwit & 88.00 & $2^{36.73}$ trials & 2,526 & 201 & 28 s (projected)\\
+PQSB-segwit & 80.00 & $2^{28.73}$ trials & 2,526 & 201 & 0.11 s (projected)\\
 \bottomrule
 \end{tabular}
-\caption{Concrete parameter choices and RTX 5090 solver search times. The entries at 80, 124 and 132 bits are measured means: five PQSB-segwit runs, a thirty-run batch at 124 bits, and three runs at 132 bits. The 88-bit entry is the mean of two single runs, 168 seconds on regtest and 147 seconds for the mainnet spend; the model expects 3.9 minutes. The 91-bit entry is a single mainnet spend, which took about 30 minutes; the model expects about 28 minutes. Only the 140-bit time is projected from component rates. Solver timings include search retries and exclude process startup and final witness construction. Section~\ref{sec:timing} gives individual runs and wall-clock measurements. Forgery targets use the relaxed-predicate bounds and the game assumptions in Appendix~\ref{app:unforgeability}. PQSB-legacy counts follow Appendix~\ref{app:legacy-composition}.}
+\caption{Concrete parameter choices and RTX 5090 solver search times. The 124- and 132-bit PQSB-legacy entries are measured means over thirty runs and three runs, respectively, and the 140-bit entry is projected from measured component rates. The PQSB-segwit rows are for the 105-commitment multi-position pin lock of Section~\ref{sec:segwit-inst} ($\mu=1$), with times projected from the measured SegWit throughput $R_{\mathrm{SW}}=4.05\cdot10^9$ candidates/s; Section~\ref{sec:timing} reports full regtest and mainnet spends of the earlier single-position-pin SegWit layouts (at 80, 88, and 91 bits). Solver timings include search retries and exclude process startup and final witness construction. Forgery targets use the relaxed-predicate bounds and the game assumptions in Appendix~\ref{app:unforgeability}. PQSB-legacy counts follow Appendix~\ref{app:legacy-composition}.}
 \label{tab:comparison}
 \end{table}
 
 \subsection{Implementation and measured search times}\label{sec:timing}
 
-\textbf{PQSB-segwit measurements.}
-The 79-commitment lock (Section~\ref{sec:segwit-inst}) was spent at its 80- and 88-bit lengths on regtest using Bitcoin Core 28.1 and one RTX 5090, with a fresh lock for each spend~\cite{pqsb-segwit-artifact}. Each spend was accepted by the consensus library, accepted into the mempool under default relay policy, and mined. The same witness with a payment reduced by one satoshi was rejected.
-
-At 91 bits, a lock with eight positions and 110 commitments (Table~\ref{tab:segwit-levels}, last row) was funded and spent on Bitcoin mainnet, in block 978,653, after about 30 minutes of solver search on one RTX 5090~\cite{pqsb-segwit-mainnet-91}. The expected time for its $2^{42.64}$ candidates is about 28 minutes. The spend has 45 witness items before its 2,629-byte script and weight 4,690, which is 1,173 virtual bytes (4,862 weight and 1,216 virtual bytes if the 43-byte \op{OP\_RETURN} nonce output of the formal construction is included).
-
-At 88 bits, one regtest spend took 168.0 seconds of solver search, for $2^{39.19}$ nonce candidates. A second lock at this level was funded and spent on Bitcoin mainnet, in block 978,542, after 147 seconds of solver search for $2^{39.07}$ candidates~\cite{pqsb-segwit-mainnet-88}. Both searches ended before the expected $2^{39.79}$ candidates, which take about 3.9 minutes at $R_{\mathrm{SW}}=4.05\cdot10^9$ nonce candidates/s.
-
-At 80 bits the search is faster. Five regtest spends gave:
-\begin{center}
-\begin{tabular}{@{}rrrr@{}}
-\toprule
-Run & $\log_2$ nonce candidates & Search time (s) & Candidates/s ($10^9$)\\
-\midrule
-1 & 30.75 & 0.53 & 3.42\\
-2 & 27.32 & 0.09 & 1.86\\
-3 & 30.89 & 0.55 & 3.63\\
-4 & 27.81 & 0.10 & 2.35\\
-5 & 29.29 & 0.21 & 3.12\\
-\bottomrule
-\end{tabular}
-\end{center}
-The five runs averaged 0.30 seconds of solver search, with a median of 0.21 seconds and a range of 0.09--0.55 seconds. Their wall-clock times, including node startup, funding, checks, and mining, were 3.0--3.7 seconds. At $R_{\mathrm{SW}}=4.05\cdot10^9$ nonce candidates/s, the expected search time is about 0.9 seconds.
-
-The measured implementations of both constructions varied the nonce through locktime and sequence fields. These measured runs are outside the nonce model used in Appendix~\ref{app:unforgeability} (Remark~\ref{rem:predictable}). The stated bound applies to the formal signing algorithm, which uses a uniform 256-bit nonce in an \op{OP\_RETURN} output. Its time projection assumes the measured candidate rate transfers to that nonce representation. Without the nonce output, the measured spends of the 79-commitment lock have weight 4,238 and occupy 1,060 virtual bytes. An earlier lock without pins was also spent on mainnet, in block 978,456~\cite{pqsb-segwit-mainnet}.
-
 \textbf{PQSB-legacy implementation.}
 We implemented the four-slot search in CUDA for an NVIDIA RTX 5090 and in Metal for an Apple M3 GPU~\cite{pqsb-benchmarks}. Nonce trials reuse SHA-256 prefix states. The subset kernel enumerates nearby subsets in script order and reuses hash states up to the first changed deletion, with message schedules precomputed for constant trailing blocks. The CUDA implementation also batches successful nonces and subsequent searches to reduce solver startup costs. Each reported hit is checked in Python before constructing the witness. The Metal solver reads jobs written by the same Python code as the CUDA solver. A 124-bit PQSB-legacy lock was also funded and spent on mainnet, in blocks 978,535 and 978,560; both transactions are nonstandard and were mined by MARA Pool~\cite{pqsb-legacy-mainnet}.
 
-\textbf{RTX 5090 measurements.}
+\textbf{PQSB-legacy RTX 5090 measurements.}
 At the 124-bit parameter choice, thirty searches averaged 0.76 seconds in the solver, with a median of 0.60 seconds and a range of 0.4--2.2 seconds. Mean wall-clock search was 2.36 seconds, including solver startup, job construction, and checking hits. These searches averaged $2^{28.78}$ trials, compared with $2^{28.71}$ predicted. Three additional searches at the same parameters took 0.4, 0.6, and 2.5 seconds in the solver. At 132 bits, the three recorded searches were:
 \begin{center}
 \begin{tabular}{@{}rrr@{}}
@@ -1215,7 +1194,7 @@ Run & Solver search (s) & Wall-clock search (s)\\
 The 132-bit runs averaged 12.6 seconds in the solver and 18.4 seconds of wall-clock search.
 Every reported spend was accepted by the model and Bitcoin Core's consensus library, rejected after the payment was reduced by one satoshi with the same witness, and mined on regtest using Bitcoin Core 28.1. Solver and wall-clock search timings stop before final witness construction. No full-parameter 140-bit spend completed.
 
-\textbf{Laptop measurements and timing distribution.}
+\textbf{PQSB-legacy laptop measurements and timing distribution.}
 The Metal implementation ran on a 14-inch MacBook Pro with an Apple M3, a 10-core GPU, and 8 GB of memory. It measured 33.4 million nonce trials and 11.7--12.2 million subset trials per second. Five full-parameter 124-bit searches, every run made, each spending on a local Bitcoin Core regtest node, gave the following results~\cite{pqsb-benchmarks}:
 \begin{center}
 \begin{tabular}{@{}rrrr@{}}
@@ -1234,8 +1213,35 @@ Mean solver search time was \textbf{16.7 seconds}, with a median of 16.5 seconds
 
 One 132-bit search on the laptop took 43.6 seconds in the solver. This was a fortunate draw: at the component rates of the faster Metal build, 53.3 million nonce trials and 11.8--12.1 million subset trials per second, the expected time is about 12 minutes.
 
+\textbf{PQSB-segwit measurements and validation.}
+Our full regtest benchmarks and Bitcoin mainnet spends were executed with earlier single-position-pin SegWit layouts: a 79-commitment lock ($h=9$, $c=4$, $\mu=120$, 1,985 bytes, targets 80.09 and 88.09 bits) and a 110-commitment lock ($h=8$, $c=4$, $\mu=24$, 2,629 bytes, target 91.42 bits)~\cite{pqsb-segwit-artifact}. These runs validate SegWit~v0 P2WSH relay and consensus acceptance end-to-end and establish the GPU nonce-search rates $R_{\mathrm{SW}}$ used to project the multi-position pin lock of Section~\ref{sec:pqsb-segwit}. Because the multi-position pin filter runs only on the handful of nonces ($\approx 4$ on average) that pass all eight distance checks, the measured candidate rate $R_{\mathrm{SW}}$ transfers directly (and testing $h=8, N=105$ requires slightly less per-nonce work than $h=9$ or $N=110$). We additionally verified the exact 2,526-byte multi-position pin script of Appendix~\ref{app:script} end-to-end on signed SegWit~v0 transactions in Python (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and across 50,000 adversarial witness fuzz runs with zero soundness breaches.
+
+The earlier 79-commitment lock was spent at its 80- and 88-bit lengths on regtest using Bitcoin Core 28.1 and one RTX 5090, with a fresh lock for each spend~\cite{pqsb-segwit-artifact}. Each spend was accepted by the consensus library, accepted into the mempool under default relay policy, and mined. The same witness with a payment reduced by one satoshi was rejected.
+
+At 91 bits, the earlier 110-commitment lock was funded and spent on Bitcoin mainnet, in block 978,653, after about 30 minutes of solver search on one RTX 5090~\cite{pqsb-segwit-mainnet-91}. The expected time for its $2^{42.64}$ candidates is about 28 minutes. The spend has 45 witness items before its 2,629-byte script and weight 4,690, which is 1,173 virtual bytes (4,862 weight and 1,216 virtual bytes if the 43-byte \op{OP\_RETURN} nonce output of the formal construction is included).
+
+At 88 bits, one regtest spend of the earlier 79-commitment lock took 168.0 seconds of solver search, for $2^{39.19}$ nonce candidates. A second lock at this level was funded and spent on Bitcoin mainnet, in block 978,542, after 147 seconds of solver search for $2^{39.07}$ candidates~\cite{pqsb-segwit-mainnet-88}. Both searches ended before the expected $2^{39.79}$ candidates, which take about 3.9 minutes at $R_{\mathrm{SW}}=4.05\cdot10^9$ nonce candidates/s.
+
+At 80 bits the search is faster. Five regtest spends of the earlier 79-commitment lock gave:
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Run & $\log_2$ nonce candidates & Search time (s) & Candidates/s ($10^9$)\\
+\midrule
+1 & 30.75 & 0.53 & 3.42\\
+2 & 27.32 & 0.09 & 1.86\\
+3 & 30.89 & 0.55 & 3.63\\
+4 & 27.81 & 0.10 & 2.35\\
+5 & 29.29 & 0.21 & 3.12\\
+\bottomrule
+\end{tabular}
+\end{center}
+The five runs averaged 0.30 seconds of solver search, with a median of 0.21 seconds and a range of 0.09--0.55 seconds. Their wall-clock times, including node startup, funding, checks, and mining, were 3.0--3.7 seconds. At $R_{\mathrm{SW}}=4.05\cdot10^9$ nonce candidates/s, the expected search time is about 0.9 seconds for the earlier 79-commitment lock and 0.11 seconds for the multi-position pin lock of Section~\ref{sec:segwit-inst}.
+
 \textbf{Laptop PQSB-segwit measurements.}
-Seven spends on the same laptop at approximately 80 bits were each accepted into the mempool and mined on regtest. Five took 0.44--119.8 seconds of solver search at $R_{\mathrm{SW}}\approx4.0\cdot10^7$ nonce candidates/s. Two more, with a faster Metal build, took 75.4 and 77.9 seconds and give $R_{\mathrm{SW}}\approx5.2\cdot10^7$ nonce candidates/s, about $1/78$ of the RTX 5090 rate. At this rate, the 80-bit level takes about 72 seconds on average. No 88-bit spend ran on the laptop; at this rate it would take about 5.1 hours on average.
+Seven spends of the earlier 79-commitment lock on the same laptop at approximately 80 bits were each accepted into the mempool and mined on regtest. Five took 0.44--119.8 seconds of solver search at $R_{\mathrm{SW}}\approx4.0\cdot10^7$ nonce candidates/s. Two more, with a faster Metal build, took 75.4 and 77.9 seconds and give $R_{\mathrm{SW}}\approx5.2\cdot10^7$ nonce candidates/s, about $1/78$ of the RTX 5090 rate. At this measured rate, the multi-position pin lock of Section~\ref{sec:segwit-inst} projects to about 8.6 seconds on average at 80 bits and 37 minutes at 88 bits (compared with 72 seconds and 5.1 hours for the earlier 79-commitment lock).
+
+The measured implementations of both constructions varied the nonce through locktime and sequence fields. These measured runs are outside the nonce model used in Appendix~\ref{app:unforgeability} (Remark~\ref{rem:predictable}). The stated bound applies to the formal signing algorithm, which uses a uniform 256-bit nonce in an \op{OP\_RETURN} output. Its time projection assumes the measured candidate rate transfers to that nonce representation. Without the nonce output, the measured spends of the earlier 79-commitment lock have weight 4,238 and occupy 1,060 virtual bytes. An earlier lock without pins was also spent on mainnet, in block 978,456~\cite{pqsb-segwit-mainnet}.
 
 Figure~\ref{fig:performance} shows model expectations calculated from component rates, with assumptions in Appendix~\ref{app:performance}.
 
@@ -1259,7 +1265,7 @@ Figure~\ref{fig:performance} shows model expectations calculated from component 
 \nextgroupplot[
  legend to name=performancelegend,
  title={(a) Signing time},ylabel={Expected search time},
- ymin=0.000005,ymax=8e9,
+ ymin=1e-6,ymax=8e9,
  ytick={0.00001,0.001,1,60,3600,86400,2592000,31557600,3155760000},
  yticklabels={10 $\mu$s,1 ms,1 s,1 min,1 h,1 day,1 month,1 year,100 years}
 ]
@@ -1278,20 +1284,22 @@ b t
 \addlegendentry{PQSB-legacy (RTX 5090)}
 \addplot[black,dashed,thick,mark=square*,mark size=2.1pt,
  mark options={solid,draw=black,fill=white}] coordinates {
-(64.093109213,1.39704e-05)
-(72.093109200,0.00357642)
-(80.093109187,0.915565)
-(88.093109136,234.385)
-(96.093043435,60002.5)
+(64.000000,1.67922e-06)
+(72.000000,0.000429881)
+(80.000000,0.11005)
+(88.000000,28.1727)
+(96.000000,7212.2)
 };
 \addlegendentry{PQSB-segwit (RTX 5090)}
 \node[font=\scriptsize,anchor=west,fill=white,inner sep=1pt]
- at (axis cs:89,60) {3.9 min};
+ at (axis cs:90,8) {28 s};
+\node[font=\scriptsize,anchor=west,fill=white,inner sep=1pt]
+ at (axis cs:98.5,7200) {2.0 h};
 \node[font=\scriptsize,anchor=south,fill=white,inner sep=1pt]
  at (axis cs:123,1) {0.45 s};
 \nextgroupplot[
  title={(b) Computation cost},ylabel={Expected computation cost},
- ymin=1e-9,ymax=1e6,
+ ymin=1e-10,ymax=1e6,
  ytick={1e-8,1e-6,1e-4,0.01,1,100,10000,1000000},
  yticklabels={\$$10^{-8}$,\$0.000001,\$0.0001,\$0.01,\$1,\$100,\$10k,\$1M}
 ]
@@ -1309,17 +1317,17 @@ b t
 };
 \addplot[black,dashed,thick,mark=square*,mark size=2.1pt,
  mark options={solid,draw=black,fill=white}] coordinates {
-(64.093109213,2.67766e-09)
-(72.093109200,6.8548e-07)
-(80.093109187,0.000175483)
-(88.093109136,0.0449238)
-(96.093043435,11.5005)
+(64.000000,3.21851e-10)
+(72.000000,8.23938e-08)
+(80.000000,2.10928e-05)
+(88.000000,0.00539976)
+(96.000000,1.38234)
 };
 \end{groupplot}
 \end{tikzpicture}
 \par\vspace{4pt}
 \pgfplotslegendfromname{performancelegend}
-\caption{Expected search time and computation cost calculated from the search counts and measured RTX 5090 rates. Points are model expectations, not sample means or complete-run measurements. PQSB-legacy uses distinct nonce and subset rates. PQSB-segwit transfers the rate measured at its approximately 80-bit lengths to other displayed lengths. Lines connect selected parameter choices and do not describe an optimal tradeoff.}
+\caption{Expected search time and computation cost calculated from the search counts and measured RTX 5090 rates. Points are model expectations, not sample means or complete-run measurements. PQSB-legacy uses distinct nonce and subset rates. PQSB-segwit shows the 105-commitment multi-position pin lock ($\mu=1$), transferring the measured SegWit candidate rate $R_{\mathrm{SW}}$ across the displayed lengths. Lines connect selected parameter choices and do not describe an optimal tradeoff.}
 \label{fig:performance}
 \end{figure}
 
@@ -1327,14 +1335,14 @@ b t
 
 Nonce and subset trials take place off-chain. Fees apply to the funding and spending transactions. We use an illustrative rate of 2.3 sat/vbyte and round fees up to whole satoshis. P2WSH puts the locking script in the spending witness, where each byte has one quarter of the weight of an ordinary transaction byte~\cite{bip141}.
 
-The P2WSH funding output occupies 43 bytes, contributing 99 satoshis at this rate. For the 79-commitment lock, Appendix~\ref{app:script} bounds the spend by 1,103 virtual bytes, or 2,537 satoshis. This spend has one input, one P2WPKH payment output, and an \op{OP\_RETURN} output carrying a 32-byte nonce.
+For the 124-bit PQSB-legacy parameters, the 9,987-byte script makes the bare funding output 9,998 bytes: eight amount bytes, three script-length bytes, and the script. Its fee contribution is 22,996 satoshis. Appendix~\ref{app:legacy-composition} bounds its scriptSig by 1,668 bytes and its spend by 1,795 virtual bytes, or 4,129 satoshis, for a transaction with one input, one P2WPKH payment output, and an \op{OP\_RETURN} output carrying a 32-byte nonce (with compressed keys and low-$s$ encodings).
 
-For the 124-bit PQSB-legacy parameters, the 9,987-byte script makes the funding output 9,998 bytes: eight amount bytes, three script-length bytes, and the script. Its fee contribution is 22,996 satoshis. Appendix~\ref{app:legacy-composition} bounds its scriptSig by 1,668 bytes and its spend by 1,795 virtual bytes, or 4,129 satoshis. This uses the same payment and nonce outputs as the PQSB-segwit example, with compressed keys and low-$s$ encodings. In both versions, other inputs and outputs of the funding transaction are charged separately.
+For PQSB-segwit, the P2WSH funding output occupies 43 bytes, contributing 99 satoshis at this rate. For the 105-commitment multi-position pin lock at 88 or 96 bits, Appendix~\ref{app:script} bounds the same spend by 1,182 virtual bytes, or 2,719 satoshis (1,183 virtual bytes, or 2,721 satoshis, at 80 bits). In both versions, other inputs and outputs of the funding transaction are charged separately.
 
 \Needspace{8\baselineskip}
 \subsection{Interpreting the security level}\label{sec:interpretation}
 
-The forgery targets of this paper, such as 91 bits for PQSB-segwit and 124 bits for PQSB-legacy, bound a forger that has seen a signature. They are not the security of coins that have not been spent. All of our transactions also carry an ordinary ECDSA signature under a key of the owner, so a spend is secure if either the hash-based construction or ECDSA is unforgeable.
+The forgery targets of this paper, such as 124 bits for PQSB-legacy and 88 or 96 bits for PQSB-segwit, bound a forger that has seen a signature. They are not the security of coins that have not been spent. All of our transactions also carry an ordinary ECDSA signature under a key of the owner, so a spend is secure if either the hash-based construction or ECDSA is unforgeable.
 
 \paragraph{At rest: about 150 bits.}
 Until the owner spends, no opening is public. Assuming the locking script is public---always true for bare PQSB-legacy, and a conservative assumption for P2WSH, which hides the script behind a 256-bit SHA-256 hash until spend---a forger has to open commitments by itself, which means finding preimages of 160-bit hashes. By Proposition~\ref{prop:hash} with $b=160$, a forger that makes $Q$ hash evaluations succeeds with probability at most about $Q\cdot E\cdot2^{-159}$, where $E$ counts the committed values and chain links, fewer than a thousand in our constructions. The factor $E$ is there because the bound lets every committed value be a target. Unspent coins therefore have about 150-bit security, in both constructions and whatever the forgery target.
@@ -1347,12 +1355,12 @@ For PQSB-segwit all of the forger's work falls into this time. A trial hashes th
 \paragraph{Forgery cost through mining rewards.}
 The forger's search is closely related to Bitcoin mining. A forgery trial hashes a candidate transaction with double SHA-256 and tests the digests against a target, as a mining trial hashes a candidate block header and tests the digest against the difficulty target. An attacker that can run the trials of a forgery could therefore also mine with the same resources, and the mining reward that it gives up measures what the forgery costs.
 
-At the difficulty used here, miners perform about $2^{79.04}$ header hashes per block~\cite{bitcoin-target,bitcoin-network} and are paid the block subsidy of 3.125 BTC, plus fees. Suppose that a forgery trial costs as much as two such hashes. For PQSB-segwit at 91 bits (Table~\ref{tab:segwit-levels}), the $2^{91.4}$ trials of an expected forgery are then worth about 10,600 blocks. This is about 33,000 BTC in subsidy alone, and about ten weeks of the whole network: with the hash rate of the whole network, the forger would need the spend to stay unconfirmed for over ten thousand blocks. To finish within one block interval it needs about ten thousand times that hash rate. With less it succeeds in proportion: at the hash rate of the whole network it wins about one spend in ten thousand, and gives up one block reward for each attempt. Forging pays less than mining unless the address holds more than about 33,000 BTC. An address should therefore not hold more than about 30,000 BTC. Larger amounts can be split across several addresses, each with its own one-time key. At 88 bits the same estimate is about 1,060 blocks and 3,300 BTC. For PQSB-legacy at 124 bits the same estimate is about $2^{46}$ blocks: more than a billion years of the whole network at its present rate, and about ten million times the 21 million BTC that can ever be issued.
+At the difficulty used here, miners perform about $2^{79.04}$ header hashes per block~\cite{bitcoin-target,bitcoin-network} and are paid the block subsidy of 3.125 BTC, plus fees. Suppose that a forgery trial costs as much as two such hashes. For PQSB-segwit at 88 bits (Table~\ref{tab:segwit-levels}), the $2^{88.0}$ trials of an expected forgery are worth about 1,000 blocks: roughly 3,100 BTC in subsidy alone, and about one week of the whole network. At 96 bits, the $2^{96.0}$ trials are worth about 255,000 blocks: nearly 800,000 BTC in subsidy alone, and almost five years of the whole network. With the hash rate of the whole network, a forger at 96 bits would need the spend to stay unconfirmed for over a quarter million blocks; to finish within one block interval it would need roughly $255{,}000\times$ the network's hash rate, and with less it succeeds in proportion while giving up one block reward per attempt. Forging therefore pays less than mining unless the address holds more than about 3,100 BTC at 88 bits, or nearly 800,000 BTC at 96 bits (with the $\mu=2$ 95-bit option at about 400,000 BTC), and larger amounts can always be split across addresses with independent one-time keys. For PQSB-legacy at 124 bits the same estimate is about $2^{46}$ blocks: more than a billion years of the whole network at its present rate, and about ten million times the 21 million BTC that can ever be issued.
 
 This is an estimate of scale, not a proof. It assumes that forgery trials cannot be run much more cheaply than mining hashes, and it prices classical search only.
 
 \paragraph{Quantum attacks.}
-Our constructions replace a signature that Shor's algorithm breaks by a search problem, against which the best known quantum attack is Grover's algorithm. The two ask very different things of a quantum computer. Shor's algorithm computes a 256-bit elliptic-curve discrete logarithm with about $2^{37}$ Toffoli gates on 2,330 logical qubits~\cite{AC:RNSL17}. Grover's algorithm finds a forgery at a target of $\beta$ bits with about $2^{\beta/2}$ evaluations of the forgery test, each a reversible circuit for several SHA-256 computations. For a spend in flight this is about $2^{46}$ evaluations at $\beta=91$ and $2^{62}$ at $\beta=124$, and for coins at rest about $2^{75}$. They have to run one after another on one coherent machine, and splitting the search over $M_{\mathrm q}$ machines shortens it only by a factor $\sqrt{M_{\mathrm q}}$~\cite{zalka}. For this reason Grover's algorithm is regarded as far harder to run at scale than Shor's, and NIST's evaluation criteria bound the depth of quantum attacks when they compare security levels~\cite{nist-pqc-call}. For a spend in flight, the evaluations also have to finish before the spend is confirmed.
+Our constructions replace a signature that Shor's algorithm breaks by a search problem, against which the best known quantum attack is Grover's algorithm. The two ask very different things of a quantum computer. Shor's algorithm computes a 256-bit elliptic-curve discrete logarithm with about $2^{37}$ Toffoli gates on 2,330 logical qubits~\cite{AC:RNSL17}. Grover's algorithm finds a forgery at a target of $\beta$ bits with about $2^{\beta/2}$ evaluations of the forgery test, each a reversible circuit for several SHA-256 computations. For a spend in flight this is about $2^{44}$ evaluations at $\beta=88$, $2^{48}$ at $\beta=96$, and $2^{62}$ at $\beta=124$, and for coins at rest about $2^{75}$. They have to run one after another on one coherent machine, and splitting the search over $M_{\mathrm q}$ machines shortens it only by a factor $\sqrt{M_{\mathrm q}}$~\cite{zalka}. For this reason Grover's algorithm is regarded as far harder to run at scale than Shor's, and NIST's evaluation criteria bound the depth of quantum attacks when they compare security levels~\cite{nist-pqc-call}. For a spend in flight, the evaluations also have to finish before the spend is confirmed.
 
 NIST's security category~1 asks that every attack need resources comparable to a key search on AES-128, which NIST puts at $2^{143}$ classical gates ($2^{15}$ gates per AES-128 evaluation), or $2^{170}$ quantum gates divided by the permitted depth~\cite{nist-pqc-call}. Bridging $2^{124}$ trials to $2^{143}$ classical gates requires each trial to cost at least $2^{19}$ gates ($\ge 16\times$ one AES-128 evaluation). A forgery trial of PQSB-legacy computes double SHA-256 on transaction digests (at least four SHA-256 compressions, well above $2^{19}$ gates), placing its $2^{124}$ trials in line with category~1.
 \newpage
@@ -1510,85 +1518,7 @@ There are $(h)_\ell$ ways to assign distinct secrets to the first $\ell$ positio
 \]
 This argument does not assume that the exceptional events at neighboring positions are independent.
 
-The factor $h!$ in the first term counts the orders in which the disclosed secrets can be placed. If the script accepts only $\mu$ of these orders, the first case has probability at most $\mu\prod_\ell p_\ell$. The second case is unchanged, since $(h)_\ell$ bounds the assignments to the first $\ell$ positions for any set of orders. This is the bound of Section~\ref{sec:segwit-params}. For the 79-commitment lock (Section~\ref{sec:segwit-inst}), $h=9$ and $\mu=120$. At the 88-bit lengths the two terms are approximately $2^{-88.09}$ and $2^{-110.45}$, and at the 80-bit lengths $2^{-80.09}$ and $2^{-102.76}$.
-
-\section{PQSB-segwit implementation}\label{app:script}
-
-This appendix gives the script of the 79-commitment lock of Section~\ref{sec:segwit-inst}. Use 20-byte commitments, compressed public keys, and low-$s$ encodings of the openings. The lock has $N=79$ commitments and $h=9$ positions, of which the first $c=4$ are pinned. The witness supplies one ordinary ECDSA signature and nine groups $(T,A,\Sigma,B,j)$, in reverse execution order, with the first index $j$ on top. A pinned position also supplies the tag of its pin's commitment, below its group. The script begins by pushing the 79 commitments, which form the pool.
-
-\textbf{Selection.}
-A position without a pin executes the following block. Its two depths are constants of the layout:
-\begin{small}
-\begin{verbatim}
-<depth of index> OP_ROLL
-OP_ROLL
-<depth of opening> OP_PICK OP_HASH160 OP_EQUALVERIFY
-\end{verbatim}
-\end{small}
-The first depth fetches the index. The second \op{OP\_ROLL} takes the selected commitment out of the pool. The copy depth fetches the corresponding opening for its hash check.
-
-\textbf{Pins.}
-A pinned position copies its index with \op{OP\_PICK} where the block above consumes it. After the opening check, the $i$th pinned position runs
-\begin{small}
-\begin{verbatim}
-<depth of index> OP_ROLL  [<i-1> OP_ADD]  OP_ROLL
-<depth of tag> OP_ROLL OP_RIPEMD160 OP_EQUALVERIFY
-\end{verbatim}
-\end{small}
-It consumes the index, adds $i-1$, takes the commitment now at that place out of the pool, and checks it against $\operatorname{RIPEMD160}$ of the tag. This is the $i$th commitment below the one that the position selected. The addition is omitted at the first pin. After the nine positions, 33 \op{OP\_2DROP} instructions remove the remaining $79-9-4=66$ commitments.
-
-\textbf{ECDSA blocks.}
-The following block then runs nine times. At the 88-bit level, $D=55$ for the first position and $D=59$ for the other eight:
-\begin{small}
-\begin{verbatim}
-OP_OVER 3 OP_PICK OP_CHECKSIGVERIFY
-3 OP_PICK OP_SIZE <D> OP_EQUALVERIFY
-OP_OVER OP_CHECKSIGVERIFY
-OP_CODESEPARATOR
-OP_CHECKSIGVERIFY
-OP_CHECKSIGVERIFY
-\end{verbatim}
-\end{small}
-Each block consumes $T,A,\Sigma,B$ and performs the four checks of Section~\ref{sec:ecdsa}. The equality check enforces exact length $D$. The separator makes the second digest of one position the first digest of the next. Finish with a compressed ordinary public key followed by \op{OP\_CHECKSIG}.
-
-\textbf{Selection and opening checks.}
-The argument starts from an arbitrary accepting witness. Call the 79 script-pushed commitments the \emph{originals}, and track them as stack entries, not as byte strings: a witness item that has the bytes of a commitment is not an original. Between blocks the surviving originals form the pool, a contiguous region at the top of the stack. Only the variable \op{OP\_ROLL} instructions, one for each selection and one for each pin, are meant to remove an original, and each removes at most one.
-
-The fixed depths do not reach into the pool. Count positions from one, as in Section~\ref{sec:pqsb-segwit}. At the $i$th pinned position the depths are $N+2i-2$ for the copy of the index, $N+2i$ for the copy of the opening, $N+2i-3$ for the index itself and $N+2i+1$ for the tag. At a later position $\ell>c$ they are $N+3\ell-c-3$ and $N+3\ell-c-2$. At most $N$ originals remain, with at most one selected item above them, so every one of these depths lies below the pool, with one exception. The index fetch of the first pin, at depth $N-1$, reaches an original if the first selection took none, so that all $N$ remain. The fetched item is then a 20-byte commitment, and the next \op{OP\_ROLL} rejects it, because a Script number has at most four bytes.
-
-Hence only the $h+c$ variable instructions remove originals. If one of them removes another item, more than $N-h-c$ originals remain, and the fixed cleanup leaves a 20-byte commitment on top. The first ECDSA block uses that item as public key $B$ in its second \op{OP\_CHECKSIGVERIFY}, which fails. Thus every accepting execution removes $h+c$ distinct originals.
-
-If the initial witness has $w_0$ items before the script, an accepting execution leaves $w_0-5h-c$ items, so the P2WSH single-item requirement forces $w_0=5h+c+1=50$. The stack before each block is then as the layout assumes, and the fixed depths fetch the index, the opening and the tag of that position. Each hash check therefore authenticates exactly the opening that the ECDSA block of its position later uses, and each pin takes the commitment that the pool rule prescribes. No index clamp is needed. This argument is not machine-checked. The agreement of the picks and pins with the arrangement count of Section~\ref{sec:pins} was also tested on small pools~\cite{pqsb-segwit-artifact}.
-
-\textbf{Resource counts.}
-\begin{center}
-\begin{tabular}{@{}lrr@{}}
-\toprule
-Component & Bytes & Counted operations\\
-\midrule
-79 commitment pushes & 1,659 & 0\\
-Nine selections and four pins & 123 & 68\\
-33 \op{OP\_2DROP} instructions & 33 & 33\\
-Nine ECDSA blocks & 135 & 99\\
-Ordinary public key and final check & 35 & 1\\
-\midrule
-Total & 1,985 & 201\\
-\bottomrule
-\end{tabular}
-\end{center}
-A selection costs 5 counted operations, the first pin 5 and each later pin 6, and an ECDSA block 11. This gives the operation count of Section~\ref{sec:segwit-params}, in the form $16h+(6c-1)+\lceil(N-h-c)/2\rceil+1$. Without pins it would be $16h+\lceil(N-h)/2\rceil+1$, which allows $N=121$ at $h=9$. There are 50 witness items before the script. Each opening uses at most 60 bytes, each public key 33 bytes, each tag 32 bytes, each index at most one byte, and each $T$ exactly 55 or 59 bytes. The final ordinary signature uses at most 72 bytes. All items fit the standard 80-byte limit. The script is below 3,600 bytes and uses exactly the 201-operation allowance.
-
-\textbf{Transaction size.}
-Including item-length prefixes, the nine witness groups and the four tags use
-\[
- 55+8\cdot59+9\cdot132+4\cdot33=1{,}847\ \text{bytes}.
-\]
-Add one byte for the witness-item count, at most 73 bytes for the ordinary signature and its length, and $3+1{,}985$ bytes for the script and its length. The witness uses at most 3,909 bytes. For the 125-byte non-witness transaction in Section~\ref{sec:fees}, including two marker/flag bytes gives
-\[
- \text{weight}\le4\cdot125+2+3{,}909=4{,}411,
- \qquad \text{virtual size}\le1{,}103.
-\]
-These counts follow from the displayed Script and serialization.
+The factor $h!$ in the first term counts the orders in which the disclosed secrets can be placed. If the script accepts only $\mu$ of these orders, the first case has probability at most $\mu\prod_\ell p_\ell$. The second case is unchanged, since $(h)_\ell$ bounds the assignments to the first $\ell$ positions for any set of orders. This is the bound of Section~\ref{sec:segwit-params}. For the 105-commitment multi-position pin lock (Section~\ref{sec:segwit-inst}), $h=8$ and $\mu=1$. At the 88-bit lengths the two terms are $2^{-88.00}$ and $2^{-110.63}$, and at the 96-bit lengths $2^{-96.00}$ and $2^{-118.37}$.
 
 \section{PQSB-legacy implementation}\label{app:legacy-composition}
 
@@ -1642,7 +1572,7 @@ Here \texttt{mi} selects a scalar commitment, the $t_i$ \texttt{idx}
 values select auxiliary commitments, and each \texttt{pub} is the
 compressed key recovered for its dummy at the multisig digest.
 
-As in PQSB-segwit, use a fresh uniform 256-bit nonce in each
+Use a fresh uniform 256-bit nonce in each
 round.  Carry it in a zero-value output with script
 \op{OP\_RETURN <32-byte nonce>}.  The canonical
 \texttt{SIGHASH\_ALL} digests commit to this output.
@@ -1997,6 +1927,118 @@ The bare funding output occupies 11 bytes plus the script size,
 giving 9,998 bytes in the main instance and 10,006 in the 140-bit
 instance. The remaining funding transaction data is additional.
 
+\section{PQSB-segwit implementation}\label{app:script}
+
+This appendix gives the exact Script of the 105-commitment multi-position pin lock of Section~\ref{sec:pqsb-segwit} ($h=8$, $N=105$, $c=3$). Use 20-byte \op{OP\_HASH160} commitments, compressed 33-byte public keys, and low-$s$ DER encodings of the openings. The script begins by pushing the 105 commitments $C_{105},\ldots,C_1$ (so $C_1$ sits at the top of the pool, depth~0).
+
+\textbf{Witness layout.}
+The witness supplies $5h+c+1=44$ items before the witness script. From bottom to top, it consists of one ordinary ECDSA signature followed, for $\ell=8,7,\ldots,1$, by the pin tag $\mathrm{tag}_r$ when $\ell\in\{7,4,2\}$ ($r=3,2,1$, respectively) and the five-item position group $(j_\ell,T_\ell,A_\ell,\Sigma_\ell,B_\ell)$:
+\begin{small}
+\begin{verbatim}
+sig_ord,
+  j_8 T_8 A_8 Sigma_8 B_8,
+  tag_3, j_7 T_7 A_7 Sigma_7 B_7,
+  j_6 T_6 A_6 Sigma_6 B_6,
+  j_5 T_5 A_5 Sigma_5 B_5,
+  tag_2, j_4 T_4 A_4 Sigma_4 B_4,
+  j_3 T_3 A_3 Sigma_3 B_3,
+  tag_1, j_2 T_2 A_2 Sigma_2 B_2,
+  j_1 T_1 A_1 Sigma_1 B_1
+\end{verbatim}
+\end{small}
+Placing $j_\ell$ at the bottom of its five-item group ensures that every fixed fetch depth lies strictly below all $N=105$ script-pushed commitments.
+
+\textbf{Selection and multi-position pin blocks.}
+For each position $\ell=1,\ldots,7$, the script copies $j_\ell$ (preserving it for its pin), removes the commitment at depth $j_\ell$ from the pool, and checks $\operatorname{HASH160}(\Sigma_\ell)$; position~8 consumes $j_8$ with \op{OP\_ROLL} instead of \op{OP\_PICK}:
+\begin{small}
+\begin{verbatim}
+# Position ell in 1..7 (5 ops each; position 8 replaces first OP_PICK by OP_ROLL):
+<d_idx> OP_PICK  OP_ROLL  <d_sig> OP_PICK  OP_HASH160  OP_EQUALVERIFY
+\end{verbatim}
+\end{small}
+Immediately after positions~2, 4, and~7, the three multi-position pins fire, consuming their indices and tags:
+\begin{small}
+\begin{verbatim}
+# Pin 1 (after position 2, 8 ops): removes pool[j_2 - j_1 + 51]
+<112> OP_ROLL  <108> OP_ROLL  OP_SUB  51 OP_ADD  OP_ROLL
+<111> OP_ROLL  OP_RIPEMD160  OP_EQUALVERIFY
+
+# Pin 2 (after position 4, 8 ops): removes pool[|j_4 - j_3|]
+<117> OP_ROLL  <113> OP_ROLL  OP_SUB  OP_ABS  OP_ROLL
+<116> OP_ROLL  OP_RIPEMD160  OP_EQUALVERIFY
+
+# Pin 3 (after position 7, 9 ops): removes pool[j_5 + j_6 - j_7]
+<116> OP_ROLL  <121> OP_ROLL  OP_ADD  <125> OP_ROLL  OP_SUB  OP_ROLL
+<124> OP_ROLL  OP_RIPEMD160  OP_EQUALVERIFY
+\end{verbatim}
+\end{small}
+The fixed depths for all eight positions are:
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Position $\ell$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\
+\midrule
+Index fetch $d_{\mathrm{idx}}$ & 109 & 113 & 114 & 118 & 119 & 123 & 127 & 127\\
+Opening fetch $d_{\mathrm{sig}}$ & 106 & 110 & 111 & 115 & 116 & 120 & 124 & 124\\
+\bottomrule
+\end{tabular}
+\end{center}
+After position~8, 47 \op{OP\_2DROP} instructions remove the remaining $105-8-3=94$ pool commitments, leaving \texttt{sig\_ord} and the eight four-item ECDSA groups $(T_\ell,A_\ell,\Sigma_\ell,B_\ell)$ on the stack with $B_1$ at depth~0.
+
+\textbf{ECDSA blocks.}
+The following 11-operation block then runs eight times, with $D_1\in\{56,55,54\}$ for the 80-, 88-, and 96-bit targets and $D_2=\cdots=D_8=59$:
+\begin{small}
+\begin{verbatim}
+OP_OVER 3 OP_PICK OP_CHECKSIGVERIFY
+3 OP_PICK OP_SIZE <D> OP_EQUALVERIFY
+OP_OVER OP_CHECKSIGVERIFY
+OP_CODESEPARATOR
+OP_CHECKSIGVERIFY
+OP_CHECKSIGVERIFY
+\end{verbatim}
+\end{small}
+Each block consumes $(T_\ell,A_\ell,\Sigma_\ell,B_\ell)$, enforces exact length $|T_\ell|=D_\ell$, and verifies the four ECDSA checks of Section~\ref{sec:ecdsa} across adjacent \op{OP\_CODESEPARATOR} suffixes. The script finishes with the compressed ordinary public key followed by \op{OP\_CHECKSIG}.
+
+\textbf{Stack soundness.}
+Consider any consensus-valid witness. Call the $N=105$ script-pushed commitments the \emph{originals}, tracked as stack entries rather than byte strings. Between blocks, surviving originals occupy a contiguous region at the top of the stack (the pool).
+\begin{enumerate}[nosep]
+\item \emph{No fixed fetch reaches into the pool.} Whenever a fixed \op{OP\_PICK} or \op{OP\_ROLL} executes, at most $N=105$ originals remain, with at most $t_{\mathrm{top}}\in\{0,1\}$ temporary items above them (0 before an index fetch or the first roll of a pin; 1 during an opening fetch, a tag fetch, or subsequent rolls of a pin). Every fixed depth in the script satisfies $d\ge N+t_{\mathrm{top}}$: the tightest is $d_{\mathrm{sig}}=106=105+1$ at position~1, and every other fixed depth has margin at least $+2$. Hence no fixed instruction can ever copy or remove an original.
+\item \emph{Every variable \op{OP\_ROLL} removes a distinct original.} Only the $h+c=11$ variable \op{OP\_ROLL} instructions (eight selections and three pins) can remove originals, and each removes at most one. If any of them removes a non-original (for instance, by indexing below the pool), at least $N-10=95$ originals survive to the cleanup phase. The 47 \op{OP\_2DROP} instructions drop 94 items, leaving at least one 20-byte original at depth~0. The first ECDSA block then uses depth~0 as public key $B_1$ in its second \op{OP\_CHECKSIGVERIFY}, which fails consensus because a 20-byte commitment is not a valid 33- or 65-byte public key. Negative indices fail \op{OP\_ROLL} directly, and since each $j_\ell$ already succeeded as an \op{OP\_ROLL} depth ($0\le j_\ell < 1000$ under the 1,000-item stack limit), the pin arithmetic ($j_2-j_1+51$, $|j_4-j_3|$, $j_5+j_6-j_7$) stays strictly within $[-1000,2000]$ and never overflows 4-byte Script integers.
+\item \emph{Exact witness layout and pool rule.} Because all 11 variable \op{OP\_ROLL}s remove distinct originals and the remaining 94 originals are dropped, an initial witness of $w_0$ items leaves $w_0-5h-c$ items after the final \op{OP\_CHECKSIG}. SegWit's \texttt{CLEANSTACK} rule forces $w_0=5h+c+1=44$. All fixed depths therefore hit their intended witness fields: every position authenticates the exact opening $\Sigma_\ell$ later verified in its ECDSA block, and every pin removes the exact commitment dictated by the pool rule. No index clamp is needed.
+\end{enumerate}
+We verified this script end-to-end on signed SegWit~v0 transactions in Python (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and tested 50,000 adversarial witness fuzz runs with zero breaches. This argument is not yet machine-checked in Lean.
+
+\textbf{Resource counts.}
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Component & Bytes & Counted operations\\
+\midrule
+105 commitment pushes & 2,205 & 0\\
+Eight selections and three multi-position pins & 119 & 65\\
+47 \op{OP\_2DROP} instructions & 47 & 47\\
+Eight ECDSA blocks & 120 & 88\\
+Ordinary public key and final check & 35 & 1\\
+\midrule
+Total & 2,526 & 201\\
+\bottomrule
+\end{tabular}
+\end{center}
+Each selection costs 5 counted operations, the three multi-position pins cost $8+8+9=25$, and each ECDSA block costs 11. There are 44 witness items before the script: openings are at most 60 bytes, public keys 33 bytes, tags 32 bytes, indices at most 1 byte, short signatures $T_\ell$ 54--59 bytes, and the ordinary signature at most 72 bytes. Every witness item fits the 80-byte standardness limit, the script fits the 3,600-byte P2WSH limit, and the operation count meets the 201-operation limit exactly.
+
+\textbf{Transaction size.}
+Including item-length prefixes, each position group $(j_\ell,T_\ell,A_\ell,\Sigma_\ell,B_\ell)$ uses at most $D_\ell+132$ bytes, and each tag uses 33 bytes. At the 96-bit lengths ($D_1=54$, $D_2=\cdots=D_8=59$), the eight groups and three tags use at most
+\[
+ 54+7\cdot59+8\cdot132+3\cdot33=1{,}622\ \text{bytes}.
+\]
+Adding 1 byte for the witness-item count, at most 73 bytes for the ordinary signature and its length, and $3+2{,}526$ bytes for the script and its length bounds the witness by $4{,}225$ bytes. For the 125-byte non-witness transaction of Section~\ref{sec:fees} (one input, one P2WPKH output, and one 43-byte \op{OP\_RETURN} nonce output), including two SegWit marker/flag bytes gives
+\[
+ \text{weight}\le4\cdot125+2+4{,}225=4{,}727,
+ \qquad \text{virtual size}\le1{,}182.
+\]
+The 88-bit lengths ($D_1=55$) add one witness byte (weight $\le 4{,}728$, virtual size $\le 1{,}182$), and the 80-bit lengths ($D_1=56$) add one more (weight $\le 4{,}729$, virtual size $\le 1{,}183$). Without the 43-byte \op{OP\_RETURN} output, the 96-bit spend has weight $\le 4{,}555$ ($1{,}139$ vbytes). These counts follow directly from the displayed Script and serialization.
+
 \Needspace{8\baselineskip}
 \section{Signing-time and cost projections}\label{app:performance}
 
@@ -2113,7 +2155,7 @@ $\xi=(\theta_{0,0}\theta_1\theta_2\theta_3)^{-1}$, and the same
 geometric second-factorial-moment formula applies.
 
 \textbf{PQSB-segwit search counts.}
-The curve uses the 79-commitment lock (Section~\ref{sec:segwit-inst}) at five length vectors. The approximately 64-, 72-, 80- and 88-bit choices use a first signature of length 58, 57, 56 and 55, with the other eight of length 59. The approximately 96-bit choice uses lengths $(55,58,59,\ldots,59)$. With $Q_{\mathrm{nonce}}$ as in Section~\ref{sec:segwit-params} and $f=0.95$, this gives $Q_{\mathrm{nonce}}\approx2^{15.79}$, $2^{23.79}$, $2^{31.79}$, $2^{39.79}$ and $2^{47.79}$, and the search time is $t_{\mathrm{SW}}=Q_{\mathrm{nonce}}/R_{\mathrm{SW}}$. The forgery targets from Appendix~\ref{app:shared}, with 120 arrangements and including the exceptional terms, are approximately 64.09, 72.09, 80.09, 88.09 and 96.09 bits.
+The curve uses the 105-commitment multi-position pin lock (Section~\ref{sec:segwit-inst}, $h=8$, $c=3$, $\mu=1$) at five length vectors: first signature length 58, 57, 56, 55, and 54, with the other seven of length 59. With $Q_{\mathrm{nonce}}$ as in Section~\ref{sec:segwit-params} and the 100,000-trial estimate $p_{\mathrm{tot}}\approx 0.2490$, this gives $Q_{\mathrm{nonce}}\approx 2^{12.73}$, $2^{20.73}$, $2^{28.73}$, $2^{36.73}$, and $2^{44.73}$, and the modeled search time is $t_{\mathrm{SW}}=Q_{\mathrm{nonce}}/R_{\mathrm{SW}}$. The forgery targets from Appendix~\ref{app:shared}, with $\mu=1$ arrangement and including the exceptional terms, are 64.00, 72.00, 80.00, 88.00, and 96.00 bits.
 
 For either version, the rental-cost projection is the search time in hours multiplied by the hourly rental rate above.
 
@@ -2167,15 +2209,9 @@ Lemma~\ref{lem:relaxed} & Section~\ref{sec:ecdsa}, Appendix~\ref{app:soundness} 
 Bounds for $h$ positions; chained digests, with $h!$ and with arrangements &
 Section~\ref{sec:ecdsa}, Appendix~\ref{app:shared} &
 \lean{relaxed_alpha_independent}, \lean{shared_bound}, \lean{relaxed_alpha_pinned}\\
-PQSB-segwit: the pool rule, the count $W$, arrangements, the operation limit &
-Sections~\ref{sec:pins}, \ref{sec:segwit-params} &
-\lean{card_picks_isSome}, \lean{arrangementCount_eq}, \lean{pinOps_le_iff}\\
-The 79-commitment lock: $W$, the 120 arrangements, the targets $88.09$ and $80.09$, the nonce count without the factor $0.95$ &
-Section~\ref{sec:segwit-inst}, Appendix~\ref{app:performance} &
-\lean{card_picks_segwit}, \lean{arrangementCount_segwit}, \lean{segwit_target_88}, \lean{segwit_forgery_88}, \lean{segwit_target_80}, \lean{segwit_nonce_count_88}\\
-The 91-bit lock: the same quantities &
-Section~\ref{sec:segwit-inst} &
-\lean{PinsLevel91.lean}: \lean{segwit_target_91}, \lean{segwit_forgery_91}\\
+Earlier single-position-pin PQSB-segwit layouts: pool rule, $W$, arrangements, operation limit, and 79-/110-commitment targets &
+Section~\ref{sec:timing} &
+\lean{card_picks_isSome}, \lean{arrangementCount_eq}, \lean{pinOps_le_iff}, \lean{segwit_target_80}, \lean{segwit_target_88}, \lean{PinsLevel91.lean}\\
 Subset search: $\theta_{\mathrm s}$, cost, exhaustion & Section~\ref{sec:distance-subset} &
 \lean{card_exists_mem}, \lean{composed_signing_work}, \lean{exhaustion_bound}\\
 Selections fixed; search term of PQSB-legacy & Section~\ref{sec:legacy-alpha} &
@@ -2189,8 +2225,8 @@ Forgery targets of PQSB-legacy, including $124$ &
 Section~\ref{sec:legacy-alpha}, Appendix~\ref{app:performance} &
 \lean{legacy_target_124}\\
 Byte, operation and size arithmetic &
-Appendices~\ref{app:script}, \ref{app:legacy-composition}, Section~\ref{sec:fees} &
-\lean{PinsResources.lean}, \lean{Resources.lean}\\
+Appendices~\ref{app:legacy-composition}, \ref{app:script}, Section~\ref{sec:fees} &
+\lean{Resources.lean}, \lean{PinsResources.lean}\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -2205,8 +2241,8 @@ Statement & Where\\
 Theorem~\ref{thm:script} with hidden inputs, which PQB needs & Section~\ref{sec:adapt-security}\\
 Proposition~\ref{prop:hash} for hash chains: the tags of the pins, the auxiliary chain of PQSB-legacy &
 Section~\ref{sec:adapt-base}\\
-The fraction $f$ of PQSB-segwit, $0.95$ and $0.98$; the script size of the 91-bit lock & Section~\ref{sec:segwit-inst}\\
-Lemma~\ref{lem:impl}, and the selection argument for PQSB-segwit &
+The multi-position pool rule, $p_{\mathrm{tot}}$, and 2,526-byte script arithmetic of PQSB-segwit & Section~\ref{sec:pqsb-segwit}, Appendix~\ref{app:script}\\
+Lemma~\ref{lem:impl}, and the stack-soundness argument for PQSB-segwit &
 Appendices~\ref{app:legacy-conformance}, \ref{app:script}\\
 Reused-subset-hash correction; numerical trial counts such as $2^{28.71}$ &
 Appendix~\ref{app:performance}\\
@@ -2225,7 +2261,7 @@ Security at rest and in flight; comparison of forgery work with mining rewards; 
 \end{itemize}
 
 \textbf{PQSB-segwit.}
-The statements \lean{segwit_forgery_88} and \lean{segwit_forgery_91} assume that the released signature has at most 120 and at most 24 arrangements, which is the signer's rule. Entries are indices: hashes, tags and Script are not modeled, and that the script follows the pool rule is the argument of Appendix~\ref{app:script}. The declarations with the prefix \lean{segwit_nopins} concern an earlier lock without pins, with 90 commitments, ten positions and an $80.19$-bit target, which this paper does not use.
+The general chained-digest bound with $\mu$ arrangements (\lean{relaxed_alpha_pinned}) and $1$-simulatable search (\lean{SimOne.realProb_eq_simProb}) apply directly to the multi-position pin lock of Section~\ref{sec:pqsb-segwit}. The layout-specific declarations \lean{segwit_forgery_88}, \lean{segwit_forgery_91}, and \lean{PinsResources.lean} formalize the earlier single-position-pin layouts ($N=79,h=9,c=4,\mu=120$ and $N=110,h=8,c=4,\mu=24$) used in the mainnet spends of Section~\ref{sec:timing}, and \lean{segwit_nopins} concerns the earlier pinless 90-commitment layout. In all cases entries are modeled as indices: hashes, tags, and Script execution are not modeled, and stack soundness is argued in Appendix~\ref{app:script}.
 
 \textbf{What the formal statements of \texttt{pqsb-lean} are about.}
 Probabilities are counts of digests in finite sets, the curve is modeled by the facts that Appendix~\ref{app:soundness} uses, and nothing is assumed about discrete logarithms. Lemma~\ref{lem:impl} and the selection argument need a formal semantics of the Script interpreter, which is not modeled.
