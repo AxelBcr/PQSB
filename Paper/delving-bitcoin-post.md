@@ -4,7 +4,7 @@
 
 **For the full paper, proofs, code, and Lean 4 formalizations, see our [repository](https://github.com/EspressoSystems/Practical-Quantum-Safe-Bitcoin) and [paper (`introspection-pqsb.pdf`)](https://github.com/EspressoSystems/Practical-Quantum-Safe-Bitcoin/blob/main/Paper/introspection-pqsb.pdf).**
 
-Most post-quantum Bitcoin proposals—such as hash-based schemes like SLH-DSA / SHRINCS or symmetric-key schemes like FAEST / NAEST—require a consensus soft fork to add a new signature opcode. Hash-based one-time signatures (Lamport, Winternitz, HORS) rely only on SHA-256 and RIPEMD-160, which Bitcoin Script already has, yet Script cannot verify them directly: a script never sees the transaction it authorizes, so it cannot hash the transaction and bind revealed preimages to it.
+Most post-quantum Bitcoin proposals—such as hash-based schemes like SLH-DSA / SHRINCS or AES-based schemes like FAEST / NAEST—require a consensus soft fork to add a new signature opcode. Hash-based one-time signatures (Lamport, Winternitz, HORS) rely only on SHA-256 and RIPEMD-160, which Bitcoin Script already has, yet Script cannot verify them directly: a script never sees the transaction it authorizes, so it cannot hash the transaction and bind revealed preimages to it.
 
 Earlier work—[Binohash](https://robinlinus.com/binohash.pdf), [QSB](https://github.com/avihu28/Quantum-Safe-Bitcoin-Transactions), and [PQB](https://github.com/fireblocks-labs/pqb/blob/main/whitepaper/PQB.pdf)—showed that existing Script is nevertheless enough. `OP_CHECKSIG` *does* read a digest of the transaction, and a script can force acceptance to depend on a rare relation between that digest and hash-committed witness data. The signer grinds for a satisfying transaction off-chain. However, QSB's mainnet demonstration took ~3,100 GPU-hours (~118-bit classical forgery security), PQB brought this down to ~8 RTX 4090-hours (~128-bit), and both require nonstandard bare legacy scripts that default nodes will not relay.
 
@@ -16,6 +16,8 @@ This writeup first introduces a general abstraction—**introspection signatures
 
 # Introspection signatures: a general framework
 
+The key challenge for hash-based signatures is *introspection*. While SCRIPT does support hashing, sufficient for hash-based signatures, SCRIPT itself does not take the transaction (aka the message for the signature) as input. We show abstractly given a signature scheme that does not take the message as input, and a puzzle that does depend on the message we can indirectly sign hte message.
+
 Suppose a verifier can check a base one-time signature scheme $\Pi = (\mathsf{KeyGen}, \mathsf{Sign}, \mathsf{Verify})$ on short witness strings, but can access the actual message $M$ *only* through a puzzle oracle $P\bigl((M,\rho),\sigma\bigr) \in \{0,1\}$ where each fresh input passes independently with probability $p$.
 
 An **introspection signature** with $k$ slots works as follows:
@@ -24,7 +26,7 @@ An **introspection signature** with $k$ slots works as follows:
 * **Signing $M$:** Pick a random nonce $\rho$. For each slot $i = 1, \dots, k$, repeatedly sample a random string ("selection") $n_i$, compute $\sigma_i \leftarrow \mathsf{Sign}(\mathrm{sk}_i, n_i)$, and test $P\bigl((M,\rho), \sigma_i\bigr) = 1$. Once slot $i$ passes, keep $(n_i, \sigma_i)$ and move to slot $i+1$. Discard all failed attempts (never releasing them). If any slot hits its attempt cap $m$, abort and restart with a fresh nonce $\rho$.
 * **Verification:** Check $\mathsf{Verify}(\mathrm{pk}_i, n_i, \sigma_i) = 1$ and $P\bigl((M,\rho), \sigma_i\bigr) = 1$ for every $i \in [k]$.
 
-**Where the asymmetry comes from.** Each base signature $\sigma_i$ produces a fresh puzzle instance in its own slot without disturbing the other slots, so the signer solves the $k$ slots *additively*, in roughly $k/p$ puzzle evaluations. A forger sees only one released signature per slot. The only input it can vary is the message $M^* \ne M$ (and nonce $\rho^*$), which changes all $k$ puzzles simultaneously—forcing roughly $p^{-k}$ evaluations.
+**Where the asymmetry comes from.** Each base signature $\sigma_i$ produces a fresh puzzle instance in its own slot without disturbing the other slots, so the signer solves the $k$ slots *additively*, in roughly $k/p$ puzzle evaluations. A forger sees only one released signature per slot. The only input it can vary is the message $M^* \ne M$ (and nonce $\rho^*$), which changes all $k$ puzzles simultaneously—forcing roughly $p^{-k}$ evaluations. Figuratively, the signer has to flip $k$ biased coins in sequence until they all turn head, while the forger has to flip all $k$ coins at once until all are heads.
 
 For a single round against an adversary making $Q$ puzzle queries, we prove (and machine-check in Lean):
 
@@ -179,17 +181,17 @@ Every parameter level in the summary table below uses the **exact same 2,526-byt
 
 All configurations have **~150-bit classical security at rest** (before spending, no opening is public; an attacker must find a 160-bit hash preimage across $< 1{,}000$ commitments). The forgery target column below is the **in-flight** classical forgery bound after one spend is broadcast.
 
-| Construction | Forgery target (in-flight) | Standard relay? | Script size | Ops | Funding output | Spend size (with / w/o `OP_RETURN`) | Expected trials | RTX 5090 generation time | Apple M3 laptop generation time |
+| Construction | Forgery target (in-flight) | Standard relay? | Script size | Ops | Funding output | Spend size (with / w/o `OP_RETURN`) | Expected trials | RTX 5090 (projected) | Apple M3 laptop (projected) |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| **PQSB-legacy** | ~124 bits | No (bare) | 9,987 B | 199 | 9,998 B | $\le$1,795 / 1,749 vB | $2^{28.71}$ | **0.76 s** mean (2.36 s wall; 30 runs) | **16.7 s** mean (17.1 s total; 5 runs) |
-| **PQSB-legacy** | ~132 bits | No (bare) | 10,000 B | 199 | 10,011 B | $\le$1,795 vB | $2^{35.15}$ | **12.6 s** mean (18.4 s wall; 3 runs) | ~12 min (projected; 1 lucky run 43.6 s) |
-| **PQSB-legacy** | ~140 bits | No (bare) | 9,995 B | 198 | 10,006 B | $\le$1,793 vB | $2^{41.27}$ | 14.1 min (projected) | ~17 h (projected) |
-| **PQSB-segwit (PPT, $\mu=1$)** | 80.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,183 / 1,140 vB | $2^{28.73}$ | 0.11 s (projected) | 8.6 s (projected) |
-| **PQSB-segwit (PPT, $\mu=1$)** | 88.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,182 / 1,139 vB | $2^{36.73}$ | 28 s (projected) | 37 min (projected) |
-| **PQSB-segwit (PPT, $\mu=2$)** | 95.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,182 / 1,139 vB | $2^{44.15}$ | 80 min (projected) | 4.4 d (projected) |
-| **PQSB-segwit (PPT, $\mu=1$)** | 96.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,182 / 1,139 vB | $2^{44.73}$ | 2.0 h (projected) | 6.5 d (projected) |
+| **PQSB-legacy** | ~124 bits | No (bare) | 9,987 B | 199 | 9,998 B | $\le$1,795 / 1,749 vB | $2^{28.71}$ | 0.45 s | 24 s |
+| **PQSB-legacy** | ~132 bits | No (bare) | 10,000 B | 199 | 10,011 B | $\le$1,795 vB | $2^{35.15}$ | 9.4 s | 12 min |
+| **PQSB-legacy** | ~140 bits | No (bare) | 9,995 B | 198 | 10,006 B | $\le$1,793 vB | $2^{41.27}$ | 14.1 min | 17 h |
+| **PQSB-segwit (PPT, $\mu=1$)** | 80.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,183 / 1,140 vB | $2^{28.73}$ | 0.11 s | 8.6 s |
+| **PQSB-segwit (PPT, $\mu=1$)** | 88.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,182 / 1,139 vB | $2^{36.73}$ | 28 s | 37 min |
+| **PQSB-segwit (PPT, $\mu=2$)** | 95.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,182 / 1,139 vB | $2^{44.15}$ | 80 min | 4.4 d |
+| **PQSB-segwit (PPT, $\mu=1$)** | 96.00 bits | **Yes (P2WSH)** | 2,526 B | 201 | 43 B | $\le$1,182 / 1,139 vB | $2^{44.73}$ | 2.0 h | 6.5 d |
 
-*Note on SegWit projections:* PPT generation times are projected from our measured SegWit candidate throughput rates ($R_{\mathrm{SW}} = 4.05 \times 10^9$ candidates/s on one RTX 5090; $5.2 \times 10^7$ candidates/s on an Apple M3 GPU). Because the multi-position pin filter runs only on the ~4 candidates that pass all eight distance checks, the per-nonce rate transfers directly. The 2,526-byte PPT script itself was verified end-to-end on signed SegWit v0 transactions (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and across 50,000 adversarial witness fuzz runs with zero breaches.
+*Note on projected times:* All generation times above are expected search times projected from measured component rates on the optimized GPU solvers—for PQSB-legacy, $4.34 \times 10^9$ nonce trials/s and $\sim 0.6 \times 10^9$ subset trials/s on one RTX 5090 ($5.33 \times 10^7$ and $\sim 1.2 \times 10^7$ on an Apple M3 GPU); for PQSB-segwit, $4.05 \times 10^9$ candidates/s on one RTX 5090 ($5.2 \times 10^7$ on an Apple M3 GPU). Because the multi-position pin filter runs only on the ~4 candidates that pass all eight distance checks, the measured SegWit candidate rate transfers directly. The 2,526-byte PPT script itself was verified end-to-end on signed SegWit v0 transactions (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and across 50,000 adversarial witness fuzz runs with zero breaches.
 
 At 2.3 sat/vB, the 124-bit PQSB-legacy funding output and spend cost ~22,996 + 4,129 sat; the 105-commitment PPT PQSB-segwit funding output and spend cost **99 + 2,719 sat** (at 88/95/96 bits) or **99 + 2,721 sat** (at 80 bits).
 
@@ -199,9 +201,9 @@ We validated both consensus paths on Bitcoin mainnet. All SegWit spends below we
 
 | Construction & layout | Target | Block(s) | Mainnet transaction(s) | Script / spend size (measured) | Measured generation time (1× RTX 5090) |
 |---|---:|---:|---|---|---|
-| **PQSB-legacy** (124-bit, bare, MARA Pool) | ~124 bits | 978,535 / **978,560** | Funding: [`7a7d2912...793c1f21`](https://mempool.space/tx/7a7d29122b77a77e42b7f3f2f371ceb9d34dfcf071fdf61e899c2568793c1f21)<br>Spend: [`ec6e7734...249b445f2`](https://mempool.space/tx/ec6e77343c41b96a5bd141687aabf792ef4d2dd151bb6d439701372249b445f2) | 9,987 B script, 10,077 vB funding;<br>**1,749 vB** spend (1,665 B scriptSig, 57 items) | 0.76 s mean solver / 2.36 s wall (30 regtest runs at same params) |
+| **PQSB-legacy** (124-bit, bare, MARA Pool) | ~124 bits | 978,535 / **978,560** | Funding: [`7a7d2912...793c1f21`](https://mempool.space/tx/7a7d29122b77a77e42b7f3f2f371ceb9d34dfcf071fdf61e899c2568793c1f21)<br>Spend: [`ec6e7734...249b445f2`](https://mempool.space/tx/ec6e77343c41b96a5bd141687aabf792ef4d2dd151bb6d439701372249b445f2) | 9,987 B script, 10,077 vB funding;<br>**1,749 vB** spend (1,665 B scriptSig, 57 items) | 0.76 s mean solver (30 regtest runs at same params) |
 | **PQSB-segwit** (earlier 110-comm. 4-pin, P2WSH) | 91.42 bits | **978,653** | Spend: [`d3bbe667...0a295840`](https://mempool.space/tx/d3bbe6673309c8ab83bd88efaa1fb1752227e9c2c39e7dfbff68839a0a295840) | 2,629 B script, 45 witness items;<br>**1,173 vB** (4,690 WU; 1,216 vB w/ `OP_RETURN`) | **~30 min** ($2^{42.64}$ expected) |
-| **PQSB-segwit** (earlier 79-comm. 4-pin, P2WSH, F2Pool) | 88.09 bits | 978,540 / **978,542** | Funding: [`0f48e4ae...cc14266a`](https://mempool.space/tx/0f48e4ae9a71dc1848fe33c69057a09d33b640bb22e38e91bcf74565cc14266a)<br>Spend: [`fa160ab0...78cd57b4`](https://mempool.space/tx/fa160ab0659890d7d6945f63fd84448b074f1592d476b4fed931254778cd57b4) | 1,985 B script, 50 witness items;<br>**1,060 vB** (4,238 WU; $\le$1,103 vB w/ `OP_RETURN`) | **147 s** solver / 159 s total ($2^{39.07}$ tries) |
+| **PQSB-segwit** (earlier 79-comm. 4-pin, P2WSH, F2Pool) | 88.09 bits | 978,540 / **978,542** | Funding: [`0f48e4ae...cc14266a`](https://mempool.space/tx/0f48e4ae9a71dc1848fe33c69057a09d33b640bb22e38e91bcf74565cc14266a)<br>Spend: [`fa160ab0...78cd57b4`](https://mempool.space/tx/fa160ab0659890d7d6945f63fd84448b074f1592d476b4fed931254778cd57b4) | 1,985 B script, 50 witness items;<br>**1,060 vB** (4,238 WU; $\le$1,103 vB w/ `OP_RETURN`) | **147 s** ($2^{39.07}$ tries) |
 | **PQSB-segwit** (earlier 90-comm. pinless, P2WSH, Luxor) | ~80.2 bits | **978,456** | Spend: [`aa73b481...9e3bc8b7`](https://mempool.space/tx/aa73b4816285c47069c989753a756c0afe24924a7140fd4456d8c1459e3bc8b7) | 2,205 B script, 1,173 vB max | Earlier unpinned baseline |
 
 ---
