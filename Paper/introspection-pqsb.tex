@@ -2190,8 +2190,8 @@ Corollary~\ref{cor:retry}, retries & Section~\ref{sec:retry} &
 \lean{Retry.corollary_one}, \lean{Retry.corollary_one_expected}, \lean{Retry.corollary_one_uniform}\\
 Definition~\ref{def:muf}, the game $\mathsf{mUF}$ & Section~\ref{sec:adapt-base} &
 \lean{Malleable.Scheme}, \lean{Malleable.advantage}\\
-Proposition~\ref{prop:hash}, commit-and-reveal signatures & Section~\ref{sec:adapt-base} &
-\lean{CommitReveal.advantage_le_of_injective}, \lean{CommitReveal.advantage_le_add_collision}\\
+Proposition~\ref{prop:hash}, commit-and-reveal (plain and hash chains) & Section~\ref{sec:adapt-base} &
+\lean{CommitReveal.lean}, \lean{HashChain.lean} (\lean{advantage_distinct_le}, \lean{advantage_le_of_injective})\\
 Definition~\ref{def:sim} and Theorem~\ref{thm:script} &
 Section~\ref{sec:adapt-security}, Appendix~\ref{app:unforgeability} &
 \lean{Script.Construction.unforgeable}, with \lean{step1}, \lean{step2}, \lean{step3}\\
@@ -2242,8 +2242,6 @@ The following are not formalized.
 Statement & Where\\
 \midrule
 Theorem~\ref{thm:script} with hidden inputs, which PQB needs & Section~\ref{sec:adapt-security}\\
-Proposition~\ref{prop:hash} for hash chains: the tags of the pins, the auxiliary chain of PQSB-legacy &
-Section~\ref{sec:adapt-base}\\
 The Monte Carlo fractions $p_{\mathrm{val}}$ and $f$ (hence $p_{\mathrm{tot}}$) of PQSB-segwit & Section~\ref{sec:segwit-params}\\
 Lemma~\ref{lem:impl}, and consensus Script-interpreter soundness for PQSB-segwit &
 Appendices~\ref{app:legacy-conformance}, \ref{app:script}\\
@@ -2258,7 +2256,7 @@ Security at rest and in flight; comparison of forgery work with mining rewards; 
 \begin{itemize}[nosep]
 \item \emph{A cap on rounds.} Corollary~\ref{cor:retry} and Theorem~\ref{thm:script} are proved for a signer that stops after $T_{\max}$ rounds, because the model is finite. Corollary~\ref{cor:retry} is proved with the term $\varepsilon_\rho$ in the form stated here, and also with $(Q/\theta+1/\theta^2)/2^\eta$, which does not depend on $T_{\max}$. Theorem~\ref{thm:script} is proved with the nonce term $(QT_{\max}+T_{\max}(T_{\max}-1)/2)/2^\eta$ and with one more base advantage, for the case that all $T_{\max}$ rounds fail.
 \item \emph{No hidden inputs.} Theorem~\ref{thm:script} is proved for $\varepsilon_{\mathrm{hid}}=0$, which covers QSB and both PQSB constructions. One query to a challenge oracle returns the whole challenge of a label, which only helps the adversary.
-\item \emph{Plain commitments.} Proposition~\ref{prop:hash} is proved without hash chains, with the bound $(Q_{\mathrm c}+1)E(2^{-b}+2^{-\chi})$ for distinct secrets, and with the probability of a coincidence added otherwise.
+\item \emph{Hash-chain oracle model.} Proposition~\ref{prop:hash} is proved for plain commitments in \lean{Malleable/CommitReveal.lean} (bound $(Q_{\mathrm c}+1)E(2^{-b}+2^{-\chi})$ for distinct secrets, plus the secret-coincidence probability otherwise) and for hash chains of arbitrary length $L=d+1$ ($E=N(d+1)$ links) in \lean{Malleable/HashChain.lean}, proving the exact bound $(Q_{\mathrm c}+1)E(2^{1-b}+2^{-\chi})$ on distinct secrets and distinct chains (\lean{HashChain.advantage_distinct_le}) and adding at most $\binom{E}{2}2^{-b}$ when key generation does not reject chain collisions (\lean{HashChain.advantage_le_of_injective}, \lean{HashChain.advantage_le_add_collision}, with sharper coefficients in \lean{HashChain.advantage_le_tight} and 2-/3-link sanity instances in \lean{Malleable/HashChainExample.lean}). Each chain step is modeled as a level-separated independent random oracle into a common output space $V$ of size $2^b$ (the minimum digest size); this directly covers two-link PQSB-segwit pin tags ($\operatorname{RIPEMD160}\circ\operatorname{SHA256}$), while for PQSB-legacy's three-link auxiliary chain it treats the two inner $\operatorname{SHA256}$ iterations as domain-separated oracles (Section~\ref{sec:legacy-alpha} bounds the cross-depth collision difference by $\binom{2K}{2}2^{-256}$).
 \item \emph{Not composed.} No single statement yet instantiates Theorem~\ref{thm:script} with Proposition~\ref{prop:hash}, Proposition~\ref{prop:sim} and the counting of a construction.
 \item \emph{Auxiliary bounds and assumptions.} Query and verification counts for Theorem~\ref{thm:main} and Theorem~\ref{thm:script} are proved in separate declarations (\lean{Introspection/Cost.lean}, \lean{Script/Queries.lean}). \lean{PQSB/Simulate.lean} models the distance-predicate simulator without zero-key retries, and \lean{PQSB/Params.lean} assumes the primality of the secp256k1 order $q$ as a typeclass hypothesis (\lean{[Fact secpQ.Prime]}).
 \end{itemize}
