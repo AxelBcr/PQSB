@@ -10,7 +10,7 @@ introspection signature of Construction 1. The companion development `introspect
 Theorem 1, as `Introspection.theorem_five`.
 
 - Lean 4.36.0 with Mathlib v4.36.0.
-- 20 Lean files, 6,915 lines, 349 theorems, counted by the keyword `theorem`.
+- 21 Lean files in `PQSB/` (plus `PQSB.lean`), 8,058 lines, 417 theorems, counted by the keyword `theorem`.
 - No `sorry`, no `native_decide`, no added axioms. Every declaration depends on at most the three
   standard axioms `propext`, `Classical.choice` and `Quot.sound`. This was checked over every
   declaration of this project in the `PQSB` namespace with `Lean.collectAxioms`.
@@ -21,13 +21,15 @@ Theorem 1, as `Introspection.theorem_five`.
 
 The paper has two constructions.
 
-- **PQSB-legacy** (Section 7). Its results carry the prefix `legacy`.
-- **PQSB-segwit** (Section 6). In the paper this is a lock with pins: 79 commitments and nine
-  positions, of which the first four are pinned. Its results carry the prefix `segwit` and are in
-  the files `Pins*.lean`. The results with the prefix `segwit_nopins` are about an earlier
-  PQSB-segwit lock without pins: 90 commitments and ten positions, with an 80.195-bit forgery
-  target, and a variant with 121 commitments and nine positions (`segwit_nopins_nine_*`). In that
-  lock a forger may use the disclosed scalars in all `h!` orders. Its numbers are not in the paper.
+- **PQSB-legacy** (Section 6, Appendix C). Its results carry the prefix `legacy`.
+- **PQSB-segwit** (Section 7, Appendix D). In the paper this is the 105-commitment
+  multi-position pin (PPT) lock: `N = 105` commitments, `h = 8` positions, and `c = 3`
+  multi-position pins, giving `μ = 1` unique arrangement (or `μ ≤ 2` at 95 bits). Its results
+  carry the prefix `ppt` / `multi` and are in `MultiPins.lean`. The earlier
+  single-position-pin layouts (`N = 79, h = 9, c = 4, μ = 120` and
+  `N = 110, h = 8, c = 4, μ = 24`, measured in Section 8.1) carry the prefix `segwit` and
+  remain in `Pins*.lean`. The still earlier results with the prefix `segwit_nopins` are about
+  the lock without pins (`N = 90, h = 10` and `N = 121, h = 9`).
 
 The statements about the distance predicate, Lemma 1 and the chained-digest bound of Appendix B
 do not depend on the lock. The chained-digest bound is proved with the factor `h!`.
@@ -80,29 +82,28 @@ about the earlier lock without pins, which the paper does not contain.
 | Section 5.2.4; Appendix A | `Len(r) = 21`; `r, q - r ≥ p_curve - q` | `derLen_secpR`, `secpR_ge` | `Params` |
 | Appendix A.4 (Exact encoding counts and numerical bounds) | `n_a`, and `K_D`, `J_D` as double sums | `nLen_one`, `nLen_mid`, `nLen_top`, `KD_eq_double_sum`, `JD_eq_double_sum` | `DER` |
 | Appendix A.4 | Table of `Δ_D`, `D = 55..59` | `Delta_55`, `Delta_56`, `Delta_57`, `Delta_58`, `Delta_59` | `Params` |
-| Section 7.1 (The composed construction), "Search probabilities"; also Section 4.2, "Attempts" | `θ = 1 - (1 - θ_0)^m` | `card_exists_mem` | `Counting` |
-| Section 7.1, "Signing work" | `c_s = τ_h θ/θ_0`, `E[T_sign] = (τ_h/θ_0) ∑_{j=0}^{k-1} θ^-j` | `subset_search_cost`, `composed_signing_work` | `Work` |
-| Section 7.1, "Search probabilities" | Exhaustion `≤ k (1-θ_0)^m ≤ k e^(-m θ_0)` | `exhaustion_bound` | `Work` |
-| Section 7.2.2 (Adversarial acceptance probability) | "All selections are fixed" | `scalar_selection_fixed`, `aux_selection_fixed` | `Legacy` |
-| Section 7.2.2 | `α_i ≤ p_{D_i} + Δ_{D_i}`, no assignment factor | `relaxed_alpha_fixed` | `Alpha` |
-| Section 7.2.2, the boxed bound; it is the last term of Theorem 2 for PQSB-legacy | The term `(Q+1) ∏ (p_{D_i} + Δ_{D_i})` | `legacy_search_bound` | `Legacy` |
-| Section 7.2.3 (Honest signing work); Appendix E (Signing-time and cost projections) | `Q_0`, `Q_i`, and `p_D - p_{D-1}` | `legacy_trials`, `visited_trials`, `card_accSet_sdiff` | `Work`, `Distance` |
-| Section 7.2.2 (Adversarial acceptance probability), Table 2, Appendix E | PQSB-legacy targets 124, 132, 140, and the plotted points 92 to 116 | `legacy_target_124`, `legacy_target_132`, `legacy_target_140`, `legacy_curve_targets` | `Params` |
+| Section 6.1 (The composed construction), "Search probabilities"; also Section 4.2, "Attempts" | `θ = 1 - (1 - θ_0)^m` | `card_exists_mem` | `Counting` |
+| Section 6.1, "Signing work" | `c_s = τ_h θ/θ_0`, `E[T_sign] = (τ_h/θ_0) ∑_{j=0}^{k-1} θ^-j` | `subset_search_cost`, `composed_signing_work` | `Work` |
+| Section 6.1, "Search probabilities" | Exhaustion `≤ k (1-θ_0)^m ≤ k e^(-m θ_0)` | `exhaustion_bound` | `Work` |
+| Section 6.2.2 (Adversarial acceptance probability) | "All selections are fixed" | `scalar_selection_fixed`, `aux_selection_fixed` | `Legacy` |
+| Section 6.2.2 | `α_i ≤ p_{D_i} + Δ_{D_i}`, no assignment factor | `relaxed_alpha_fixed` | `Alpha` |
+| Section 6.2.2, the boxed bound; it is the last term of Theorem 2 for PQSB-legacy | The term `(Q+1) ∏ (p_{D_i} + Δ_{D_i})` | `legacy_search_bound` | `Legacy` |
+| Section 6.2.3 (Honest signing work); Appendix E (Signing-time and cost projections) | `Q_0`, `Q_i`, and `p_D - p_{D-1}` | `legacy_trials`, `visited_trials`, `card_accSet_sdiff` | `Work`, `Distance` |
+| Section 6.2.2 (Adversarial acceptance probability), Table 2, Appendix E | PQSB-legacy targets 124, 132, 140, and the plotted points 92 to 116 | `legacy_target_124`, `legacy_target_132`, `legacy_target_140`, `legacy_curve_targets` | `Params` |
 | Appendix E | `p_56 - p_55 = (255/256) · 2^225 / q` | `honest_probability_56` | `Params` |
 | Appendix E | Subset counts of PQSB-legacy at 124 and 140 bits | `subset_counts_124`, `subset_counts_140` | `Resources` |
 | **Theorem 2** (One-time unforgeability in Script), last term; Appendix F (Proof of Theorem 2), Step 3 | Search bound `(Q+1) α` for an adaptive adversary | `Strategy.search_bound`, `Strategy.search_bound_output` | `Search` |
-| Appendix D (PQSB-legacy implementation): D.1, D.2, D.4, and the layout invariant in the proof of Lemma 2 in D.3 | Operations `195 + t_1`, 57 stack items, script sizes, depth constants, boundary depth, scriptSig and spend sizes, commitments and stack peaks | `legacy_ops`, `legacy_stack_items`, `legacyBytes`, `legacy_script_sizes`, `legacy_depths`, `legacy_boundary`, `legacy_scriptsig`, `legacy_commitments` | `Resources` |
-| Section 8.2 (Transaction fees) | Fees of 99, 22,996 and 4,129 satoshis | `fees`, conjuncts 1, 4 and 5 | `Resources` |
-| Appendix C (PQSB-segwit implementation), "Resource counts" | Without pins the operation count `16h + ⌈(N-h)/2⌉ + 1` allows `N = 121` at `h = 9` | `segwit_nopins_max_commitments`, second part | `Resources` |
+| Appendix C (PQSB-legacy implementation): C.1, C.2, C.4, and the layout invariant in the proof of Lemma 2 in C.3 | Operations `195 + t_1`, 57 stack items, script sizes, depth constants, boundary depth, scriptSig and spend sizes, commitments and stack peaks | `legacy_ops`, `legacy_stack_items`, `legacyBytes`, `legacy_script_sizes`, `legacy_depths`, `legacy_boundary`, `legacy_scriptsig`, `legacy_commitments` | `Resources` |
+| Section 8.2 (Transaction fees) | Fees of 99, 22,996 and 4,129 satoshis (PQSB-legacy and P2WSH funding); 2,719 and 2,721 satoshis (105-commitment PPT PQSB-segwit) | `fees`, `ppt_fees` | `Resources`, `MultiPins` |
+| Section 7.3 ("The signer's advantage") | Without pins the operation count `16h + ⌈(N-h)/2⌉ + 1` allows `N = 152` at `h = 8` and `N = 121` at `h = 9` | `ppt_nopins_max_eight`, `segwit_nopins_max_commitments` | `MultiPins`, `Resources` |
 | Proposition 3 (Search simulators), case 1, Section 5.2.6 (Simulating the search) | One challenge per position: for any set of assignments that the signer releases, a successful real round has exactly the simulator's distribution (1-simulatable) | `SimOne.realProb_eq_simProb`, `SimOne.snd_bijOn`, `SimOne.card_successful` | `Simulate` |
 | Proposition 3, case 2, Section 5.2.6 | Subset-dependent challenges: real `≤ Γ ·` simulated, with equality on outcomes the real slot can produce, `Γ = N(1-(1-x)^m)/(1-(1-Nx)^m)` and `1 ≤ Γ ≤ N` | `SimSubset.realProb_le`, `SimSubset.realProb_singleton`, `SimSubset.gammaLoss_bounds` | `Simulate` |
-| Section 6.3 (Resources, signing and forging), "Signing"; Section 6.4 (Instantiation) | The pool rule; for every `N`, `h` and number of pins the number of ways to fill the positions is `∏ e_i`, which is `78·75·72·69·71·70·69·68·67 = 45407401354224000 ≈ 2^55.33` for 79 commitments, nine positions and four pins | `picks`, `card_picks_isSome`, `card_picks_segwit`, `pinWays_segwit_log` | `Pins`, `PinsParams` |
-| Section 6.2 (Step 2: pins), "Arrangements" | The number of arrangements is `(h-p)!` times the number of ways to fill the pinned positions. For the lock it is at least 120 and a multiple of 120, and a disclosure with exactly 120 exists | `arrangementCount_eq`, `factorial_le_arrangementCount`, `arrangementCount_segwit`, `arrangementCount_segwitExample` | `Pins` |
-| Appendix B, last paragraph; Section 6.3, "Forging" | Chained-digest bound with `μ` arrangements in place of `h!`: `α ≤ μ ∏ p_i + ∑_i (h)_i (∏_{j<i} p_j) Δ_i` | `shared_bound_assign`, `relaxed_alpha_arranged`, `relaxed_alpha_pinned`, `relaxed_alpha_arranged_prob`, `pinned_secp` | `PinsAlpha`, `PinsParams` |
-| Section 6.4, Tables 1 and 2, Appendix E | For the lock with 79 commitments, nine positions and four pins: forgery target 88.093 bits, with terms `2^-88.0931` and `2^-110.4494`; 80.093 bits; the levels 64, 72 and 96. For a disclosure with at most 120 arrangements the forgery probability of one trial is below `2^-88.093` | `segwit_target_88`, `segwit_terms_88`, `segwit_bound_88`, `segwit_forgery_88`, `segwit_target_80`, `segwit_terms_80`, `segwit_forgery_80`, `segwit_targets_other` | `PinsParams` |
-| Section 6.4 | Nonce count without the signer's filter, `1/(W ∏ a_i) ≈ 2^39.717` at the 88-bit lengths. The paper's `2^39.791` includes the estimated factor 0.95, which is not proved | `segwit_nonce_88`, `segwit_nonce_count_88`, `segwit_nonce_other` | `PinsParams` |
-| Section 6.4, Table 1 (last row), Table 2 | The 91.42-bit lock, with 110 commitments, eight positions and four pins: `W = 109·106·103·100·102·101·100·99 = 12137418536760000 ≈ 2^53.43`; at least 24 arrangements, in multiples of 24; forgery target 91.415 bits, with terms `2^-91.4150` and `2^-118.3733`, for a disclosure with at most 24 arrangements; nonce count without the signer's filter `≈ 2^42.614` (the paper's `2^42.64` includes the estimated fraction `f`); 201 operations, 45 witness items, 33 signature checks. The script size of 2,629 bytes is not formalized | `pinWays_segwit91`, `card_picks_segwit91`, `pinWays_segwit91_log`, `arrangementCount_segwit91`, `segwit_target_91`, `segwit_terms_91`, `segwit_forgery_91`, `segwit_nonce_91`, `segwit91_resources` | `PinsLevel91` |
-| Section 6.3, "Resources"; Appendix C (PQSB-segwit implementation), "Resource counts" and "Transaction size" | 201 operations; `N ≤ 402 - 31h - 11p`, so at most 79 commitments; 1,985 script bytes; witness at most 3,909 bytes, weight 4,411, 1,103 virtual bytes | `segwit_ops`, `pinOps_le_iff`, `segwit_max_commitments`, `segwit_bytes`, `segwit_witness`, `segwit_witness_items` | `PinsResources` |
+| Section 7.2 (Step 2: multi-position pins), Appendix D | The 105-commitment multi-position pool rule (`j_2 - j_1 + 51`, `|j_4 - j_3|`, `j_5 + j_6 - j_7`), equivalence to the Script depth-driven `OP_ROLL` rule, permutation invariant (11 distinct commitments, 8 gates disjoint from 3 tags, 94 left), invariance under exposing gate tags, and a concrete disclosure with `μ = 1` unique arrangement | `multiPoolRun`, `multiPoolRun_of_depth`, `exists_depth_of_multiPoolRun`, `multiPoolRun_perm`, `injective_of_multiPicks`, `disjoint_of_multiPicks`, `card_used_of_multiPicks`, `isMultiArrangement_iff_union`, `multiArrangementCount_pptExample` | `MultiPins` |
+| Appendix B, last paragraph; Section 7.3 ("Security") | Chained-digest bound with `μ` arrangements in place of `h!`: `α ≤ μ ∏ p_i + ∑_i (h)_i (∏_{j<i} p_j) Δ_i` | `shared_bound_assign`, `relaxed_alpha_arranged`, `relaxed_alpha_multipinned`, `relaxed_alpha_arranged_prob`, `multipinned_secp` | `PinsAlpha`, `PinsParams`, `MultiPins` |
+| Section 7.4, Table 1, Table 2 | For the 105-commitment multi-position pin lock (`h = 8, c = 3`): forgery targets 80.00, 88.00, 95.00 (`μ = 2`), and 96.00 (`μ = 1`) bits, exceptional terms `2^-102.94`, `2^-110.63`, `2^-118.37`, packing condition for `N = 105`, `(105)_8 ≈ 2^53.32`, and raw nonce counts before the empirical factor `p_tot` | `ppt_target_80`, `ppt_target_88`, `ppt_target_95`, `ppt_target_96`, `ppt_exc_terms`, `ppt_forgery_80`, `ppt_forgery_88`, `ppt_forgery_95`, `ppt_forgery_96`, `ppt_packing_condition`, `ppt_falling_factorial`, `ppt_raw_nonce_counts` | `MultiPins` |
+| Section 7.3 ("Resources"), Appendix D ("Resource counts", "Transaction size", "Stack soundness") | 201 operations (maximal `N = 105`), 2,526 script bytes, 44 witness items, 33 checks, witness/weight/vsize bounds (1,182 and 1,183 vbytes), symbolic verification of all 26 fixed fetch depths, pool-isolation margins (`≥ 105 + t_top`, `≤ 127`), and cleanup/`CLEANSTACK` arithmetic | `ppt_ops_table`, `ppt_max_commitments`, `ppt_bytes`, `ppt_witness_items`, `ppt_witness_sizes`, `ppt_symbolic_depths`, `ppt_stack_soundness_arith` | `MultiPins` |
+| Section 8.1 (earlier single-position-pin layout: `N = 79, h = 9, c = 4`) | Pool rule, `W = 45407401354224000 ≈ 2^55.33`, arrangements in multiples of 120, 88.093- and 80.093-bit forgery targets, nonce counts without `0.95`, 201 ops, 1,985 script bytes, 1,103 vbytes | `picks`, `card_picks_isSome`, `arrangementCount_eq`, `segwit_target_88`, `segwit_forgery_88`, `segwit_nonce_88`, `segwit_ops`, `segwit_bytes` | `Pins`, `PinsParams`, `PinsResources` |
+| Section 8.1 (earlier single-position-pin layout: `N = 110, h = 8, c = 4`) | 91.415-bit lock: `W = 12137418536760000 ≈ 2^53.43`, arrangements in multiples of 24, forgery target, nonce count, 201 ops, 45 witness items, 33 checks | `pinWays_segwit91`, `card_picks_segwit91`, `arrangementCount_segwit91`, `segwit_target_91`, `segwit_forgery_91`, `segwit_nonce_91`, `segwit91_resources` | `PinsLevel91` |
 | Not in the paper: earlier lock without pins | Expected position lookups `Q_lookup`, and `Q_nonce = 1/θ`, for `N` commitments and `h` positions | `segwit_nopins_lookups` | `Work` |
 | Not in the paper: earlier lock without pins | `Q_nonce ≈ 2^37.886` and `Q_lookup ≈ 2^37.890` for 90 commitments and ten positions | `segwit_nopins_Q_nonce`, `segwit_nopins_Q_lookup` | `Params` |
 | Not in the paper: earlier lock without pins | Target 80.195 bits, with terms `2^-80.209` and `2^-86.875`; other lengths give 64.209, 72.209, 88.194, 96.193 and 104.189 bits | `segwit_nopins_target_80`, `segwit_nopins_terms_80`, `segwit_nopins_curve_targets` | `Params` |
@@ -182,15 +183,17 @@ paper's informal statement have to be compared by a reader.
   `(Q+1) ∏ α_i` (Step 3).
 - **Proposition 1** (commit-and-reveal signatures, Section 4.2) is proved in `introspection-lean`
   for plain commitments, not here.
-- **Lemma 2** (Implementation soundness, Appendix D.3) and the selection argument for
-  PQSB-segwit (Appendix C, "Selection and opening checks"). Both need a formal semantics of the
-  Script interpreter (stack operations, `CHECKMULTISIG`, signature hashing with `FindAndDelete`
-  and `CODESEPARATOR`). Only arithmetic that Lemma 2 relies on is checked (`legacy_depths`,
-  `legacy_boundary`, the resource counts of PQSB-legacy).
-- **PQSB-segwit**: the factor 0.95 in the signer's success probability, which the paper estimates by
-  sampling; that the script follows the pool rule (Appendix C argues this, and it needs a
-  semantics of the Script interpreter); and hashes and tags, which are not modelled, entries
-  being indices.
+- **Lemma 2** (Implementation soundness, Appendix C.3) and the stack-soundness argument for
+  PQSB-segwit (Appendix D, "Stack soundness"). Both need a formal semantics of the
+  Bitcoin Script interpreter (stack operations, `CHECKMULTISIG`, `CHECKSIG` pubkey parsing,
+  `CLEANSTACK`, signature hashing with `FindAndDelete` and `CODESEPARATOR`). Only the
+  depth/margin arithmetic and symbolic stack-layout invariants that those arguments rely on
+  are checked (`legacy_depths`, `legacy_boundary`, `ppt_symbolic_depths`,
+  `ppt_stack_soundness_arith`, and the resource counts of both constructions).
+- **PQSB-segwit**: the Monte Carlo fractions `p_val ≈ 0.4351` and `f ≈ 0.5722` (`μ = 1`) /
+  `0.8547` (`μ = 2`) for the 105-commitment PPT lock (and the earlier `0.95` factor for the
+  79-commitment layout); consensus Script interpreter execution of the pool rule; and hashes
+  and tags, which are not modelled, entries being indices.
 - **Proposition 3**: its last sentence, that the factors of the slots multiply, and the case of
   equal subset sizes, which the paper leaves open.
 - **Appendix E**: the reused-subset-hash correction (`δ`, `W_+`) and the moments of `T_ρ`.
@@ -214,14 +217,15 @@ paper's informal statement have to be compared by a reader.
 | `Shared.lean` | Appendix B |
 | `Alpha.lean` | `α` bounds for the three layouts |
 | `Search.lean` | adaptive random-oracle search bound (last term of Theorem 2) |
-| `Legacy.lean` | PQSB-legacy, Section 7.2.2 |
-| `Work.lean` | expected-work formulas (Sections 4.5, 7.1, 7.2.3) |
+| `Legacy.lean` | PQSB-legacy, Section 6.2.2 |
+| `Work.lean` | expected-work formulas (Sections 4.5, 6.1, 6.2.3) |
 | `Params.lean` | secp256k1 constants and numerical bounds |
-| `Resources.lean` | resource-count arithmetic |
+| `Resources.lean` | resource-count arithmetic (PQSB-legacy Appendix C and earlier unpinned SegWit) |
 | `Simulate.lean` | search simulators, Proposition 3 (Section 5.2.6) |
-| `Pins.lean` | the pool rule, the count `W`, arrangements (Sections 6.2, 6.3) |
+| `Pins.lean` | earlier single-position-pin pool rule, count `W`, arrangements (Section 8.1) |
 | `PinsAlpha.lean` | chained-digest bound with arrangements (Appendix B) |
-| `PinsParams.lean` | numerical targets of the lock with pins |
-| `PinsResources.lean` | resource counts of the lock with pins (Appendix C) |
-| `PinsLevel91.lean` | the 91.42-bit lock of Table 1: count `W`, arrangements, forgery target, nonce count, resources |
+| `PinsParams.lean` | general `arranged_secp` bound and earlier 79-commitment targets |
+| `PinsResources.lean` | resource counts of the earlier 79-commitment single-position-pin lock |
+| `PinsLevel91.lean` | earlier 110-commitment 91.42-bit single-position-pin lock |
+| `MultiPins.lean` | 105-commitment multi-position pin (PPT) lock: pool rule, `μ = 1` witness, Table 1 forgery targets (80/88/95/96 bits), resources, fees, and Appendix D fixed depths (Section 7, Appendix D) |
 | `Toy.lean` | a model of the hypotheses |

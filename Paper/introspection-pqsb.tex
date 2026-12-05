@@ -1145,7 +1145,7 @@ At $D_1=55$ and $\mu=1$, the two terms of $\alpha$ are $2^{-88.00}$ and $2^{-110
 Tightening the first signature to $D_1=54$ raises the target to $96.00$ bits (terms $2^{-96.00}$ and $2^{-118.37}$) at $Q_{\mathrm{nonce}}\approx 2^{44.73}$ (about 2.0 hours on one RTX 5090), or $95.00$ bits in about 80 minutes if the signer accepts up to $\mu=2$ arrangements on the same script. At $D_1=56$ and $\mu=1$, the target is $80.00$ bits (terms $2^{-80.00}$ and $2^{-102.94}$) at $Q_{\mathrm{nonce}}\approx 2^{28.73}$ (0.11 seconds on an RTX 5090, 8.6 seconds on a laptop).
 
 \paragraph{What is established.}
-The pool-validity and arrangement fractions $p_{\mathrm{val}}$ and $f$ were estimated over 100,000 independent trials. The exact 2,526-byte Script of Appendix~\ref{app:script} was verified end-to-end on signed SegWit~v0 transactions (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and tested against 50,000 adversarial witness fuzz runs with zero soundness breaches. The stack-soundness argument of Appendix~\ref{app:script} is not yet machine-checked in Lean; the existing Lean formalization and mainnet/regtest runs in Section~\ref{sec:timing} and Appendix~\ref{sec:status} were completed for the earlier single-position-pin layouts ($N=79,h=9,c=4$ and $N=110,h=8,c=4$), whose measured SegWit candidate rate $R_{\mathrm{SW}}$ underpins the projections in Table~\ref{tab:segwit-levels}.
+The pool-validity and arrangement fractions $p_{\mathrm{val}}$ and $f$ were estimated over 100,000 independent trials. The multi-position pool rule, a concrete $\mu=1$ disclosure, the four secp256k1 forgery targets of Table~\ref{tab:segwit-levels}, the 2,526-byte / 201-operation resource arithmetic, and the 26 fixed stack depths and pool-isolation margins of Appendix~\ref{app:script} are machine-checked in Lean (\lean{PQSB/MultiPins.lean}; Appendix~\ref{sec:status}). The exact 2,526-byte Script of Appendix~\ref{app:script} was verified end-to-end on signed SegWit~v0 transactions (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and tested against 50,000 adversarial witness fuzz runs with zero soundness breaches. Consensus Script-interpreter soundness (as with Lemma~\ref{lem:impl} for PQSB-legacy) is not mechanized in Lean; the mainnet and regtest runs in Section~\ref{sec:timing} were completed for the earlier single-position-pin layouts ($N=79,h=9,c=4$ and $N=110,h=8,c=4$), whose measured SegWit candidate rate $R_{\mathrm{SW}}$ underpins the projections in Table~\ref{tab:segwit-levels}.
 
 \section{Comparison and experimental results}\label{sec:comparison}
 
@@ -2007,7 +2007,7 @@ Consider any consensus-valid witness. Call the $N=105$ script-pushed commitments
 \item \emph{Every variable \op{OP\_ROLL} removes a distinct original.} Only the $h+c=11$ variable \op{OP\_ROLL} instructions (eight selections and three pins) can remove originals, and each removes at most one. If any of them removes a non-original (for instance, by indexing below the pool), at least $N-10=95$ originals survive to the cleanup phase. The 47 \op{OP\_2DROP} instructions drop 94 items, leaving at least one 20-byte original at depth~0. The first ECDSA block then uses depth~0 as public key $B_1$ in its second \op{OP\_CHECKSIGVERIFY}, which fails consensus because a 20-byte commitment is not a valid 33- or 65-byte public key. Negative indices fail \op{OP\_ROLL} directly, and since each $j_\ell$ already succeeded as an \op{OP\_ROLL} depth ($0\le j_\ell < 1000$ under the 1,000-item stack limit), the pin arithmetic ($j_2-j_1+51$, $|j_4-j_3|$, $j_5+j_6-j_7$) stays strictly within $[-1000,2000]$ and never overflows 4-byte Script integers.
 \item \emph{Exact witness layout and pool rule.} Because all 11 variable \op{OP\_ROLL}s remove distinct originals and the remaining 94 originals are dropped, an initial witness of $w_0$ items leaves $w_0-5h-c$ items after the final \op{OP\_CHECKSIG}. SegWit's \texttt{CLEANSTACK} rule forces $w_0=5h+c+1=44$. All fixed depths therefore hit their intended witness fields: every position authenticates the exact opening $\Sigma_\ell$ later verified in its ECDSA block, and every pin removes the exact commitment dictated by the pool rule. No index clamp is needed.
 \end{enumerate}
-We verified this script end-to-end on signed SegWit~v0 transactions in Python (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and tested 50,000 adversarial witness fuzz runs with zero breaches. This argument is not yet machine-checked in Lean.
+We verified this script end-to-end on signed SegWit~v0 transactions in Python (all 33 ECDSA checks and 11 hash checks, rejecting 1-satoshi tampering) and tested 50,000 adversarial witness fuzz runs with zero breaches. The 26 fixed fetch depths, their pool-isolation margins ($d\ge 105+t_{\mathrm{top}}$), and the cleanup/\texttt{CLEANSTACK} arithmetic are checked in Lean (\lean{ppt_symbolic_depths}, \lean{ppt_stack_soundness_arith} in \lean{PQSB/MultiPins.lean}); full consensus Script-interpreter semantics (such as \op{OP\_CHECKSIG} public-key parsing and \texttt{CLEANSTACK} enforcement) are not mechanized in Lean.
 
 \textbf{Resource counts.}
 \begin{center}
@@ -2208,7 +2208,10 @@ Lemma~\ref{lem:relaxed} & Section~\ref{sec:ecdsa}, Appendix~\ref{app:soundness} 
 \lean{lemma1}, \lean{lemma1_secp}\\
 Bounds for $h$ positions; chained digests, with $h!$ and with arrangements &
 Section~\ref{sec:ecdsa}, Appendix~\ref{app:shared} &
-\lean{relaxed_alpha_independent}, \lean{shared_bound}, \lean{relaxed_alpha_pinned}\\
+\lean{relaxed_alpha_independent}, \lean{shared_bound}, \lean{relaxed_alpha_arranged}, \lean{relaxed_alpha_multipinned}\\
+PQSB-segwit multi-position pin lock: pool rule, depth equivalence, $\mu=1$ witness, Table~\ref{tab:segwit-levels} targets ($80/88/95/96$ bits), resources, and Appendix~\ref{app:script} fixed depths &
+Section~\ref{sec:pqsb-segwit}, Appendix~\ref{app:script} &
+\lean{MultiPins.lean} (\lean{multiPoolRun_perm}, \lean{multiArrangementCount_pptExample}, \lean{ppt_forgery_80}--\lean{ppt_forgery_96}, \lean{ppt_ops_table}, \lean{ppt_symbolic_depths})\\
 Earlier single-position-pin PQSB-segwit layouts: pool rule, $W$, arrangements, operation limit, and 79-/110-commitment targets &
 Section~\ref{sec:timing} &
 \lean{card_picks_isSome}, \lean{arrangementCount_eq}, \lean{pinOps_le_iff}, \lean{segwit_target_80}, \lean{segwit_target_88}, \lean{PinsLevel91.lean}\\
@@ -2226,7 +2229,7 @@ Section~\ref{sec:legacy-alpha}, Appendix~\ref{app:performance} &
 \lean{legacy_target_124}\\
 Byte, operation and size arithmetic &
 Appendices~\ref{app:legacy-composition}, \ref{app:script}, Section~\ref{sec:fees} &
-\lean{Resources.lean}, \lean{PinsResources.lean}\\
+\lean{Resources.lean}, \lean{PinsResources.lean}, \lean{MultiPins.lean}\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -2241,8 +2244,8 @@ Statement & Where\\
 Theorem~\ref{thm:script} with hidden inputs, which PQB needs & Section~\ref{sec:adapt-security}\\
 Proposition~\ref{prop:hash} for hash chains: the tags of the pins, the auxiliary chain of PQSB-legacy &
 Section~\ref{sec:adapt-base}\\
-The multi-position pool rule, $p_{\mathrm{tot}}$, and 2,526-byte script arithmetic of PQSB-segwit & Section~\ref{sec:pqsb-segwit}, Appendix~\ref{app:script}\\
-Lemma~\ref{lem:impl}, and the stack-soundness argument for PQSB-segwit &
+The Monte Carlo fractions $p_{\mathrm{val}}$ and $f$ (hence $p_{\mathrm{tot}}$) of PQSB-segwit & Section~\ref{sec:segwit-params}\\
+Lemma~\ref{lem:impl}, and consensus Script-interpreter soundness for PQSB-segwit &
 Appendices~\ref{app:legacy-conformance}, \ref{app:script}\\
 Reused-subset-hash correction; numerical trial counts such as $2^{28.71}$ &
 Appendix~\ref{app:performance}\\
@@ -2261,7 +2264,7 @@ Security at rest and in flight; comparison of forgery work with mining rewards; 
 \end{itemize}
 
 \textbf{PQSB-segwit.}
-The general chained-digest bound with $\mu$ arrangements (\lean{relaxed_alpha_pinned}) and $1$-simulatable search (\lean{SimOne.realProb_eq_simProb}) apply directly to the multi-position pin lock of Section~\ref{sec:pqsb-segwit}. The layout-specific declarations \lean{segwit_forgery_88}, \lean{segwit_forgery_91}, and \lean{PinsResources.lean} formalize the earlier single-position-pin layouts ($N=79,h=9,c=4,\mu=120$ and $N=110,h=8,c=4,\mu=24$) used in the mainnet spends of Section~\ref{sec:timing}, and \lean{segwit_nopins} concerns the earlier pinless 90-commitment layout. In all cases entries are modeled as indices: hashes, tags, and Script execution are not modeled, and stack soundness is argued in Appendix~\ref{app:script}.
+The file \lean{PQSB/MultiPins.lean} formalizes the 105-commitment multi-position pin lock of Section~\ref{sec:pqsb-segwit}: the pool rule (\lean{multiPoolRun}) and its equivalence to Script's witness-depth \op{OP\_ROLL} sequence (\lean{multiPoolRunDepth}), permutation and distinctness invariants, a concrete $\mu=1$ disclosure (\lean{multiArrangementCount_pptExample}), the chained-digest bound and secp256k1 forgery targets for all four rows of Table~\ref{tab:segwit-levels} (\lean{ppt_forgery_80}, \lean{ppt_forgery_88}, \lean{ppt_forgery_95}, \lean{ppt_forgery_96}), resource and fee arithmetic, and symbolic verification of all 26 fixed stack depths and pool-isolation margins of Appendix~\ref{app:script}. The earlier single-position-pin layouts ($N=79,h=9,c=4,\mu=120$ and $N=110,h=8,c=4,\mu=24$) used in the mainnet spends of Section~\ref{sec:timing} remain in \lean{Pins*.lean}, and \lean{segwit_nopins} concerns the earlier pinless 90-commitment layout. In all cases entries are modeled as indices: hashes, tags, and full consensus Script-interpreter semantics are not modeled.
 
 \textbf{What the formal statements of \texttt{pqsb-lean} are about.}
 Probabilities are counts of digests in finite sets, the curve is modeled by the facts that Appendix~\ref{app:soundness} uses, and nothing is assumed about discrete logarithms. Lemma~\ref{lem:impl} and the selection argument need a formal semantics of the Script interpreter, which is not modeled.
