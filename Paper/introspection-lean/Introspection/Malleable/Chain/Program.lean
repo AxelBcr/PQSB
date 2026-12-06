@@ -2,74 +2,76 @@ import Introspection.Malleable.Chain.Basic
 
 /-! Proposition 1 for hash chains: the ideal game.
 
-    * Facts about `table`: off the programmed points it is `g`
-      (`table_of_not_programmed`); on them it does not depend on `g`
-      (`table_programmed_eq`); when the chain values are distinct it follows
-      the chains (`table_chainVal`, `iterate_table`).
-    * `advantage_eq_ideal`: sampling the oracle uniformly is the same as
+    * The facts about `table` (off the programmed points it is `g`; on them it
+      does not depend on `g`; when the chain values below the commitments are
+      distinct it follows the chains) are in `Chain.Basic`.
+    * `experiment_eq_ideal`: sampling the oracle uniformly is the same as
       sampling uniform links `ℓ` and a uniform background table `g` and
-      programming the chains into `g` (`table`). The identity is exact: it
-      needs no distinctness of the chain values.
+      programming the chains into `g` (`table`), for any event of the oracle,
+      the key and the adversary's tree. The identity is exact: it needs no
+      distinctness of the chain values.
 
     Proof of the identity. `table` writes the list of pairs over `g`, the
-    first pair on top (`Program.overlay`). A chain from `s` through the links
-    `u₁, u₂, ...` is therefore the nested update `G[s := u₁][u₁ := u₂]...`, the
+    first pair on top (`Program.overlay`). The chain of the entry `e` from the
+    value `b` at depth `j`, through the links `u = ℓ e`, is therefore the
+    nested update
+    `G[enc e j b := u j][enc e (j + 1) (dec e j (u j)) := u (j + 1)]...`, the
     first link applied last (`Program.chainUpd`). A uniform table with one
     chain written over it is a uniform table (`Program.chain_resample`), by
-    induction on the length of the chain: redraw the cell at `s` with a fresh
-    uniform `u` (`CommitReveal.prEvent_resample`), then take `u` to be the
-    first link, by redrawing that link among the uniform links, which the rest
-    of the chain does not read; the rest of the chain, started at `u`, is the
-    induction hypothesis. The same step, entry by entry with the row `ℓ e`
-    redrawn, handles all the chains (`Program.key`). -/
+    induction on the length of the chain: redraw the cell at the first point
+    with a fresh uniform `v` (`CommitReveal.prEvent_resample`), then take `v`
+    to be the first link, by redrawing that link among the uniform links,
+    which the rest of the chain does not read; the rest of the chain, started
+    at the value `dec e j v`, is the induction hypothesis, stated for every
+    starting value. The same step, entry by entry with the row `ℓ e` redrawn,
+    handles all the chains (`Program.key`). The hypothesis `len e ≤ L` is what
+    makes `pairs` keep every depth `k < len e` (`Program.overlay_entry`); `enc`
+    and `dec` are arbitrary. -/
 namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal
 
-variable {X : Type} {E t L : ℕ} (len : Fin E → ℕ)
+variable {B D Y : Type} {E t L : ℕ} (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D)
+  (dec : Fin E → ℕ → Y → B)
 
 namespace Program
 
 /-! ## The pairs of `table` -/
 
 /-- The programmed pairs of one entry, by increasing depth. -/
-def entry (x : Fin E → X) (ℓ : Fin E → Fin L → X) (e : Fin E) : List (X × X) :=
-  (List.range (len e)).map fun k => (chainVal x ℓ e k, chainVal x ℓ e (k + 1))
-
-/-- The pairs of `table` are the steps `(chainVal e k, chainVal e (k + 1))`, `k < len e`. -/
-theorem mem_pairs {x : Fin E → X} {ℓ : Fin E → Fin L → X} {p : X × X} :
-    p ∈ pairs len x ℓ ↔
-      ∃ e k, k < len e ∧ (chainVal x ℓ e k, chainVal x ℓ e (k + 1)) = p := by
-  simp [pairs, List.mem_flatMap, List.mem_map, List.mem_range]
+def entry (x : Fin E → B) (ℓ : Fin E → Fin L → Y) (e : Fin E) : List (D × Y) :=
+  (List.range (len e)).filterMap fun k =>
+    if h : k < L then some (enc e k (chainVal dec x ℓ e k), ℓ e ⟨k, h⟩) else none
 
 /-- The links of another entry do not change the chain values of this one. -/
-theorem chainVal_update {x : Fin E → X} {ℓ : Fin E → Fin L → X} {e e' : Fin E} (hne : e' ≠ e)
-    (us : Fin L → X) : chainVal x (Function.update ℓ e us) e' = chainVal x ℓ e' := by
+theorem chainVal_update {x : Fin E → B} {ℓ : Fin E → Fin L → Y} {e e' : Fin E} (hne : e' ≠ e)
+    (us : Fin L → Y) : chainVal dec x (Function.update ℓ e us) e' = chainVal dec x ℓ e' := by
   funext k
   cases k <;> simp [chainVal, Function.update_of_ne hne]
 
 /-- Replacing the links of an entry `e ∉ es` does not change the pairs of `es`. -/
-theorem flatMap_entry_update {x : Fin E → X} {ℓ : Fin E → Fin L → X} {e : Fin E}
-    (us : Fin L → X) {es : List (Fin E)} (he : e ∉ es) :
-    es.flatMap (entry len x (Function.update ℓ e us)) = es.flatMap (entry len x ℓ) := by
+theorem flatMap_entry_update {x : Fin E → B} {ℓ : Fin E → Fin L → Y} {e : Fin E}
+    (us : Fin L → Y) {es : List (Fin E)} (he : e ∉ es) :
+    es.flatMap (entry len enc dec x (Function.update ℓ e us)) =
+      es.flatMap (entry len enc dec x ℓ) := by
   refine List.flatMap_congr fun e' he' => ?_
   have hne : e' ≠ e := fun h => he (h ▸ he')
-  simp [entry, chainVal_update hne]
+  simp [entry, chainVal_update dec hne, Function.update_of_ne hne]
 
 /-! ## Overlaying a list of pairs -/
 
 section overlay
-variable [DecidableEq X]
+variable [DecidableEq D]
 
 /-- The table `g` with the pairs of `l` written over it, the first pair on top. -/
-def overlay (l : List (X × X)) (g : X → X) : X → X := fun y => (l.lookup y).getD (g y)
+def overlay (l : List (D × Y)) (g : D → Y) : D → Y := fun y => (l.lookup y).getD (g y)
 
-theorem overlay_nil (g : X → X) : overlay [] g = g := by
+theorem overlay_nil (g : D → Y) : overlay [] g = g := by
   funext y
   simp [overlay]
 
 /-- The first pair of the list is the outermost update. -/
-theorem overlay_cons (p : X × X) (l : List (X × X)) (g : X → X) :
+theorem overlay_cons (p : D × Y) (l : List (D × Y)) (g : D → Y) :
     overlay (p :: l) g = Function.update (overlay l g) p.1 p.2 := by
   funext y
   obtain ⟨a, b⟩ := p
@@ -80,7 +82,7 @@ theorem overlay_cons (p : X × X) (l : List (X × X)) (g : X → X) :
     simp [overlay, List.lookup_cons, hb, Function.update_of_ne h]
 
 /-- The pairs of the first list shadow those of the second. -/
-theorem overlay_append (l₁ l₂ : List (X × X)) (g : X → X) :
+theorem overlay_append (l₁ l₂ : List (D × Y)) (g : D → Y) :
     overlay (l₁ ++ l₂) g = overlay l₁ (overlay l₂ g) := by
   induction l₁ with
   | nil => simp [overlay_nil]
@@ -88,80 +90,37 @@ theorem overlay_append (l₁ l₂ : List (X × X)) (g : X → X) :
 
 end overlay
 
-end Program
-
-section table
-variable [DecidableEq X]
-
-theorem table_of_not_programmed (x : Fin E → X) (ℓ : Fin E → Fin L → X) (g : X → X) {y : X}
-    (hy : ¬ Programmed len x ℓ y) : table len x ℓ g y = g y := by
-  have hl : (pairs len x ℓ).lookup y = none := by
-    rw [List.lookup_eq_none_iff]
-    intro p hp
-    obtain ⟨e, k, hk, rfl⟩ := (Program.mem_pairs len).mp hp
-    simp only [bne_iff_ne, ne_eq]
-    exact fun h => hy ⟨e, k, hk, h.symm⟩
-  simp [table, hl]
-
-theorem table_programmed_eq (x : Fin E → X) (ℓ : Fin E → Fin L → X) (g g' : X → X) {y : X}
-    (hy : Programmed len x ℓ y) : table len x ℓ g y = table len x ℓ g' y := by
-  obtain ⟨e, k, hk, rfl⟩ := hy
-  have hs : ((pairs len x ℓ).lookup (chainVal x ℓ e k)).isSome := by
-    rw [List.lookup_isSome_iff]
-    exact ⟨_, (Program.mem_pairs len).mpr ⟨e, k, hk, rfl⟩, by simp⟩
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs
-  simp only [table, hv, Option.getD_some]
-
-theorem table_chainVal {x : Fin E → X} {ℓ : Fin E → Fin L → X} (hD : Distinct len x ℓ)
-    (g : X → X) {e : Fin E} {k : ℕ} (hk : k < len e) :
-    table len x ℓ g (chainVal x ℓ e k) = chainVal x ℓ e (k + 1) := by
-  have hl : (pairs len x ℓ).lookup (chainVal x ℓ e k) = some (chainVal x ℓ e (k + 1)) := by
-    refine lookup_eq_some_of_unique ((Program.mem_pairs len).mpr ⟨e, k, hk, rfl⟩) ?_
-    intro p hp hp1
-    obtain ⟨e', k', hk', rfl⟩ := (Program.mem_pairs len).mp hp
-    obtain ⟨rfl, rfl⟩ := hD e' k' e k hk'.le hk.le hp1
-    rfl
-  simp [table, hl]
-
-theorem iterate_table {x : Fin E → X} {ℓ : Fin E → Fin L → X} (hD : Distinct len x ℓ)
-    (g : X → X) {e : Fin E} {k : ℕ} (hk : k ≤ len e) :
-    (table len x ℓ g)^[k] (x e) = chainVal x ℓ e k := by
-  induction k with
-  | zero => rfl
-  | succ k ih =>
-    rw [Function.iterate_succ_apply', ih (by omega), table_chainVal len hD g (by omega)]
-
-end table
-
-namespace Program
-
 /-! ## One chain -/
 
 section chain
-variable [DecidableEq X]
+variable [DecidableEq D]
 
-/-- The table `G` with a chain of `n` links programmed into it: the link from the
-    point `s` to `us j`, from `us j` to `us (j + 1)`, and so on, the first link on top. -/
-def chainUpd (us : Fin L → X) : ℕ → ℕ → X → (X → X) → (X → X)
+/-- The table `G` with a chain of `n` links of the entry `e` programmed into it, from the
+    value `b` at depth `j`: the link `us j` at the point `enc e j b`, the link `us (j + 1)`
+    at the point `enc e (j + 1) (dec e j (us j))`, and so on, the first link on top. -/
+def chainUpd (e : Fin E) (us : Fin L → Y) : ℕ → ℕ → B → (D → Y) → (D → Y)
   | 0, _, _, G => G
-  | n + 1, j, s, G =>
-    if h : j < L then Function.update (chainUpd us n (j + 1) (us ⟨j, h⟩) G) s (us ⟨j, h⟩) else G
+  | n + 1, j, b, G =>
+    if h : j < L then
+      Function.update (chainUpd e us n (j + 1) (dec e j (us ⟨j, h⟩)) G) (enc e j b) (us ⟨j, h⟩)
+    else G
 
-theorem chainUpd_succ (us : Fin L → X) (n j : ℕ) (s : X) (G : X → X) (h : j < L) :
-    chainUpd us (n + 1) j s G =
-      Function.update (chainUpd us n (j + 1) (us ⟨j, h⟩) G) s (us ⟨j, h⟩) := by
+theorem chainUpd_succ (e : Fin E) (us : Fin L → Y) (n j : ℕ) (b : B) (G : D → Y) (h : j < L) :
+    chainUpd enc dec e us (n + 1) j b G =
+      Function.update (chainUpd enc dec e us n (j + 1) (dec e j (us ⟨j, h⟩)) G) (enc e j b)
+        (us ⟨j, h⟩) := by
   simp [chainUpd, h]
 
 /-- The chain from the depth `j` ignores the links before it. -/
-theorem chainUpd_update (us : Fin L → X) {i : Fin L} (v : X) :
-    ∀ (n j : ℕ) (s : X) (G : X → X), i.val < j →
-      chainUpd (Function.update us i v) n j s G = chainUpd us n j s G
+theorem chainUpd_update (e : Fin E) (us : Fin L → Y) {i : Fin L} (v : Y) :
+    ∀ (n j : ℕ) (b : B) (G : D → Y), i.val < j →
+      chainUpd enc dec e (Function.update us i v) n j b G = chainUpd enc dec e us n j b G
   | 0, _, _, _, _ => rfl
-  | n + 1, j, s, G, hij => by
+  | n + 1, j, b, G, hij => by
     by_cases h : j < L
-    · have hne : (⟨j, h⟩ : Fin L) ≠ i := fun e => by simp [← e] at hij
-      rw [chainUpd_succ _ _ _ _ _ h, chainUpd_succ _ _ _ _ _ h, Function.update_of_ne hne,
-        chainUpd_update us v n (j + 1) _ G (by omega)]
+    · have hne : (⟨j, h⟩ : Fin L) ≠ i := fun hji => by simp [← hji] at hij
+      rw [chainUpd_succ enc dec e _ n j b G h, chainUpd_succ enc dec e us n j b G h,
+        Function.update_of_ne hne, chainUpd_update e us v n (j + 1) _ G (by omega)]
     · simp [chainUpd, h]
 
 /-- `prEvent_resample` for `Fin n → α` with the default sampler. -/
@@ -175,103 +134,110 @@ theorem resample_fin {α : Type} [SampleableType α] {n : ℕ} (i : Fin n)
 
 /-- The pairs from depth `j` to depth `j + n` of a chain written over `G` are `chainUpd`,
     as long as the links stay below `L`. -/
-theorem overlay_range' (x : Fin E → X) (ℓ : Fin E → Fin L → X) (e : Fin E) (G : X → X) :
+theorem overlay_range' (x : Fin E → B) (ℓ : Fin E → Fin L → Y) (e : Fin E) (G : D → Y) :
     ∀ n j : ℕ, j + n ≤ L →
-      overlay ((List.range' j n).map fun k => (chainVal x ℓ e k, chainVal x ℓ e (k + 1))) G =
-        chainUpd (ℓ e) n j (chainVal x ℓ e j) G
+      overlay ((List.range' j n).filterMap fun k =>
+          if h : k < L then some (enc e k (chainVal dec x ℓ e k), ℓ e ⟨k, h⟩) else none) G =
+        chainUpd enc dec e (ℓ e) n j (chainVal dec x ℓ e j) G
   | 0, j, _ => by simp [overlay_nil, chainUpd]
   | n + 1, j, hj => by
     have h : j < L := by omega
-    have hv : chainVal x ℓ e (j + 1) = ℓ e ⟨j, h⟩ := by simp [chainVal, h]
-    rw [List.range'_succ, List.map_cons, overlay_cons, chainUpd_succ _ _ _ _ _ h,
+    have hv : chainVal dec x ℓ e (j + 1) = dec e j (ℓ e ⟨j, h⟩) := by simp [chainVal, h]
+    simp only [List.range'_succ, List.filterMap_cons, h, ↓reduceDIte]
+    rw [overlay_cons, chainUpd_succ enc dec e _ n j _ _ h,
       overlay_range' x ℓ e G n (j + 1) (by omega)]
     simp only [hv]
 
 /-- The pairs of an entry written over `G` are its chain `chainUpd`. -/
-theorem overlay_entry (hL : ∀ e, len e ≤ L) (x : Fin E → X) (ℓ : Fin E → Fin L → X) (e : Fin E)
-    (G : X → X) : overlay (entry len x ℓ e) G = chainUpd (ℓ e) (len e) 0 (x e) G := by
-  have := overlay_range' x ℓ e G (len e) 0 (by have := hL e; omega)
+theorem overlay_entry (hL : ∀ e, len e ≤ L) (x : Fin E → B) (ℓ : Fin E → Fin L → Y) (e : Fin E)
+    (G : D → Y) :
+    overlay (entry len enc dec x ℓ e) G = chainUpd enc dec e (ℓ e) (len e) 0 (x e) G := by
+  have := overlay_range' enc dec x ℓ e G (len e) 0 (by have := hL e; omega)
   rw [entry, List.range_eq_range']
   exact this
 
-variable [Fintype X] [SampleableType X]
+variable [Fintype D] [SampleableType Y]
 
 /-- A uniform table with a chain written over it is a uniform table, when the links
-    are uniform and drawn independently of it: `n` links from the start `s`, `j + n ≤ L`. -/
-theorem chain_resample (n : ℕ) :
-    ∀ (j : ℕ) (s : X) (f : (X → X) → ProbComp Prop), j + n ≤ L →
-      prEvent ($ᵗ (X → X) >>= f) =
-        prEvent ($ᵗ (Fin L → X) >>= fun us => $ᵗ (X → X) >>= fun G => f (chainUpd us n j s G)) := by
+    are uniform and drawn independently of it: `n` links of the entry `e` from the value `b`
+    at depth `j`, `j + n ≤ L`. -/
+theorem chain_resample (e : Fin E) (n : ℕ) :
+    ∀ (j : ℕ) (b : B) (f : (D → Y) → ProbComp Prop), j + n ≤ L →
+      prEvent ($ᵗ (D → Y) >>= f) =
+        prEvent ($ᵗ (Fin L → Y) >>= fun us => $ᵗ (D → Y) >>= fun G =>
+          f (chainUpd enc dec e us n j b G)) := by
   induction n with
   | zero =>
-    intro j s f _
+    intro j b f _
     simp only [chainUpd]
     exact (OracleComp.prEvent_bind_const _ _).symm
   | succ n ih =>
-    intro j s f hj
+    intro j b f hj
     have h : j < L := by omega
-    calc prEvent ($ᵗ (X → X) >>= f)
-        = prEvent ($ᵗ X >>= fun u => $ᵗ (X → X) >>= fun T => f (Function.update T s u)) :=
-          CommitReveal.prEvent_resample s f
-      _ = prEvent ($ᵗ X >>= fun u => $ᵗ (Fin L → X) >>= fun us => $ᵗ (X → X) >>= fun G =>
-            f (Function.update (chainUpd us n (j + 1) u G) s u)) :=
+    calc prEvent ($ᵗ (D → Y) >>= f)
+        = prEvent ($ᵗ Y >>= fun u => $ᵗ (D → Y) >>= fun T =>
+            f (Function.update T (enc e j b) u)) :=
+          CommitReveal.prEvent_resample (enc e j b) f
+      _ = prEvent ($ᵗ Y >>= fun u => $ᵗ (Fin L → Y) >>= fun us => $ᵗ (D → Y) >>= fun G =>
+            f (Function.update (chainUpd enc dec e us n (j + 1) (dec e j u) G) (enc e j b) u)) :=
           CommitReveal.prEvent_bind_congr' _ _ _ fun u =>
-            ih (j + 1) u (fun T => f (Function.update T s u)) (by omega)
-      _ = prEvent ($ᵗ (Fin L → X) >>= fun us => $ᵗ (X → X) >>= fun G =>
-            f (Function.update (chainUpd us n (j + 1) (us ⟨j, h⟩) G) s (us ⟨j, h⟩))) := by
+            ih (j + 1) (dec e j u) (fun T => f (Function.update T (enc e j b) u)) (by omega)
+      _ = prEvent ($ᵗ (Fin L → Y) >>= fun us => $ᵗ (D → Y) >>= fun G =>
+            f (Function.update (chainUpd enc dec e us n (j + 1) (dec e j (us ⟨j, h⟩)) G)
+              (enc e j b) (us ⟨j, h⟩))) := by
           symm
           rw [resample_fin ⟨j, h⟩]
           simp only [Function.update_self,
-            chainUpd_update (i := ⟨j, h⟩) _ _ n (j + 1) _ _ (Nat.lt_succ_self j)]
-      _ = _ := by simp only [chainUpd_succ _ n j s _ h]
+            chainUpd_update (i := ⟨j, h⟩) enc dec e _ _ n (j + 1) _ _ (Nat.lt_succ_self j)]
+      _ = _ := by simp only [chainUpd_succ enc dec e _ n j b _ h]
 
 /-! ## All chains -/
 
 /-- A uniform table with the chains of the entries of `es` (distinct) written over it,
     the first entry on top, is a uniform table. -/
-theorem key (hL : ∀ e, len e ≤ L) (x : Fin E → X) :
-    ∀ (es : List (Fin E)), es.Nodup → ∀ f : (X → X) → ProbComp Prop,
-      prEvent ($ᵗ (X → X) >>= f) =
-        prEvent ($ᵗ (Fin E → Fin L → X) >>= fun ℓ => $ᵗ (X → X) >>= fun g =>
-          f (overlay (es.flatMap (entry len x ℓ)) g))
+theorem key (hL : ∀ e, len e ≤ L) (x : Fin E → B) :
+    ∀ (es : List (Fin E)), es.Nodup → ∀ f : (D → Y) → ProbComp Prop,
+      prEvent ($ᵗ (D → Y) >>= f) =
+        prEvent ($ᵗ (Fin E → Fin L → Y) >>= fun ℓ => $ᵗ (D → Y) >>= fun g =>
+          f (overlay (es.flatMap (entry len enc dec x ℓ)) g))
   | [], _, f => by
     simp only [List.flatMap_nil, overlay_nil]
     exact (OracleComp.prEvent_bind_const _ _).symm
   | e :: es, hnd, f => by
     obtain ⟨he, hnd'⟩ := List.nodup_cons.mp hnd
-    simp only [List.flatMap_cons, overlay_append, overlay_entry len hL]
+    simp only [List.flatMap_cons, overlay_append, overlay_entry len enc dec hL]
     symm
     rw [resample_fin e]
-    simp only [Function.update_self, flatMap_entry_update len _ he]
-    calc _ = prEvent ($ᵗ (Fin L → X) >>= fun us => $ᵗ (X → X) >>= fun G =>
-            f (chainUpd us (len e) 0 (x e) G)) :=
+    simp only [Function.update_self, flatMap_entry_update len enc dec _ he]
+    calc _ = prEvent ($ᵗ (Fin L → Y) >>= fun us => $ᵗ (D → Y) >>= fun G =>
+            f (chainUpd enc dec e us (len e) 0 (x e) G)) :=
           CommitReveal.prEvent_bind_congr' _ _ _ fun us =>
-            (key hL x es hnd' (fun G => f (chainUpd us (len e) 0 (x e) G))).symm
-      _ = _ := (chain_resample (len e) 0 (x e) f (by have := hL e; omega)).symm
+            (key hL x es hnd' (fun G => f (chainUpd enc dec e us (len e) 0 (x e) G))).symm
+      _ = _ := (chain_resample enc dec e (len e) 0 (x e) f (by have := hL e; omega)).symm
 
 end chain
 
 end Program
 
 /-- The game of Definition 4 for the chain scheme is the ideal game. -/
-theorem advantage_eq_ideal [Fintype X] [DecidableEq X] [SampleableType X]
-    (secrets : ProbComp (Fin E → X))
+theorem experiment_eq_ideal [Fintype D] [DecidableEq D] [SampleableType Y] [DecidableEq B]
+    (secrets : ProbComp (Fin E → B))
     (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
     (adm : (Fin t → Sel E) → Bool) (ht : 0 < t) (hL : ∀ e, len e ≤ L)
-    (adv : Adversary X X (Fin E → X) (Sel E) X t) :
-    advantage (scheme len secrets allowed adm ht) adv =
-      Pr{let w ← idealGame (L := L) len secrets adv}[
-        wins (scheme len secrets allowed adm ht) (table len w.1 w.2.1 w.2.2.1)
-          (w.1, pkOf len (table len w.1 w.2.1 w.2.2.1) w.1) w.2.2.2] := by
-  have hk : ∀ H : X → X, (scheme len secrets allowed adm ht).keygen H =
-      (do let x ← secrets; return (x, pkOf len H x)) := fun _ => rfl
-  have hpk : ∀ k : (Fin E → X) × (Fin E → X),
-      (scheme len secrets allowed adm ht).pk k = k.2 := fun _ => rfl
-  simp only [advantage, experiment, idealGame, hk, hpk, prEvent_norm]
+    (adv : Adversary D Y (Fin E → B) (Sel E) B t)
+    (φ : (D → Y) → ((Fin E → B) × (Fin E → B)) → Tree D Y (Sel E) B t → Prop) :
+    Pr{let w ← experiment (scheme len enc dec secrets allowed adm ht) adv}[φ w.1 w.2.1 w.2.2] =
+      Pr{let w ← idealGame (L := L) len enc dec secrets adv}[
+        φ (table len enc dec w.1 w.2.1 w.2.2.1)
+          (w.1, pkOf len enc dec (table len enc dec w.1 w.2.1 w.2.2.1) w.1) w.2.2.2] := by
+  have hk : ∀ H : D → Y, (scheme len enc dec secrets allowed adm ht).keygen H =
+      (do let x ← secrets; return (x, pkOf len enc dec H x)) := fun _ => rfl
+  have hpk : ∀ k : (Fin E → B) × (Fin E → B),
+      (scheme len enc dec secrets allowed adm ht).pk k = k.2 := fun _ => rfl
+  simp only [experiment, idealGame, hk, hpk, prEvent_norm]
   rw [prEvent_bind_bind_swap]
   refine CommitReveal.prEvent_bind_congr' _ _ _ fun x => ?_
-  exact Program.key len hL x (List.finRange E) (List.nodup_finRange E)
-    (fun H => (fun a => wins (scheme len secrets allowed adm ht) H (x, pkOf len H x) a) <$>
-      adv (pkOf len H x))
+  exact Program.key len enc dec hL x (List.finRange E) (List.nodup_finRange E)
+    (fun H => (fun a => φ H (x, pkOf len enc dec H x) a) <$> adv (pkOf len enc dec H x))
 
 end Introspection.Malleable.Chain

@@ -45,3 +45,8 @@ import Introspection
 #check @Introspection.Malleable.Chain.advantage_le
 #print axioms Introspection.Malleable.Chain.advantage_le
 #print axioms Introspection.Malleable.Chain.advantage_le_paper
+#print axioms Introspection.Malleable.Chain.iterScheme_eq
+#check @Introspection.Malleable.Chain.advantage_le_typed
+#print axioms Introspection.Malleable.Chain.advantage_le_typed
+#print axioms Introspection.Malleable.Chain.advantage_distinct_le
+#print axioms Introspection.Malleable.Chain.advantage_distinct_le_paper
