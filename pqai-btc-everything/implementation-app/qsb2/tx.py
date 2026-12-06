@@ -153,22 +153,32 @@ def p2wsh_address(network, script):
     return segwit_address(network, 0, hashlib.sha256(script).digest())
 
 
+def dust(script):
+    """The least an output with this script must hold for nodes to relay it, in sats: 330 for a SegWit output, 546 for
+    one of the older kinds (P2PKH, P2SH)."""
+    return 330 if script[:1] and (script[0] == 0 or 0x51 <= script[0] <= 0x60) else 546
+
+
 def script_of_address(addr, network):
     """The scriptPubKey an address pays: segwit of any version, or a base58 P2PKH or P2SH address."""
+    if not 14 <= len(addr) <= 90: raise ValueError('not an address by its length')
     low = addr.lower()
     if low.startswith(HRP[network] + '1'):
+        if addr not in (low, addr.upper()): raise ValueError('an address is all lower case or all upper case')
         hrp, data = low[:low.rindex('1')], [_CHARSET.index(c) for c in low[low.rindex('1') + 1:]]
         if hrp != HRP[network]: raise ValueError('the address is for another network')
         const = _polymod(_expand(hrp) + data)
         if const not in (1, 0x2bc830a3): raise ValueError('bad address checksum')
         version, prog = data[0], bytes(_bits(data[1:-6], 5, 8, False))
+        if version > 16: raise ValueError('no such witness version')
         if (version == 0) != (const == 1): raise ValueError('wrong checksum type for the witness version')
         if not 2 <= len(prog) <= 40 or (version == 0 and len(prog) not in (20, 32)): raise ValueError('bad witness program')
         return bytes([version + 0x50 if version else 0, len(prog)]) + prog
     alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
     n = 0
     for c in addr: n = n * 58 + alphabet.index(c)
-    raw = n.to_bytes(25, 'big')
+    raw = bytes(len(addr) - len(addr.lstrip('1'))) + n.to_bytes((n.bit_length() + 7) // 8, 'big')   # each leading 1 is a zero byte
+    if len(raw) != 25: raise ValueError('not an address by its length')
     if sha256d(raw[:-4])[:4] != raw[-4:]: raise ValueError('bad address checksum')
     ver, h = raw[0], raw[1:21]
     p2pkh, p2sh = (0x00, 0x05) if network == 'main' else (0x6f, 0xc4)

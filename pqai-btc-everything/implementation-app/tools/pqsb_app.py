@@ -23,8 +23,8 @@ and, on regtest, a node of its own whose wallet of play coins pays the vault and
 The time to sign is the expected tries of the level at the rates of the hardware: the machines measured in
 qsb2/estimates.py, or this machine's own rates once measured. A single search varies widely around it.
 
-The page never reads LOCK.json or a key file: it passes their paths to the commands. It listens on 127.0.0.1 only,
-takes no request without the token in the address it prints, and answers only to that host name. It reaches the
+The local backend checks vault files and returns only public vault data to the page. It listens on 127.0.0.1 only,
+requires the printed session token for wallet requests, and answers only to that host name. It reaches the
 network only when you ask it to: Fetch asks mempool.space for your payment's transaction by its txid, and the Explorer
 tab downloads the explorer's index.json (docs/explorer.md), from PQSB_EXPLORER_INDEX. Everyone downloads the
 same whole index, so its server does not learn which transaction you look at.
@@ -35,6 +35,7 @@ import base64
 import json
 import math
 import os
+import pathlib
 import re
 import secrets
 import subprocess
@@ -50,7 +51,7 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from qsb2 import check, ecc, estimates, legacy_four, p2wsh_pins, solver  # noqa: E402
+from qsb2 import check, cli as wallet_cli, ecc, estimates, legacy_four, p2wsh_pins, solver  # noqa: E402
 from qsb2 import tx as txm  # noqa: E402
 from qsb2.script import hash160  # noqa: E402
 
@@ -70,12 +71,24 @@ PUSH_PAGES = ('https://mempool.space/tx/push', 'https://blockstream.info/tx/push
 EXPLORER_INDEX = os.environ.get('PQSB_EXPLORER_INDEX', 'https://quantum.espressosys.com/index.json')
 EXPLORER_PAGE = os.path.join(ROOT, 'explorer', 'index.html')
 EXPLAINER_PAGE = os.path.join(ROOT, 'tools', 'explainer.html')   # the How it works tab: the toy lock, step by step
+ANSWER_MAX = 8_000_002                       # characters: the hex of the largest transaction a block can hold, and a little
 INDEX_MAX = 32 << 20                         # bytes: far above any real index, so a wrong address cannot fill memory
 
 # Which machine of qsb2/estimates.py the solver built here stands for, if any.
 BUILD_HARDWARE = {'search_metal': 'm3-gpu', 'search': 'rtx5090', 'search_armsha_cpu': 'm3-cpu', 'search_shani_cpu': 'x86-cpu'}
 
 TOKEN = secrets.token_urlsafe(24)
+# The Explorer tab's page shows an index downloaded from elsewhere, so it never gets TOKEN: it has a key of its own, which
+# opens that page and nothing else, and it runs sandboxed in an origin of its own (EXPLORER_CSP), away from the API.
+EXPLORER_KEY = secrets.token_urlsafe(16)
+EXPLAINER_KEY = secrets.token_urlsafe(16)
+APP_CSP = ("default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+           "frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+EXPLAINER_CSP = ("sandbox allow-scripts; default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; "
+                 "frame-ancestors 'self'; form-action 'none'; base-uri 'none'")
+EXPLORER_CSP = ("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; "
+                "script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; "
+                "frame-ancestors 'self'; form-action 'none'; base-uri 'none'")
 STATE = dict(home=os.path.expanduser('~/pqsb'), folder=os.path.expanduser('~/pqsb/vault-01'), network='main', mode='segwit',
              level=DEFAULT_LEVEL['segwit'], hardware='auto', bitcoin_bin=os.environ.get('BITCOIN_BIN', ''), explorer=EXPLORER_INDEX)
 SETTINGS = os.path.join(os.path.expanduser(os.environ.get('XDG_CONFIG_HOME') or '~/.config'), 'pqsb', 'settings.json')
@@ -83,13 +96,14 @@ MEASURE_SECONDS = 10                         # how long Measure this machine run
 MEASURED = {}                                # mode -> dict(rates=..., build=...), this machine's rates once measured
 JOB = dict(kind=None, running=False, code=None, log=[], started=None, ended=None)
 JOB_LOCK = threading.Lock()
+VAULT_LOCK = threading.RLock()  # a request sees one selection, including its validation and file writes
 _INDEX = dict(src=None, body=None, etag=None, modified=None, at=None)   # the last copy of the explorer's index
 _INDEX_LOCK = threading.Lock()
 _LOCKS, _FUND_VBYTES = {}, {}
 
 
-def path(name):
-    return os.path.join(STATE['folder'], FILES[name])
+def path(name, folder=None):
+    return os.path.join(folder if folder is not None else STATE['folder'], FILES[name])
 
 
 def read_text(name):
@@ -99,10 +113,11 @@ def read_text(name):
         return ''
 
 
-def write_file(name, text, mode=0o644, new=False):
-    os.makedirs(STATE['folder'], exist_ok=True)
+def write_file(name, text, mode=0o644, new=False, *, folder=None):
+    target = path(name, folder)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
     flags = os.O_WRONLY | os.O_CREAT | (os.O_EXCL if new else os.O_TRUNC)
-    fd = os.open(path(name), flags, mode)
+    fd = os.open(target, flags, mode)
     with os.fdopen(fd, 'w') as f: f.write(text.strip() + '\n')
 
 
@@ -142,7 +157,7 @@ def spend_vbytes(mode, level, to=None):
 
 # ---------------------------------------------------------------- the time to sign
 def build_name():
-    return os.path.basename(solver.default_solver() or '')
+    return solver.build_name(solver.default_solver() or '')
 
 
 def hardware_choices():
@@ -276,6 +291,26 @@ class FieldError(ValueError):
         super().__init__(text); self.field = field
 
 
+class Confirm(ValueError):
+    """Something to ask before going on: the page asks it, and sends the request again with `key` set once agreed."""
+    def __init__(self, key, text):
+        super().__init__(text); self.key = key
+
+
+HIGH_RATE = 150                              # sat/vB: a fee rate above this is asked about before it is used
+
+
+def fee_slip(fee, rate_, sats):
+    """Whether a fee looks like a slip of the keyboard: a rate over HIGH_RATE sat/vB, or a fee over half the coin."""
+    return rate_ > HIGH_RATE or 2 * fee > sats
+
+
+def fee_asked(b, fee, rate_, sats, what):
+    if fee_slip(fee, rate_, sats) and b.get('high_fee_ok') is not True:
+        raise Confirm('high_fee_ok', f'The fee for {what} would be {fee:,} sats ({rate_:g} sat/vB), out of {sats:,} sats. A fee is '
+                                     'usually a few sat/vB, and it cannot be taken back. Use this fee?')
+
+
 def amount(v, name, field='sats'):
     if not str(v).isdigit() or int(v) <= 0: raise FieldError(field, f'Enter the {name} in sats, a whole number above 0.')
     return int(v)
@@ -303,22 +338,24 @@ def folder_kind():
     return (k[0], k[1]) if k else None
 
 
+def lock_network(folder):
+    with open(os.path.join(folder, FILES['lock'])) as f:
+        lock = json.load(f)
+    if not isinstance(lock, dict) or lock.get('network') not in NETWORKS:
+        raise ValueError('the lock has an unknown network')
+    return lock['network']
+
+
 def kind_at(folder):
-    """(mode, level, network) of the vault in a folder, or None. Files written before the network was kept say only the
-    mode and the level: the network is then the one of its addresses."""
+    """Older two-field records get their network from the lock, including vaults without an address yet."""
     try:
         with open(os.path.join(folder, FILES['kind'])) as f: k = f.read().split()
     except OSError:
         return None
     if len(k) < 2: return None
     if len(k) > 2: return k[0], k[1], k[2]
-    addrs = ''
-    for n in ('address', 'deposit'):
-        try:
-            with open(os.path.join(folder, FILES[n])) as f: addrs += f.read()
-        except OSError:
-            pass
-    return k[0], k[1], 'regtest' if addrs.strip().startswith('bcrt') else 'main'
+    return k[0], k[1], lock_network(folder)
+
 
 
 def vaults():
@@ -328,7 +365,8 @@ def vaults():
     try: names = sorted(n for n in os.listdir(home) if os.path.isdir(os.path.join(home, n)))
     except OSError: names = []
     for name, d in [('.', home)] + [(n, os.path.join(home, n)) for n in names]:
-        k = kind_at(d)
+        try: k = kind_at(d)
+        except (OSError, ValueError): continue
         if not k: continue
         has = lambda n: os.path.exists(os.path.join(d, FILES[n]))                      # noqa: E731
         sats = None
@@ -345,11 +383,12 @@ def vaults():
     return out
 
 
-def next_vault():
+def next_vault(home=None):
     """The folder of a new vault: vault-01, vault-02, ... in the vaults folder, the first not taken."""
+    home = home or STATE['home']
     n = 1
-    while os.path.exists(os.path.join(STATE['home'], f'vault-{n:02d}')): n += 1
-    return os.path.join(STATE['home'], f'vault-{n:02d}')
+    while os.path.exists(os.path.join(home, f'vault-{n:02d}')): n += 1
+    return os.path.join(home, f'vault-{n:02d}')
 
 
 def api_vault(b):
@@ -396,11 +435,9 @@ def open_latest():
 
 
 def api_settings(b):
-    if b.get('home'):
-        home = os.path.abspath(os.path.expanduser(str(b['home'])))
-        if home != STATE['home']:
-            STATE['home'] = home; STATE['folder'] = next_vault()
-    folder = os.path.abspath(os.path.expanduser(str(b.get('folder') or STATE['folder'])))
+    home = os.path.abspath(os.path.expanduser(str(b.get('home') or STATE['home'])))
+    default_folder = next_vault(home) if home != STATE['home'] else STATE['folder']
+    folder = os.path.abspath(os.path.expanduser(str(b.get('folder') or default_folder)))
     mode = b.get('mode', STATE['mode'])
     if mode not in MODES: raise ValueError('mode: legacy or segwit')
     if b.get('network') not in NETWORKS: raise ValueError('network: main or regtest')
@@ -408,43 +445,103 @@ def api_settings(b):
     if level not in LEVELS[mode]: raise ValueError(f'level: one of {", ".join(LEVELS[mode])}')
     hw = str(b.get('hardware') or 'auto')
     if hw != 'auto' and hw not in estimates.HARDWARE: raise ValueError('hardware: one of the list')
-    old = STATE['folder']; STATE['folder'] = folder
+    bitcoin_bin = os.path.expanduser(str(b.get('bitcoin_bin', STATE['bitcoin_bin']) or '').strip())
+    if JOB['running']:
+        requested = (home, folder, mode, level, b['network'], hw, bitcoin_bin)
+        if requested != tuple(STATE[k] for k in ('home', 'folder', 'mode', 'level', 'network', 'hardware', 'bitcoin_bin')):
+            raise ValueError('wait for the running step before changing settings')
+        return
     k = kind_at(folder)
     if k and k != (mode, level, b['network']):
-        STATE['folder'] = old
         raise ValueError(f'this vault is {k[0]} PQSB at level {k[1]} on {k[2]}: its settings are fixed once its secrets are '
                          'set up. Start a new vault to change them.')
-    STATE.update(network=b['network'], mode=mode, level=level, hardware=hw,
-                 bitcoin_bin=os.path.expanduser(str(b.get('bitcoin_bin') or '').strip()))
+    STATE.update(home=home, folder=folder, network=b['network'], mode=mode, level=level, hardware=hw,
+                 bitcoin_bin=bitcoin_bin)
     if 'bitcoin_bin' in b: remember(bitcoin_bin=STATE['bitcoin_bin'])
+
+
+def need_verifier():
+    if STATE['network'] == 'main': check.require_verifier()
 
 
 def api_new(b):
     if os.path.exists(path('lock')): raise ValueError('this vault has its secrets already: start a new vault for another payment')
+    need_verifier()
     os.makedirs(STATE['folder'], exist_ok=True)
+    folder, network = STATE['folder'], STATE['network']
     mode, level = STATE['mode'], STATE['level']
 
     def done(code, out):
         if code != 0: return
-        write_file('kind', f'{mode} {level} {STATE["network"]}')
+        write_file('kind', f'{mode} {level} {network}', folder=folder)
         if mode == 'segwit':                                    # p2wsh new prints the address to fund
             addr = next((l.split(':', 1)[1].strip() for l in out if l.startswith('fund once:')), '')
-            if ADDRESS.match(addr): write_file('address', addr)
+            if ADDRESS.match(addr): write_file('address', addr, folder=folder)
     if mode == 'segwit':
-        return run_job('new', ['p2wsh', 'new', path('lock'), '--level', level, '--network', STATE['network']], done=done)
-    return run_job('new', ['legacy', 'new', path('lock'), '--level', level, '--network', STATE['network']], done=done)
+        return run_job('new', ['p2wsh', 'new', path('lock'), '--level', level, '--network', network], done=done)
+    return run_job('new', ['legacy', 'new', path('lock'), '--level', level, '--network', network], done=done)
 
 
 def api_deposit(b):
     """Legacy: the deposit address of this folder's lock, made once, with its key in DEPOSIT.key.json (mode 600)."""
     if STATE['mode'] != 'legacy': raise ValueError('SegWit PQSB has no deposit address: pay the vault\'s own address')
     if not os.path.exists(path('lock')): raise ValueError('set up the secrets first')
-    if os.path.exists(path('deposit_key')): return {'address': read_text('deposit')}
-    key = 1 + secrets.randbelow(ecc.N - 1)
-    addr = txm.segwit_address(STATE['network'], 0, hash160(ecc.compress(ecc.mul(key))))
-    write_file('deposit_key', json.dumps({'network': STATE['network'], 'key': '%064x' % key, 'address': addr}), 0o600, new=True)
-    write_file('deposit', addr)
-    return {'address': addr}
+    if lock_network(STATE['folder']) != STATE['network']:
+        raise ValueError('the lock belongs to a different network')
+    try:
+        with wallet_cli._signing_lock(os.path.realpath(path('lock'))):
+            return {'address': _deposit_address()}
+    except SystemExit as exc:
+        raise ValueError('the vault is in use; retry the deposit step') from exc
+
+
+def _saved_deposit_address():
+    """Derive the address from the on-disk key before enabling a payment to it."""
+    with open(path('deposit_key')) as f: record = json.load(f)
+    network = STATE['network']
+    try:
+        key = int(record['key'], 16)
+        if record['network'] != network or not 1 <= key < ecc.N: raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise ValueError('invalid deposit key or network; check the vault backup') from None
+    addr = txm.segwit_address(network, 0, hash160(ecc.compress(ecc.mul(key))))
+    if record.get('address', addr) != addr:
+        raise ValueError('the saved deposit key and address disagree; check the vault backup')
+    return addr
+
+
+def published_deposit():
+    addr = read_text('deposit')
+    if addr and STATE['mode'] == 'legacy':
+        try:
+            if _saved_deposit_address() == addr: return addr
+        except (OSError, ValueError):
+            pass  # The deposit action reports the error or repairs an interrupted publication.
+    return ''
+
+
+def _deposit_address():
+    """Under the vault reservation, commit the key before publishing its recoverable address."""
+    key_file, address_file = path('deposit_key'), path('deposit')
+    network = STATE['network']
+    if os.path.lexists(key_file):
+        addr = _saved_deposit_address()
+        if os.path.lexists(address_file):
+            with open(address_file) as f: published = f.read().strip()
+            if published == addr: return addr
+            if not addr.startswith(published):
+                raise ValueError('the published deposit address disagrees with the key; check the vault backup')
+        # A key written by an older version might not have been synced before interruption.
+        with open(key_file, 'r+b') as f: os.fsync(f.fileno())
+    else:
+        if os.path.lexists(address_file):
+            raise ValueError('the deposit address exists but its key is missing; restore the original key')
+        key = 1 + secrets.randbelow(ecc.N - 1)
+        addr = txm.segwit_address(network, 0, hash160(ecc.compress(ecc.mul(key))))
+        record = dict(network=network, key=f'{key:064x}', address=addr)
+        wallet_cli._atomic_private_write(key_file, json.dumps(record) + '\n')
+    wallet_cli._atomic_private_write(address_file, addr + '\n')
+    return addr
 
 
 def _parse(raw, txid=None):
@@ -475,6 +572,7 @@ def legacy_lock_out(raw):
     with open(path('lock')) as f: script = legacy_four.from_json(json.load(f)).script
     outs = [i for i, (_, s) in enumerate(t.outputs) if s == script]
     if not outs: raise ValueError('this transaction pays nothing to the vault\'s lock')
+    if len(outs) > 1: raise ValueError("this transaction pays the vault's lock more than once: a vault takes one payment")
     return t.txid(), outs[0]
 
 
@@ -486,7 +584,8 @@ def api_fetch(b):
     if STATE['network'] != 'main': raise ValueError('Fetch reads mainnet only: paste the transaction instead')
     req = urllib.request.Request(FETCH.format(txid), headers={'User-Agent': 'pqsb-app'})
     try:
-        with urllib.request.urlopen(req, timeout=20) as f: raw = f.read().decode().strip()
+        with urllib.request.urlopen(req, timeout=20) as f: raw = f.read(ANSWER_MAX + 1).decode().strip()
+        if len(raw) > ANSWER_MAX: raise ValueError('the answer is too long to be a transaction')
     except urllib.error.HTTPError as e:
         if e.code == 404: raise FieldError('txid', 'mempool.space does not know this txid. Check it, wait a moment if the '
                                                    'payment was just sent, or paste the raw transaction instead.')
@@ -503,19 +602,28 @@ def tx_status(txid):
     once it is mined) or unknown (no answer, with why)."""
     def ask(url):
         with urllib.request.urlopen(urllib.request.Request(url.format(txid), headers={'User-Agent': 'pqsb-app'}), timeout=20) as f:
-            return f.read()
+            return f.read(ANSWER_MAX)
     try:
         d = json.loads(ask(STATUS))
-        if isinstance(d, dict) and d.get('confirmed'): return dict(txid=txid, state='mined', height=d.get('block_height'))
+        if not isinstance(d, dict) or type(d.get('confirmed')) is not bool:
+            raise ValueError('invalid confirmation status')
+        if d['confirmed']:
+            height = d.get('block_height')
+            if type(height) is not int or height < 0: raise ValueError('invalid confirmation height')
+            return dict(txid=txid, state='mined', height=height)
         try: ask(FETCH)                         # its status reads unconfirmed for a transaction it has never seen, too
         except urllib.error.HTTPError as e:
             if e.code == 404: return dict(txid=txid, state='unseen')
             raise
         return dict(txid=txid, state='mempool')
     except urllib.error.HTTPError as e:
+        if e.code == 404: return dict(txid=txid, state='unseen')
         return dict(txid=txid, state='unknown', why=f'mempool.space answered HTTP {e.code}')
     except Exception as e:                                                          # noqa: BLE001
         return dict(txid=txid, state='unknown', why=f'mempool.space did not answer: {e}')
+
+
+FUNDING_MINED = set()                        # (folder, txid) pairs from the latest successful funding checks
 
 
 def api_funding_status(b):
@@ -523,16 +631,35 @@ def api_funding_status(b):
     if STATE['network'] != 'main': raise ValueError('the check reads mainnet only')
     raw = read_text('funding')
     if not raw: raise ValueError('this vault has no funding yet')
-    return tx_status(read_text('outpoint').split(':')[0] if STATE['mode'] == 'segwit' else _parse(raw).txid())
+    txid = _parse(raw).txid()
+    key = (STATE['folder'], txid)
+    got = tx_status(txid)
+    if got['state'] == 'mined': FUNDING_MINED.add(key)
+    else: FUNDING_MINED.discard(key)
+    return got
+
+
+STATUS_LOCK = threading.Lock()
 
 
 def api_spend_status(b):
     """Mainnet: whether the vault's spend is mined (tx_status). Once it is, the vault keeps that: it is spent."""
-    if STATE['network'] != 'main': raise ValueError('the check reads mainnet only')
-    raw = read_text('spend')
-    if not raw: raise ValueError('this vault has no spend yet')
-    r = tx_status(_parse(raw).txid())
-    if r['state'] == 'mined': write_file('mined', f'{r["txid"]} {r.get("height") or "?"}')
+    with VAULT_LOCK:
+        check_selection(b)
+        if STATE['network'] != 'main': raise ValueError('the check reads mainnet only')
+        folder = STATE['folder']
+        raw = read_text('spend')
+        if not raw: raise ValueError('this vault has no spend yet')
+        txid = _parse(raw).txid()
+    # Do not hold up vault switching while the status service answers.
+    with STATUS_LOCK:
+        r = tx_status(txid)
+        with VAULT_LOCK:
+            if r['state'] == 'mined':
+                write_file('mined', f'{txid} {r["height"]}', folder=folder)
+            elif r['state'] in ('mempool', 'unseen'):
+                try: os.unlink(path('mined', folder))
+                except FileNotFoundError: pass
     return r
 
 
@@ -573,20 +700,26 @@ def api_deposit_paid(b):
     library."""
     if not os.path.exists(path('deposit_key')): raise ValueError('make the deposit address first')
     not_spent()
+    if read_text('funding'):     # a second funding of the same payment conflicts with the first, which a miner may hold
+        raise ValueError('this vault has its funding transaction already: submit that one (step 2)')
     raw = str(b.get('hex', '')).strip()
     t = _parse(raw, str(b.get('txid', '')).strip().lower() or None)
-    fee = math.ceil(rate(b.get('fee_rate'), 'fee') * funding_vbytes(STATE['level']))
+    fr = rate(b.get('fee_rate'), 'fee')
+    fee = math.ceil(fr * funding_vbytes(STATE['level']))
     vout, sats = _paying(t, read_text('deposit'), 'the deposit address')
     value = sats - fee
     if value < 10_000: raise ValueError(f'The payment of {sats:,} sats leaves {value:,} after a fee of {fee:,}: too little to put in the vault, which must hold at least 10,000 sats.')
+    fee_asked(b, fee, fr, sats, 'the funding transaction')
     write_file('prev', raw)
     args = ['legacy', 'fundtx', path('lock'), '--input', f'{t.txid()}:{vout}', '--input-sats', sats, '--value', value,
             '--change', read_text('deposit'), '--fee', fee, '--key', path('deposit_key'), '--prev', path('prev')]
 
+    folder = STATE['folder']
+
     def done(code, out):
         line = out[0].strip() if out else ''
         if code == 0 and HEX.match(line):
-            write_file('funding', line); JOB['log'].append(f'wrote {path("funding")}')
+            write_file('funding', line, folder=folder); JOB['log'].append(f'wrote {path("funding", folder)}')
     return run_job('fundtx', args, done=done)
 
 
@@ -595,6 +728,7 @@ def api_fundtx(b):
     if STATE['mode'] != 'legacy': raise ValueError('SegWit PQSB: pay the vault\'s address from your wallet')
     if not os.path.exists(path('lock')): raise ValueError('set up the secrets first')
     not_spent()
+    if read_text('funding'): raise ValueError('this vault has its funding transaction already')
     coin = str(b.get('coin', '')).strip()
     if not COIN.match(coin): raise FieldError('coin', 'Enter the coin that pays for the funding, as TXID:OUTPUT.')
     sats, value, fee = (amount(b.get('coin_sats'), 'coin\'s amount', 'coin_sats'), amount(b.get('value'), 'amount for the vault', 'value'),
@@ -612,11 +746,13 @@ def api_fundtx(b):
         write_file('prev', prev)
         args += ['--key', key, '--prev', path('prev')]
 
+    folder = STATE['folder']
+
     def done(code, out):
         raw = out[0].strip() if out else ''
         if code == 0 and HEX.match(raw):
-            write_file('funding' if key else 'unsigned', raw)
-            JOB['log'].append(f'wrote {path("funding" if key else "unsigned")}')
+            write_file('funding' if key else 'unsigned', raw, folder=folder)
+            JOB['log'].append(f'wrote {path("funding" if key else "unsigned", folder)}')
     return run_job('fundtx', args, done=done)
 
 
@@ -640,18 +776,34 @@ def api_spend_size(b):
     return {'vbytes': spend_vbytes(STATE['mode'], STATE['level'], pay_to(b.get('to')))}
 
 
+UNMINED = ('This vault\'s funding is not known to be mined: the check in step 2 asks mempool.space. A vault is spent once. If '
+           'the payment is replaced or never mined, the spend built now can never be used, and the vault cannot build '
+           'another. Build the spend now all the same?')
+
+
 def api_spend(b):
     if not os.path.exists(path('lock')): raise ValueError('set up the secrets first')
     if not read_text('funding'): raise ValueError('the funding transaction comes first (step 2)')
+    not_spent()                                       # the command refuses a second spend too: here, before anything runs
     to = pay_to(b.get('to'))
     r = rate(b.get('fee_rate'), 'fee')
     if STATE['mode'] == 'segwit' and r < 1: raise FieldError('fee_rate', RELAY_FLOOR)
     fee = math.ceil(r * spend_vbytes(STATE['mode'], STATE['level'], to))
+    if STATE['network'] == 'main':
+        funding_txid = _parse(read_text('funding')).txid()
+        if 'expected_funding' in b and b['expected_funding'] != funding_txid:
+            raise ValueError('the funding transaction changed; review it before spending')
+        if (STATE['folder'], funding_txid) not in FUNDING_MINED and b.get('unmined_ok') is not True:
+            raise Confirm('unmined_ok', UNMINED)
     if STATE['mode'] == 'segwit':
         op, sats = read_text('outpoint').split()
-        if int(sats) - fee < 330: raise FieldError('fee_rate', f'The vault holds {int(sats):,} sats: a fee of {fee:,} leaves too little to pay out.')
+        if int(sats) - fee < txm.dust(payout_script(to)):
+            raise FieldError('fee_rate', f'The vault holds {int(sats):,} sats: a fee of {fee:,} leaves too little to pay out.')
+        fee_asked(b, fee, r, int(sats), 'the spend')
         return run_job('spend', ['p2wsh', 'spend', path('lock'), '--outpoint', op, '--amount', sats, '--to', to,
                                  '--fee', fee, '--funding', path('funding')])
+    t = _parse(read_text('funding'))
+    fee_asked(b, fee, r, t.outputs[legacy_lock_out(read_text('funding'))[1]][0], 'the spend')
     return run_job('spend', ['legacy', 'spend', path('lock'), '--funding', path('funding'), '--to', to, '--fee', fee])
 
 
@@ -664,6 +816,8 @@ class RegtestNode(check.Node):
     PORT = 18781
 
     def __init__(self, bin_dir, datadir):                                # noqa: super().__init__ makes a throwaway node
+        binary = check.binary_in(bin_dir, 'bitcoind')
+        if not binary: raise ValueError('the regtest node needs Bitcoin Core: set the folder that holds bitcoind')
         os.makedirs(datadir, exist_ok=True)
         self.dir, self.port, self.wallet, self.proc, self.owned = datadir, self.PORT, None, None, False
         cookie = os.path.join(datadir, 'regtest', '.cookie')
@@ -673,7 +827,7 @@ class RegtestNode(check.Node):
             raise ValueError(f'another regtest node, of another vaults folder, holds port {self.PORT}: stop it first, '
                              'or pay and mine by hand')
         self.owned = True
-        self.proc = subprocess.Popen([os.path.join(bin_dir, 'bitcoind'), '-regtest', f'-datadir={datadir}', f'-rpcport={self.PORT}',
+        self.proc = subprocess.Popen([binary, '-regtest', f'-datadir={datadir}', f'-rpcport={self.PORT}',
                                       '-listen=0', '-server=1', '-fallbackfee=0.0002', '-printtoconsole=0'],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(240):
@@ -750,8 +904,6 @@ def api_node(b):
     if STATE['network'] != 'regtest': raise ValueError('the regtest node works on regtest only')
     if NODE: return
     bin_dir = STATE['bitcoin_bin']
-    if not bin_dir or not os.path.exists(os.path.join(bin_dir, 'bitcoind')):
-        raise ValueError('the regtest node needs Bitcoin Core: set the folder that holds bitcoind')
     NODE = RegtestNode(bin_dir, os.path.join(STATE['home'], '.regtest-node'))
     node_log([f'regtest node {"started" if NODE.owned else "already running (the CLI started it), used as it is"}: '
               f'block {NODE.call("getblockcount")}, wallet {NODE.call("getbalance"):,.8f} BTC',
@@ -765,8 +917,7 @@ def api_node_pay(b):
     sats = amount(b.get('sats'), 'amount')
     if not os.path.exists(path('lock')): raise ValueError('set up the secrets first')
     if read_text('funding'): raise ValueError('this vault is funded already')
-    if STATE['mode'] == 'legacy' and not read_text('deposit'): api_deposit({})
-    to = read_text('address') if STATE['mode'] == 'segwit' else read_text('deposit')
+    to = read_text('address') if STATE['mode'] == 'segwit' else api_deposit({})['address']
     txid = NODE.call('sendtoaddress', to, round(sats / 1e8, 8)); NODE.call('generatetoaddress', 1, NODE.addr)
     raw = NODE.call('gettransaction', txid)['hex']
     if STATE['mode'] == 'segwit':
@@ -836,9 +987,9 @@ def state():
                seconds=round((JOB['ended'] or time.time()) - JOB['started'], 1) if JOB['started'] else None)  # below are newer
     home = STATE['home']
     name = os.path.relpath(STATE['folder'], home) if STATE['folder'].startswith(home) else STATE['folder']
-    return dict(settings=STATE, levels=LEVELS, default_level=DEFAULT_LEVEL, files={k: os.path.exists(path(k)) for k in FILES},
+    return dict(settings=dict(STATE), levels=LEVELS, default_level=DEFAULT_LEVEL, files={k: os.path.exists(path(k)) for k in FILES},
                 vaults=vaults(), vault=name,
-                folder_kind=folder_kind(), address=read_text('address'), deposit=read_text('deposit'),
+                folder_kind=folder_kind(), address=read_text('address'), deposit=published_deposit(),
                 outpoint=read_text('outpoint'), unsigned=read_text('unsigned'), funding=read_text('funding'),
                 spend=read_text('spend'), funding_mined=funding_mined(), spend_mined=spend_mined(),
                 machine=rates_of('auto', mode)[1], push_pages=PUSH_PAGES,
@@ -852,7 +1003,17 @@ def state():
 
 # ---------------------------------------------------------------- the Explorer tab
 def _index_is_url(src):
-    return src.startswith(('https://', 'http://127.0.0.1', 'http://localhost'))
+    u = urlparse(src)
+    return bool(u.hostname) and u.username is None and u.password is None and (
+        u.scheme == 'https' or (u.scheme == 'http' and u.hostname in ('127.0.0.1', 'localhost', '::1')))
+
+
+class IndexRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urlparse(req.full_url), urlparse(newurl)
+        if not _index_is_url(newurl) or (old.scheme, old.netloc) != (new.scheme, new.netloc):
+            raise ValueError('the index redirected to another origin; configure its final URL directly')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def explorer_index():
@@ -873,7 +1034,8 @@ def explorer_index():
         if kept and kept['etag']: hdr['If-None-Match'] = kept['etag']
         if kept and kept['modified']: hdr['If-Modified-Since'] = kept['modified']
         try:
-            with urllib.request.urlopen(urllib.request.Request(src, headers=hdr), timeout=20) as r:
+            opener = urllib.request.build_opener(IndexRedirect())
+            with opener.open(urllib.request.Request(src, headers=hdr), timeout=20) as r:
                 body = r.read(INDEX_MAX + 1)
                 if len(body) > INDEX_MAX: raise ValueError(f'the answer is over {INDEX_MAX >> 20} MB: not an index')
                 _INDEX.update(src=src, body=body, etag=r.headers.get('ETag'), modified=r.headers.get('Last-Modified'), at=time.time())
@@ -900,7 +1062,9 @@ def explorer_page():
         data['embedded'] = True                    # the page drops its own title and footer inside the tab
     except (ValueError, UnicodeDecodeError) as e:
         data = dict(version=1, chain='main', tip=None, updated=None, entries=[], mempool=[], layouts={}, load_error=str(e), embedded=True)
-    tag = '<script id="data" type="application/json">' + json.dumps(data).replace('</', '<\\/') + '</script>\n'
+    # No <, > or & in the data's text: written as JSON escapes, nothing in the index can end or confuse this element
+    js = json.dumps(data).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+    tag = '<script id="data" type="application/json">' + js + '</script>\n'
     at = page.index("<script>\n'use strict';")
     return page[:at] + tag + page[at:]
 
@@ -936,6 +1100,21 @@ ROUTES = {'/api/settings': api_settings, '/api/new': api_new, '/api/deposit': ap
           '/api/spend_status': api_spend_status}
 
 
+def check_selection(body):
+    if 'expected_folder' in body and body['expected_folder'] != STATE['folder']:
+        raise ValueError('the selected vault changed; review the action in the current vault')
+
+
+def dispatch(fn, body):
+    if not isinstance(body, dict): raise ValueError('expected a JSON object')
+    if fn is api_spend_status: return fn(body)  # takes a snapshot before its network call
+    with VAULT_LOCK:
+        check_selection(body)
+        if JOB['running'] and fn not in (api_settings, api_funding_status, api_fetch, api_spend_size, api_explorer):
+            return 'another step is still running'
+        return fn(body)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):                        # quiet
         pass
@@ -944,13 +1123,14 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         return self.headers.get('Host') in (f'127.0.0.1:{port}', f'localhost:{port}')
 
-    def _send(self, code, body, kind='application/json', fonts=False):
+    def _send(self, code, body, kind='application/json', csp=APP_CSP):
         data = body if isinstance(body, bytes) else (json.dumps(body) if kind == 'application/json' else body).encode()
         self.send_response(code)
         self.send_header('Content-Type', kind + '; charset=utf-8')
         self.send_header('Cache-Control', 'no-store')
-        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
-                         + ("; font-src data:" if fonts else ''))
+        self.send_header('Content-Security-Policy', csp)
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
         self.end_headers()
         self.wfile.write(data)
 
@@ -960,18 +1140,19 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == '/':
             if not secrets.compare_digest(parse_qs(u.query).get('t', [''])[0], TOKEN):
                 return self._send(403, 'Open the address that tools/pqsb_app.py printed.', 'text/plain')
-            return self._send(200, PAGE.replace('__TOKEN__', TOKEN), 'text/html')
-        if u.path == '/explorer':                    # the Explorer tab's page: the token in its address, as the main page's
-            if not secrets.compare_digest(parse_qs(u.query).get('t', [''])[0], TOKEN):
-                return self._send(403, 'Open the address that tools/pqsb_app.py printed.', 'text/plain')
-            return self._send(200, explorer_page(), 'text/html')
+            return self._send(200, PAGE.replace('__TOKEN__', TOKEN).replace('__EXPLORER_KEY__', EXPLORER_KEY).replace('__EXPLAINER_KEY__', EXPLAINER_KEY), 'text/html')
+        if u.path == '/explorer':                    # the Explorer tab's page: its own key, never TOKEN, and sandboxed
+            if not secrets.compare_digest(parse_qs(u.query).get('k', [''])[0], EXPLORER_KEY):
+                return self._send(403, 'Open the Explorer tab of the builder.', 'text/plain')
+            return self._send(200, explorer_page(), 'text/html', csp=EXPLORER_CSP)
         if u.path == '/explainer':                   # the How it works tab: a page in this folder, its fonts written in
-            if not secrets.compare_digest(parse_qs(u.query).get('t', [''])[0], TOKEN):
+            if not secrets.compare_digest(parse_qs(u.query).get('k', [''])[0], EXPLAINER_KEY):
                 return self._send(403, 'Open the address that tools/pqsb_app.py printed.', 'text/plain')
-            with open(EXPLAINER_PAGE, 'rb') as f: return self._send(200, f.read(), 'text/html', fonts=True)
+            with open(EXPLAINER_PAGE, 'rb') as f: return self._send(200, f.read(), 'text/html', csp=EXPLAINER_CSP)
         if u.path == '/api/state':
             if not secrets.compare_digest(self.headers.get('X-Token', ''), TOKEN): return self._send(403, {'error': 'token'})
-            return self._send(200, state())
+            with VAULT_LOCK: snapshot = state()
+            return self._send(200, snapshot)
         self._send(404, {'error': 'not found'})
 
     def do_POST(self):
@@ -981,9 +1162,11 @@ class Handler(BaseHTTPRequestHandler):
         if not fn: return self._send(404, {'error': 'not found'})
         try:
             n = int(self.headers.get('Content-Length', 0))
-            got = fn(json.loads(self.rfile.read(n) or b'{}'))
+            got = dispatch(fn, json.loads(self.rfile.read(n) or b'{}'))
             if isinstance(got, str): return self._send(409, {'error': got})
             self._send(200, dict(ok=True, **(got or {})))
+        except Confirm as e:                                              # to ask first: sent again with e.key once agreed
+            self._send(409, {'error': str(e), 'confirm': e.key})
         except FieldError as e:
             self._send(400, {'error': str(e), 'field': e.field})
         except (ValueError, json.JSONDecodeError) as e:
@@ -1210,11 +1393,11 @@ body:not(.learn) #learn { display: none; }
 <section id="explorer" role="tabpanel" aria-labelledby="v_explore">
   <div class="exbar">
     <div class="exlinks" id="ex_vault"></div></div>
-  <iframe id="ex_frame" title="PQSB explorer" allow="clipboard-write"></iframe>
+  <iframe id="ex_frame" title="PQSB explorer" allow="clipboard-write" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
 </section>
 
 <section id="learn" role="tabpanel" aria-labelledby="v_learn">
-  <iframe id="lr_frame" title="How a PQSB lock works"></iframe>
+  <iframe id="lr_frame" sandbox="allow-scripts" title="How a PQSB lock works"></iframe>
 </section>
 
 <section class="card" aria-labelledby="h_vaults">
@@ -1267,7 +1450,7 @@ body:not(.learn) #learn { display: none; }
     </div>
   </div>
   <p class="note hidden" id="slip">Legacy transactions skip the mempool: submit them to a miner that takes nonstandard transactions, such as
-    <a href="https://slipstream.mara.com/">MARA Slipstream</a>.</p>
+    <a href="https://slipstream.mara.com/" target="_blank" rel="noopener">MARA Slipstream</a>.</p>
   <div class="grid picks">
     <label>Security level<select id="level" onchange="save()"></select></label>
     <label>Hardware, for the time to sign<select id="hardware" onchange="save()"></select></label>
@@ -1388,7 +1571,7 @@ body:not(.learn) #learn { display: none; }
     <div class="grid"><label>Pay to, an address of yours<input id="to" class="code" spellcheck="false" oninput="sized(); toNote()"><span class="mute hidden" id="to_note">An address of the regtest wallet, filled in for you. Change it to pay elsewhere.</span></label>
       <label>Fee, sat/vB<input id="spend_rate" inputmode="decimal" value="2" oninput="fees()"></label></div>
     <p class="mute" id="spend_fee"></p>
-    <div class="row"><button id="b_spend" onclick="post('/api/spend', {to: v('to'), fee_rate: v('spend_rate')}, {to: 'to', fee_rate: 'spend_rate'})">Search and build the spend</button></div>
+    <div class="row"><button id="b_spend" onclick="post('/api/spend', {to: v('to'), fee_rate: v('spend_rate'), expected_funding: S.explorer.funding || undefined}, {to: 'to', fee_rate: 'spend_rate'})">Search and build the spend</button></div>
     <div id="spend_box" class="hidden"><p class="callout ok" id="spend_done"></p>
       <pre id="spend"></pre><div class="row"><button class="quiet" onclick="copy('spend')">Copy hex</button>
         <button class="hidden" id="b_mine_spend" onclick="post('/api/node/mine', {what: 'spend'})">Send it to the regtest node and mine it</button>
@@ -1420,7 +1603,7 @@ body:not(.learn) #learn { display: none; }
 
 </main>
 <script>
-const T = '__TOKEN__';
+const T = '__TOKEN__', EXK = '__EXPLORER_KEY__', LRK = '__EXPLAINER_KEY__';
 const v = id => document.getElementById(id).value.trim();
 const el = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -1442,14 +1625,20 @@ function fieldErr(id, m) {             // what to fix, under the field it is abo
   box.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 async function call(url, body) {
+  if (body !== undefined && !S) throw new Error('Wait for the vault to finish loading.');
   const r = await fetch(url, {method: body === undefined ? 'GET' : 'POST', headers: {'X-Token': T, 'Content-Type': 'application/json'},
-                              body: body === undefined ? undefined : JSON.stringify(body)});
-  const j = await r.json(); if (!r.ok) { const e = new Error(j.error || r.status); e.field = j.field; throw e; } return j;
+                              body: body === undefined ? undefined : JSON.stringify({expected_folder: S?.settings.folder, ...body})});
+  const j = await r.json(); if (!r.ok) { const e = new Error(j.error || r.status); e.field = j.field; e.confirm = j.confirm; throw e; } return j;
 }
 // fields: which box of the page each of the call's fields is, so that what to fix shows at that box
 async function post(url, body, fields) {
+  body = {expected_folder: S?.settings.folder, ...body};  // preserve the selection through confirmation retries
   try { const j = await call(url, body || {}); hideErr(); clearFieldErrs(); refresh(); if (JOBS.includes(url)) toOutput(); return j; }
-  catch (e) { const id = fields && fields[e.field]; if (id) fieldErr(id, e.message); else showErr(e.message); refresh(true); }
+  catch (e) {
+    // something to agree to first (a fee that looks like a slip, a funding not known to be mined): asked, then sent again
+    if (e.confirm && !(body || {})[e.confirm]) { if (window.confirm(e.message)) return post(url, Object.assign({}, body, {[e.confirm]: true}), fields); return; }
+    const id = fields && fields[e.field]; if (id) fieldErr(id, e.message); else showErr(e.message); refresh(true);
+  }
 }
 const mode = () => (document.querySelector('input[name=mode]:checked') || {}).value || 'segwit';
 const net = () => (document.querySelector('input[name=network]:checked') || {}).value || 'main';
@@ -1522,9 +1711,11 @@ const PAY = {sw: {txid: 'sw_txid', hex: 'sw_hex', url: '/api/lock_paid', more: (
              lg: {txid: 'paid_txid', hex: 'paid_hex', url: '/api/deposit_paid', more: () => ({fee_rate: v('fund_rate')})}};
 async function pay(k, find) {
   const p = PAY[k], at = {txid: p.txid, hex: find ? p.txid : p.hex, fee_rate: 'fund_rate'};
+  if (!S) return;
+  const expected_folder = S.settings.folder, txid = v(p.txid);
   let hex = v(p.hex);
-  if (find) { const j = await post('/api/fetch', {txid: v(p.txid)}, at); if (!j || !j.hex) return; hex = j.hex; el(p.hex).value = hex; }
-  post(p.url, Object.assign({txid: v(p.txid), hex}, p.more()), at);
+  if (find) { const j = await post('/api/fetch', {txid: v(p.txid)}, at); if (!j || !j.hex || S.settings.folder !== expected_folder) return; hex = j.hex; el(p.hex).value = hex; }
+  post(p.url, Object.assign({expected_folder, txid, hex}, p.more()), at);
 }
 function fundtx(withKey) {
   const b = {coin: v('coin'), coin_sats: v('coin_sats'), value: v('value'), fee: v('fund_fee_sats'), change: v('change')};
@@ -1619,7 +1810,7 @@ function spendWait(s) {
 const OUT = 'target="_blank" rel="noopener"';   // a link away from the page opens beside it
 function spendDone(s, up) {          // what is left to do once the spend is built, or that it is done
   const st = s.settings, seg = st.mode === 'segwit', m = s.spend_mined;
-  if (m) return `Spent: the spend is mined${m.height ? ' in block ' + Number(m.height).toLocaleString() : ''}. This vault is finished. Start the next vault for another payment.`;
+  if (m) return `Last confirmed mined: the spend was seen${m.height ? ' in block ' + Number(m.height).toLocaleString() : ''}. This vault is finished. Start the next vault for another payment.`;
   if (st.network === 'regtest') return up
     ? (seg ? 'Spend built, not sent yet. <b>Send it to the regtest node and mine it</b> finishes this vault.'
            : 'Spend built, not mined yet. <b>Mine it on the regtest node</b> finishes this vault.')
@@ -1746,8 +1937,8 @@ async function refresh(force) {
   const sd = spent ? spendDone(s, up) : '';
   if (sd !== drawn.sd) { el('spend_done').innerHTML = sd; drawn.sd = sd; }
   el('b_mine_spend').classList.toggle('hidden', !(up && spent && !mined));
-  el('b_spend_check').classList.toggle('hidden', !(st.network === 'main' && spent && !mined));
-  el('spend_check_note').classList.toggle('hidden', !(st.network === 'main' && spent && !mined));
+  el('b_spend_check').classList.toggle('hidden', !(st.network === 'main' && spent));
+  el('spend_check_note').classList.toggle('hidden', !(st.network === 'main' && spent));
   el('b_next').className = mined ? '' : 'quiet';            // the next vault leads once this one is finished
   spendWait(s);
   const j = s.job;
@@ -1757,19 +1948,23 @@ async function refresh(force) {
   sizeNow(); fees();
 }
 
-// ---- the Explorer tab: the explorer page of explorer/index.html, served by this tool with the index written in
-function exSrc(hash) { return '/explorer?t=' + encodeURIComponent(T) + (hash ? '#' + hash : ''); }
+// ---- the Explorer tab: the explorer page of explorer/index.html, served by this tool with the index written in. It shows
+// data downloaded from elsewhere, so it runs sandboxed in an origin of its own, without the token: this page reads nothing
+// of it, and it tells this page only its height and what it shows (the message listener below).
+let exHash = '', exLoads = 0;
+function exSrc(hash) { return '/explorer?k=' + encodeURIComponent(EXK) + '&n=' + (++exLoads) + (hash ? '#' + hash : ''); }
 const VIEWS = [['build', 'v_build'], ['explore', 'v_explore'], ['learn', 'v_learn']];
 function showView(which, hash) {
   const ex = which === 'explore';
   document.body.classList.toggle('explore', ex); document.body.classList.toggle('learn', which === 'learn');
   for (const [v, id] of VIEWS) el(id).setAttribute('aria-selected', String(v === which));
   try { localStorage.setItem('pqsb-view', which); } catch (e) {}
-  if (which === 'learn' && !el('lr_frame').getAttribute('src')) el('lr_frame').src = '/explainer?t=' + encodeURIComponent(T);
+  if (which === 'learn' && !el('lr_frame').getAttribute('src')) el('lr_frame').src = '/explainer?k=' + encodeURIComponent(LRK);
   if (!ex) return;
   const f = el('ex_frame');
+  if (hash) exHash = hash;                                       // so a Refresh before the frame reports keeps it
   if (!f.getAttribute('src')) f.src = exSrc(hash);              // downloaded the first time the tab opens, not before
-  else if (hash) f.contentWindow.location.hash = hash;
+  else if (hash) f.src = exSrc(hash);
 }
 el('v_build').onclick = () => showView('build');
 el('v_explore').onclick = () => showView('explore');
@@ -1779,13 +1974,17 @@ document.querySelector('.views').addEventListener('keydown', ev => {
   const i = VIEWS.findIndex(([, id]) => id === document.activeElement.id);
   const to = VIEWS[(i + (ev.key === 'ArrowRight' ? 1 : VIEWS.length - 1)) % VIEWS.length][1]; el(to).focus(); el(to).click();
 });
-el('ex_reload').onclick = () => { const f = el('ex_frame'); f.src = exSrc((f.contentWindow && f.contentWindow.location.hash || '').slice(1)); };
-for (const id of ['ex_frame', 'lr_frame']) el(id).addEventListener('load', () => {   // each frame as tall as its page: one scroll, not two
-  const f = el(id), d = f.contentDocument;
-  if (!d) return;
-  if (id === 'lr_frame') d.head.insertAdjacentHTML('beforeend', '<style>body .page { max-width: none; padding: 16px 0 32px; }</style>');   // the builder's edges
-  const fit = () => { f.style.height = Math.max(640, d.documentElement.scrollHeight) + 'px'; };
-  fit(); new ResizeObserver(fit).observe(d.body);
+el('ex_reload').onclick = () => { el('ex_frame').src = exSrc(exHash); };
+addEventListener('message', ev => {      // from the explorer frame only, and only a height and a #txid or #height
+  const f = el('ex_frame'), m = ev.data;
+  if (ev.source !== f.contentWindow || !m || typeof m !== 'object' || m.pqsbExplorer !== 1) return;
+  if (Number.isFinite(m.height)) f.style.height = Math.min(20000, Math.max(640, Math.round(m.height))) + 'px';
+  if (typeof m.hash === 'string' && /^(#mempool|#[0-9a-f]{1,64}|#\d{1,9}|)$/.test(m.hash)) exHash = m.hash.slice(1);
+});
+addEventListener('message', ev => {
+  const f = el('lr_frame'), m = ev.data;
+  if (ev.source === f.contentWindow && m?.pqsbExplainer === 1 && Number.isFinite(m.height))
+    f.style.height = Math.min(20000, Math.max(640, Math.ceil(m.height))) + 'px';
 });
 function explorerState(s) {
   const x = s.explorer || {};
@@ -1798,7 +1997,7 @@ el('ex_vault').addEventListener('click', ev => { const b = ev.target.closest('[d
 try { const v = localStorage.getItem('pqsb-view'); if (v === 'explore' || v === 'learn') showView(v); } catch (e) {}
 setInterval(refresh, 1000); refresh();
 addEventListener('load', () => {     // How it works is a file of this computer: loaded at the start, so its first click does not wait
-  if (!el('lr_frame').getAttribute('src')) el('lr_frame').src = '/explainer?t=' + encodeURIComponent(T);
+  if (!el('lr_frame').getAttribute('src')) el('lr_frame').src = '/explainer?k=' + encodeURIComponent(LRK);
 });
 </script></body></html>
 '''
@@ -1863,9 +2062,12 @@ def self_test(legacy_level='124', segwit_level='64'):
             print(f'{mode} PQSB at level {level}, in {folder}', flush=True)
             settings(folder, mode, level)
             req('/api/new', {}); s = wait()
-            check_(f'{mode} new: LOCK.json written, mode 600', s['job']['code'] == 0 and s['files']['lock']
-                   and oct(os.stat(os.path.join(folder, 'LOCK.json')).st_mode & 0o777) == '0o600',
+            check_(f'{mode} new: LOCK.json written', s['job']['code'] == 0 and s['files']['lock'],
                    f"code {s['job']['code']}, {s['job']['kind']}, lock {s['files']['lock']}")
+            if os.name == 'posix':
+                check_('lock file mode 600', os.stat(path('lock')).st_mode & 0o777 == 0o600)
+            else:
+                print('  skip POSIX file mode checks on this platform')
             check_('the folder\'s lock keeps its mode and level', settings(folder, 'legacy' if mode == 'segwit' else 'segwit',
                    LEVELS['legacy' if mode == 'segwit' else 'segwit'][0])[0] == 400)
             if mode == 'segwit':
@@ -1878,8 +2080,9 @@ def self_test(legacy_level='124', segwit_level='64'):
             else:
                 code, d = req('/api/deposit', {})
                 addr = d.get('address', '')
-                check_('the deposit address: a regtest P2WPKH address, its key file mode 600', code == 200 and addr.startswith('bcrt1q')
-                       and oct(os.stat(os.path.join(folder, 'DEPOSIT.key.json')).st_mode & 0o777) == '0o600', addr)
+                check_('the deposit address: a regtest P2WPKH address', code == 200 and addr.startswith('bcrt1q'), addr)
+                if os.name == 'posix':
+                    check_('deposit key mode 600', os.stat(path('deposit_key')).st_mode & 0o777 == 0o600)
                 pid = node.call('sendtoaddress', addr, 0.003); node.call('generatetoaddress', 1, node.addr)
                 req('/api/deposit_paid', dict(txid=pid, hex=node.call('gettransaction', pid)['hex'], fee_rate=2)); s = wait()
                 check_('the funding from the deposit: signed and accepted by the consensus library', s['job']['code'] == 0
@@ -1901,8 +2104,8 @@ def self_test(legacy_level='124', segwit_level='64'):
                 blk = node.call('generateblock', node.addr, [raw])['hash']
             txid = txm.parse_tx(bytes.fromhex(raw)).txid()
             check_('the spend is mined', node.call('getrawtransaction', txid, True, blk)['confirmations'] == 1, txid)
-            req('/api/spend', dict(to=node.call('getnewaddress'), fee_rate=2)); s = wait()
-            check_('a second spend of the lock is refused', s['job']['code'] != 0 and any('already has a spend' in l for l in s['job']['log']))
+            code, d = req('/api/spend', dict(to=node.call('getnewaddress'), fee_rate=2)); s = wait()
+            check_('a second spend of the lock is refused', code == 400 and 'built already' in d.get('error', '') and s['spend'] == raw)
             settings(folder, mode, level, 'auto')
             req('/api/measure', {}); s = wait()
             check_(f'this machine measured for {mode} PQSB, and the estimate uses it', s['job']['code'] == 0 and mode in MEASURED
@@ -1946,6 +2149,26 @@ def self_test(legacy_level='124', segwit_level='64'):
     return 1 if failed else 0
 
 
+def open_in_browser(url):
+    """Opens the page without the token on the browser's command line, where other users of this computer could read
+    it: the browser is given a file only this user can read, which sends it on to the address, and is removed after."""
+    try:
+        fd, name = tempfile.mkstemp(prefix='pqsb-open-', suffix='.html')          # mode 600
+
+        def remove():
+            try: os.remove(name)
+            except OSError: pass
+        atexit.register(remove)
+        with os.fdopen(fd, 'w') as f:
+            f.write('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
+                    f'<meta http-equiv="refresh" content="0;url={url}"><title>PQSB</title>')
+        t = threading.Timer(60, remove); t.daemon = True; t.start()
+        if webbrowser.open(pathlib.Path(name).as_uri()): return
+    except OSError:
+        pass
+    print('Open the address printed above in your browser.', flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--port', type=int, default=0, help='the port on 127.0.0.1; any free one by default')
@@ -1959,8 +2182,8 @@ def main():
     open_latest()
     srv = ThreadingHTTPServer(('127.0.0.1', a.port), Handler)
     url = f'http://127.0.0.1:{srv.server_address[1]}/?t={TOKEN}'
-    print(f'PQSB spend: {url}\nThe address holds a one-time token: keep it to yourself. Ctrl-C stops the page.', flush=True)
-    if not a.no_browser: webbrowser.open(url)
+    print(f'PQSB spend: {url}\nThe address holds a session token: keep it to yourself. Ctrl-C stops the page.', flush=True)
+    if not a.no_browser: open_in_browser(url)
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
 

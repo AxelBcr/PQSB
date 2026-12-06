@@ -198,7 +198,7 @@ publish the page; `python3 tests/scan.py` tests it (end to end on regtest with `
 | `verifier/` | a Rust check through libbitcoinconsensus |
 | `mainnet/` | the fundings and the spends on mainnet, of both modes, as hex |
 | `docs/` | [`pins.md`](docs/pins.md), [`p2wsh.md`](docs/p2wsh.md), [`legacy.md`](docs/legacy.md), [`security.md`](docs/security.md), [`mainnet.md`](docs/mainnet.md) |
-| `tests/run.py`, `tests/pins.py`, `tests/scan.py` | the tests; `tests/scan.py` is the explorer's |
+| `tests/run.py`, `tests/pins.py`, `tests/scan.py`, `tests/once.py` | the tests; `tests/scan.py` is the explorer's, `tests/once.py` those of a lock spent once |
 
 ## Terms
 

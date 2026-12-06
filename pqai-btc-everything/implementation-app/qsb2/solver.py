@@ -9,11 +9,15 @@ import math
 import os
 import platform
 import struct
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 
-from . import predicate as pr
+from . import check, predicate as pr
 from .tx import SEQ_NO_RELATIVE
 
 N = pr.N
@@ -98,8 +102,8 @@ def default_solver():
     the SHA-256 instructions (search_armsha_cpu on 64-bit ARM, search_shani_cpu on x86-64 with the SHA extensions);
     else the CPU build."""
     for name in ('search_metal', 'search', 'search_armsha_cpu', 'search_shani_cpu', 'search_cpu'):
-        path = os.path.join(SOLVER_DIR, name)
-        if os.path.exists(path): return path
+        path = check.binary_in(SOLVER_DIR, name)
+        if path: return path
     return None
 
 
@@ -120,8 +124,12 @@ def cpu_has_sha():
     return 'sha_ni' in words or 'sha2' in words
 
 
+def build_name(path):
+    return os.path.basename(path).lower().removesuffix('.exe')
+
+
 def is_cpu(solver):
-    return os.path.basename(solver).endswith('_cpu')
+    return build_name(solver).endswith('_cpu')
 
 
 def launch_tries(expected, solver, most):
@@ -138,13 +146,58 @@ def launch_tries(expected, solver, most):
     return max(MIN_LAUNCH, min(most, 1 << round(math.log2(max(1.0, expected) * worth) / 2)))
 
 
+_job_dir = ContextVar('signing_job_dir', default=None)
+
+
+@contextmanager
+def signing_jobs(lock_path):
+    """Called under the per-lock signing reservation. Only clean files belonging to this lock."""
+    directory = lock_path + '.jobs'
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    for entry in os.scandir(directory):
+        if entry.name.endswith('.qsbjob') and entry.is_file(follow_symlinks=False):
+            os.unlink(entry.path)
+    token = _job_dir.set(directory)
+    try:
+        yield
+    finally:
+        _job_dir.reset(token)
+        try: os.rmdir(directory)
+        except OSError: pass  # interrupted writes are cleaned under the same reservation next time
+
+
+def _exit_on_signal(*_):
+    sys.exit(143)
+
+
+@contextmanager
+def _stop_as_exit():
+    """While the solver runs, a stop asked of this process (SIGTERM, or the terminal closed) ends it as an exit does:
+    subprocess.run then stops the solver, and the job files, which hold secrets, are removed. The handlers are set for
+    this time only, and put back after. They must never be set while the Python search forks its worker processes: a
+    worker that inherits a handler written in Python cannot always be stopped by its pool, and the search then hangs."""
+    held = {}
+    if os.name == 'posix' and threading.current_thread() is threading.main_thread():
+        for name in ('SIGTERM', 'SIGHUP'):
+            held[getattr(signal, name)] = signal.signal(getattr(signal, name), _exit_on_signal)
+    try:
+        yield
+    finally:
+        for sig, before in held.items(): signal.signal(sig, before)
+
+
 def _run(solver, jobs, args, cpu_batch=1024):
+    with _stop_as_exit():
+        return _run_jobs(solver, jobs, args, cpu_batch)
+
+
+def _run_jobs(solver, jobs, args, cpu_batch):
     names = []
     try:
         for b in jobs:
-            with tempfile.NamedTemporaryFile(suffix='.qsbjob', delete=False) as f:
+            with tempfile.NamedTemporaryFile(dir=_job_dir.get(), suffix='.qsbjob', delete=False) as f:
+                names.append(f.name)
                 f.write(b)
-            names.append(f.name)
         cmd = [solver] + names + [str(a) for a in args]
         if is_cpu(solver): cmd += ['--threads', str(os.cpu_count() or 1), '--batch', str(cpu_batch)]
         p = subprocess.run(cmd, capture_output=True, text=True)

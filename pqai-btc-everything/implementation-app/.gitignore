@@ -2,6 +2,9 @@
 *.lock.json
 lock*.json
 *.spend.hex
+*.spend.hex.new
+*.json.busy
+*.qsbjob
 # builds
 solver/search
 solver/search_cpu
@@ -16,3 +19,6 @@ __pycache__/
 # the explorer's index, written by python3 -m qsb2 scan
 explorer/index.json
 explorer/.index-*.json
+
+*.signing.lock
+*.jobs/

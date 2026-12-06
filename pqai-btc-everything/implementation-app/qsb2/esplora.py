@@ -26,6 +26,7 @@ requests and one raw block of about 1.5 to 2 MB from the first source; each PQSB
 """
 import http.client
 import json
+import struct
 import time
 import urllib.error
 import urllib.request
@@ -44,6 +45,8 @@ AGREE_TRIES, AGREE_WAIT = 6, 20       # sources that differ: retries, and second
 CACHE = 4                             # raw blocks kept in memory
 WALK = 5000                           # headers followed down from the tip at most; a lower height is asked of every source
 GAP = 0.5                             # seconds at least between two requests to one source
+MAX_BLOCK, MAX_TEXT = 4_200_000, 8_400_000   # bytes of an answer at most: a raw block; a transaction as hex, and the rest
+DEADLINE = 300                        # seconds for one whole answer, however slowly it comes
 TRIES = 8                             # attempts of one request; a rate limit (HTTP 429) waits Retry-After or longer
 
 
@@ -155,8 +158,30 @@ def btc(sats):
     return Decimal(sats) / Decimal(100_000_000)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A source answers itself: it is not followed to another address, which could be inside this machine's network."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPEN = urllib.request.build_opener(_NoRedirect).open
+
+
+def _read(r, most, deadline):
+    """An answer's body, up to `most` bytes and until `deadline`: a source cannot fill the memory or hold the scan
+    with an answer that never ends."""
+    out = bytearray()
+    while True:
+        chunk = r.read1(65536)
+        if not chunk: return bytes(out)
+        out += chunk
+        if len(out) > most: raise OSError(f'an answer over {most:,} bytes')
+        if time.monotonic() > deadline: raise OSError(f'an answer not finished after {DEADLINE} s')
+
+
 class Esplora:
     """The scanner's RPC calls answered from Esplora APIs; see the module's docstring."""
+    may_lag = True                    # the lowest tip of the sources is used: being behind the stored chain is no reorg
 
     def __init__(self, urls=DEFAULT_URLS, chain='main', timeout=60, log=print, fetch=None, wait=AGREE_WAIT):
         self.urls = [u.rstrip('/') for u in urls]
@@ -168,6 +193,7 @@ class Esplora:
         self.prevs = {}                                      # txid: a Tx checked against its txid
         self.known_funding = lambda txid, vout: False         # set by the scanner: an output the index lists
         self.chain_hashes = {}                               # height: hash, on the chain down from the agreed tip
+        self.stale = {}                                      # the hashes kept under the last tip, until a walk meets them
         self.anchor = None                                   # (height, hash) of the agreed tip
         self.last = [0.0] * len(self.urls)                   # the time of the last request to each source
         self.limited = set()                                 # sources that answered 429, logged once
@@ -182,17 +208,19 @@ class Esplora:
             req = urllib.request.Request(url, headers={'User-Agent': 'qsb2-scan'})
             wait = min(120, 2 ** attempt * 2)
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as r: data = r.read()
+                with _OPEN(req, timeout=self.timeout) as r:
+                    data = _read(r, MAX_BLOCK if binary else MAX_TEXT, time.monotonic() + DEADLINE)
                 return data if binary else data.decode().strip()
             except urllib.error.HTTPError as e:
                 if e.code in (400, 404): raise LookupError(f'{url}: HTTP {e.code}') from None
+                if 300 <= e.code < 400: raise ConnectionError(f'{url} redirects elsewhere (HTTP {e.code}): not followed') from None
                 why = f'HTTP {e.code}'
                 if e.code == 429:
                     try: wait = max(wait, min(300, int(e.headers.get('Retry-After') or 0)))
                     except ValueError: pass
                     if k not in self.limited:
                         self.limited.add(k); self.log(f'{self.urls[k]} limits the rate of requests (HTTP 429): waiting and retrying')
-            except (urllib.error.URLError, http.client.HTTPException, OSError) as e:   # a refused, reset or cut-off transfer
+            except (urllib.error.URLError, http.client.HTTPException, OSError, UnicodeDecodeError) as e:   # a refused, reset or cut-off transfer
                 why = f'{type(e).__name__}: {getattr(e, "reason", e)}'[:200]
             if attempt + 1 < TRIES: time.sleep(wait)
         raise ConnectionError(f'no answer from {self.urls[k]} for {path}: {why}')
@@ -233,7 +261,7 @@ class Esplora:
             for k in range(len(self.urls)):
                 try:
                     tx = parse_tx(bytes.fromhex(self.fetch(k, f'/tx/{txid}/hex', False)))
-                except (LookupError, ConnectionError, ValueError, IndexError):
+                except (LookupError, ConnectionError, ValueError, IndexError, struct.error):   # none, or not a transaction
                     continue
                 if tx.txid() == txid: break
                 self.log(f'{self.urls[k]} served a transaction that does not hash to {txid}')
@@ -275,11 +303,14 @@ class Esplora:
 
     def rpc_getblockcount(self):
         """The lowest tip of the sources, a block every source has, with its hash agreed by every source."""
-        tip = min(int(x) for x in self._all('/blocks/tip/height'))
+        try: tip = min(int(x) for x in self._all('/blocks/tip/height'))
+        except (LookupError, ValueError) as e: raise Mismatch(f'a source gave no tip height: {str(e)[:120]}') from None
         hsh = self._agreed_hash(tip)
         if self.anchor != (tip, hsh):
-            for h in [h for h in self.chain_hashes if h >= tip]: del self.chain_hashes[h]
-            self.chain_hashes[tip] = hsh; self.anchor = (tip, hsh)
+            # The chain below the new tip may not be the one walked before (a reorg): the hashes kept are set aside, and
+            # taken back only from where the walk down from the new tip meets them (rpc_getblockhash)
+            self.stale = {h: x for h, x in self.chain_hashes.items() if h < tip}
+            self.chain_hashes = {tip: hsh}; self.anchor = (tip, hsh)
         return tip
 
     def _agreed_hash(self, height):
@@ -307,7 +338,10 @@ class Esplora:
         low = min(h for h in self.chain_hashes if h > height)
         if low - height > WALK: return self._agreed_hash(height)
         for h in range(low, height, -1):                     # down the previous hashes, each header checked
-            self.chain_hashes[h - 1] = self.header(self.chain_hashes[h])
+            prev = self.chain_hashes[h - 1] = self.header(self.chain_hashes[h])
+            if self.stale.get(h - 1) == prev:                # the chain walked before, from here down: its hashes hold
+                self.chain_hashes.update({k: x for k, x in self.stale.items() if k < h - 1}); self.stale = {}
+                if height in self.chain_hashes: break
         return self.chain_hashes[height]
 
     def rpc_getblockheader(self, hsh, verbose=True):

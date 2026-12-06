@@ -82,8 +82,11 @@ class _Pre:
         self.head = struct.pack('<i', 1) + b'\x01' + t.inputs[0].outpoint()
         self.outs = varint(len(outputs)) + t.outputs_bytes()
 
+    def prefix(self, code_len):
+        return self.head + varint(code_len)
+
     def state(self, code_len):
-        return hashlib.sha256(self.head + varint(code_len))
+        return hashlib.sha256(self.prefix(code_len))
 
     def tail(self, seq, locktime):
         return struct.pack('<I', seq) + self.outs + struct.pack('<II', locktime, 1)
@@ -111,6 +114,13 @@ class _Stop(Exception):
 
 
 def _init(state):
+    # Spawned workers cannot unpickle hashlib objects. Build the cached hash states locally.
+    state = dict(state)
+    for name in ('hX', 'hY'):
+        if isinstance(state.get(name), bytes):
+            state[name] = hashlib.sha256(state[name])
+    if 'sub' in state:
+        state['sub'] = {i: dict(q, h0=hashlib.sha256(q['prefix'])) for i, q in state['sub'].items()}
     _W.update(state)
 
 

@@ -8,7 +8,7 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERIFIER = os.path.join(ROOT, 'verifier', 'target', 'release', 'qsb_verify')
+VERIFIER = os.path.join(ROOT, 'verifier', 'target', 'release', 'qsb_verify' + ('.exe' if os.name == 'nt' else ''))   # cargo adds .exe on Windows
 
 
 def consensus(spend_hex, funding_hex, vout, index=0):
@@ -17,23 +17,54 @@ def consensus(spend_hex, funding_hex, vout, index=0):
     if not os.path.exists(VERIFIER): return None
     from .tx import parse_tx
     value, spk = parse_tx(bytes.fromhex(funding_hex)).outputs[vout]
-    out = subprocess.run([VERIFIER], input=f'{spk.hex()} {value} {spend_hex} {index}\n', capture_output=True, text=True).stdout.strip()
-    if out not in ('0', '1'): raise RuntimeError('unexpected verifier output: ' + out)
-    return out == '1'
-
+    return consensus_output(spend_hex, spk, value, index)
 
 
 def consensus_output(spend_hex, spk, value, index=0):
     """consensus() for an output given by its script and amount, without the transaction that made it."""
     if not os.path.exists(VERIFIER): return None
-    out = subprocess.run([VERIFIER], input=f'{spk.hex()} {value} {spend_hex} {index}\n', capture_output=True, text=True).stdout.strip()
-    if out not in ('0', '1'): raise RuntimeError('unexpected verifier output: ' + out)
+    line = f'{spk.hex()} {value} {spend_hex} {index}\n'
+    out = subprocess.run([VERIFIER], input=line, capture_output=True, text=True, check=True).stdout.strip()
+    if out not in ('0', '1'): raise RuntimeError('unexpected verifier output')
     return out == '1'
 
 
+def require_verifier():
+    """Exercise the native library on both a passing and a failing script before committing a mainnet vault."""
+    from hashlib import sha256
+    from .tx import Tx, Input
+    probe = Tx()
+    probe.inputs.append(Input('11' * 32, 0))
+    probe.outputs.append((1, b'\x51'))
+    # A P2WSH output committing to OP_TRUE accepts that witness script and rejects a different one.
+    spk = (b'\x00\x20' + sha256(b'\x51').digest()).hex()
+    probe.inputs[0].witness = [b'\x51']
+    valid = probe.serialize().hex()
+    probe.inputs[0].witness = [b'\x00']
+    inputs = f'{spk} 2 {valid} 0\n{spk} 2 {probe.serialize().hex()} 0\n'
+    try:
+        result = subprocess.run([VERIFIER], input=inputs, capture_output=True, text=True, timeout=5, check=True)
+        if result.stdout.splitlines() == ['1', '0']:
+            return
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        pass
+    raise ValueError('Mainnet requires a working consensus verifier. Build it in verifier/ with cargo build --release '
+                     'and check its runtime libraries.')
+
+
+def binary_in(directory, name):
+    """Resolve a native tool in the selected directory, including Windows .exe builds."""
+    if directory:
+        for filename in ((name + '.exe', name) if os.name == 'nt' else (name,)):
+            path = os.path.join(directory, filename)
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
 def bitcoind():
-    for d in (os.environ.get('BITCOIN_BIN'),):
-        if d and os.path.exists(os.path.join(d, 'bitcoind')): return os.path.join(d, 'bitcoind')
+    configured = binary_in(os.environ.get('BITCOIN_BIN'), 'bitcoind')
+    if configured: return configured
     path = shutil.which('bitcoind')
     if not path: raise SystemExit('bitcoind not found: set BITCOIN_BIN to the directory that holds it')
     return path

@@ -17,7 +17,7 @@
     python3 tools/pqsb_cli.py --self-test             both modes on a throwaway regtest node (needs BITCOIN_BIN)
 
 It runs the repository's own commands (python3 -m qsb2 ...) and shows what they print. The folder is laid out as the
-page lays it out, so a lock begun in one can be finished in the other. It never reads LOCK.json or a key file, and it
+page lays it out, so a lock begun in one can be finished in the other. It checks local vault files and
 reaches the network only if you ask it to fetch your payment from mempool.space.
 """
 import argparse
@@ -157,11 +157,16 @@ def make_lock(mode, level):
     say(f'\n5. Setup secrets: {NAMES[mode]} at level {level}, on {NET[A.STATE["network"]]}')
     folder = ask('folder', 'Folder for this vault (one folder a vault)', A.next_vault(),
                  check=lambda f: os.path.abspath(os.path.expanduser(f)))
-    A.STATE['folder'] = folder
-    if os.path.exists(A.path('lock')):
-        k = A.folder_kind()
+    if os.path.exists(A.path('lock', folder)):
+        kind = A.kind_at(folder)
+        k = kind[:2] if kind else None
         if k != (mode, level): raise ValueError(f'{folder} already holds a vault{f" of {NAMES[k[0]]} at level {k[1]}" if k else ""}')
+        if kind[2] != A.STATE['network'] or A.lock_network(folder) != A.STATE['network']:
+            raise ValueError('the existing vault belongs to a different network')
+        A.STATE['folder'] = folder
         say(f'  {A.path("lock")} is there already: going on with it.'); return
+    A.need_verifier()
+    A.STATE['folder'] = folder
     say('  LOCK.json holds the secrets. Back up the folder before you fund the vault: without LOCK.json the coins cannot')
     say('  be spent. Never share it.')
     if not yes('make', 'Set up the secrets now?'): raise Quit()
@@ -169,7 +174,7 @@ def make_lock(mode, level):
     code, out = run([{'segwit': 'p2wsh', 'legacy': 'legacy'}[mode], 'new', A.path('lock'), '--level', level,
                      '--network', A.STATE['network']])
     if code != 0: raise ValueError('the secrets were not set up')
-    A.write_file('kind', f'{mode} {level}')
+    A.write_file('kind', f'{mode} {level} {A.STATE["network"]}')
     if mode == 'segwit':
         addr = next((l.split(':', 1)[1].strip() for l in out if l.startswith('fund once:')), '')
         A.write_file('address', addr)
@@ -220,7 +225,7 @@ def fund(mode):
             'Mine a block on your regtest node before the spend: bitcoin-cli -regtest -generate 1' if regtest() else
             'The spend can be built now, but it is valid only once this payment is mined.'))
         return
-    if not read('deposit'): A.api_deposit({})
+    A.api_deposit({})
     fv, sv = A.funding_vbytes(level), A.spend_vbytes(mode, level)
     say('  A wallet cannot pay the vault\'s 10 kB bare script, so pay this deposit address instead, one payment for this')
     say('  vault only; its key is DEPOSIT.key.json in the folder: back it up too.')
@@ -236,6 +241,8 @@ def fund(mode):
             vb = A.funding_vbytes(A.STATE['level'])
             rate = ask('fund_fee', f'Fee for the funding transaction, sat/vB (about {vb:,} vB)', '2', check=lambda v: A.rate(v, 'fee'))
             fee = math.ceil(rate * vb)
+            if A.fee_slip(fee, rate, sats) and not yes('high_fee', f'That is a fee of {fee:,} sats ({rate:g} sat/vB), out of {sats:,}: a fee is usually a few sat/vB. Use it?', 'n'):
+                raise ValueError('Enter the payment and the fee again.')
             if sats - fee < 10_000: raise ValueError(f'The payment of {sats:,} sats leaves {sats - fee:,} after a fee of {fee:,}: too little to put in the vault, which must hold at least 10,000 sats.')
             break
         except ValueError as e:
@@ -275,10 +282,14 @@ def spend(mode, level, hw):
     to = ask('to', 'Pay to (an address of yours' + ('; the default is one of the regtest wallet)' if A.NODE else ')'),
              A.NODE.addr if A.NODE else None, check=address)
     vb = A.spend_vbytes(mode, level, to)
-    fee = math.ceil(ask('spend_fee', f'Fee, sat/vB (about {vb:,} vB paying this address)', '2', check=fee_rate) * vb)
+    held = int(read('outpoint').split()[1]) if mode == 'segwit' else A._parse(read('funding')).outputs[A.legacy_lock_out(read('funding'))[1]][0]
+    while True:
+        rt = ask('spend_fee', f'Fee, sat/vB (about {vb:,} vB paying this address)', '2', check=fee_rate)
+        fee = math.ceil(rt * vb)
+        if not A.fee_slip(fee, rt, held) or yes('high_fee', f'That is a fee of {fee:,} sats ({rt:g} sat/vB), out of {held:,}: a fee is usually a few sat/vB. Use it?', 'n'): break
     if mode == 'segwit':
         op, sats = read('outpoint').split()
-        if int(sats) - fee < 330: raise ValueError(f'the vault holds {int(sats):,} sats: a fee of {fee:,} leaves too little to pay out')
+        if int(sats) - fee < A.txm.dust(A.payout_script(to)): raise ValueError(f'the vault holds {int(sats):,} sats: a fee of {fee:,} leaves too little to pay out')
         args = ['p2wsh', 'spend', A.path('lock'), '--outpoint', op, '--amount', sats, '--to', to, '--fee', fee,
                 '--funding', A.path('funding')]
     else:
@@ -363,10 +374,10 @@ def bitcoin_bin():
     """The folder that holds bitcoind: BITCOIN_BIN, or the folder of the last run, or asked and kept for the next run."""
     if os.environ.get('BITCOIN_BIN'): return os.environ['BITCOIN_BIN']
     last = str(A.saved().get('bitcoin_bin') or '')
-    if last and os.path.exists(os.path.join(last, 'bitcoind')):
+    if A.check.binary_in(last, 'bitcoind'):
         say(f'  Bitcoin Core folder: {last}, kept from the last run.'); return last
     got = ask('bitcoin_bin', 'Bitcoin Core folder, which holds bitcoind',
-              check=lambda f: need(os.path.exists(os.path.join(os.path.expanduser(f), 'bitcoind')), os.path.expanduser(f), 'no bitcoind there'))
+              check=lambda f: need(A.check.binary_in(os.path.expanduser(f), 'bitcoind'), os.path.expanduser(f), 'no bitcoind there'))
     A.remember(bitcoin_bin=got)
     return got
 
@@ -414,11 +425,13 @@ def wizard(folder=None, network=None):
     say('Step by step. Enter takes the value in brackets; q quits. Run it again to go on where it stopped.')
     if not folder: folder = pick_vault()
     if folder:                                                  # pick up a lock where it stopped
-        A.STATE['folder'] = os.path.abspath(os.path.expanduser(folder))
-        k = A.folder_kind()
-        if not k: raise ValueError(f'{A.STATE["folder"]} holds no vault made by this tool or the page')
-        mode, level = k
-        A.STATE.update(mode=mode, level=level, network=A.kind_at(A.STATE['folder'])[2])
+        folder = os.path.abspath(os.path.expanduser(folder))
+        k = A.kind_at(folder)
+        if not k: raise ValueError(f'{folder} holds no vault made by this tool or the page')
+        mode, level, stored_net = k
+        if stored_net != A.lock_network(folder) or (network and network != stored_net):
+            raise ValueError('the existing vault belongs to a different network')
+        A.STATE.update(folder=folder, mode=mode, level=level, network=stored_net)
         say(f'\n{A.STATE["folder"]}: {NAMES[mode]} at level {level}, on {NET[A.STATE["network"]]}.')
         hw = 'auto'
     else:
@@ -472,8 +485,11 @@ def self_test(segwit_level='64', legacy_level='124'):
             ANSWERS = lambda key: (lambda v: v() if callable(v) else v)(script[key])  # noqa: E731
             say(f'\n=== {NAMES[mode]} at level {level}, in {folder}')
             wizard()
-            ok(f'{mode}: the lock made with mode 600, and this machine measured', oct(os.stat(A.path('lock')).st_mode & 0o777) == '0o600'
-               and mode in A.MEASURED, f'{A.MEASURED.get(mode, {}).get("build")}')
+            if os.name == 'posix':
+                ok('lock file mode 600', os.stat(A.path('lock')).st_mode & 0o777 == 0o600)
+            else:
+                say('  skip POSIX file mode check on this platform')
+            ok(f'{mode}: the lock made and this machine measured', os.path.isfile(A.path('lock')) and mode in A.MEASURED, f'{A.MEASURED.get(mode, {}).get("build")}')
             if mode == 'legacy':
                 node.call('generateblock', node.addr, [read('funding')])
             raw = read('spend')
