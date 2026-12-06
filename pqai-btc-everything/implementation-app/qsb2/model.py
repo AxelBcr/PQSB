@@ -103,10 +103,13 @@ def run(script, stack, tx, index, amount=None, legacy=True):
                 else: stack.append(b'\x01' if ok else b'')
             elif o == OP_CHECKMULTISIGVERIFY:
                 nk = decode_num(pop())
+                if not 0 <= nk <= 20: raise Fail('OP_CHECKMULTISIG with a number of keys below 0 or above 20')
                 ops += nk
                 if ops > MAX_OPS: raise Fail('over 201 operations')
                 keys = [pop() for _ in range(nk)]
-                ns = decode_num(pop()); sigs = [pop() for _ in range(ns)]
+                ns = decode_num(pop())
+                if not 0 <= ns <= nk: raise Fail('OP_CHECKMULTISIG with a number of signatures below 0 or above the keys')
+                sigs = [pop() for _ in range(ns)]
                 if pop() != b'': raise Fail('the dummy item of OP_CHECKMULTISIG is not empty')
                 code = script[begin:]
                 if legacy:

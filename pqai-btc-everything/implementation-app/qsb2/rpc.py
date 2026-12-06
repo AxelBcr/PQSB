@@ -28,6 +28,14 @@ def cookie_path(datadir=None, chain='main'):
     return os.path.join(datadir or default_datadir(), CHAINS[chain][0], '.cookie')
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPEN = urllib.request.build_opener(_NoRedirect).open
+
+
 class RPCError(Exception):
     def __init__(self, method, code, message):
         super().__init__(f'{method}: {message} (code {code})')
@@ -58,7 +66,7 @@ class RPC:
         for attempt in (0, 1):
             req = urllib.request.Request(self.url, body, {'Content-Type': 'application/json', 'Authorization': self._auth})
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as r: data = r.read()
+                with _OPEN(req, timeout=self.timeout) as r: data = r.read()   # no redirect: the cookie goes to the node only
                 break
             except urllib.error.HTTPError as e:
                 if e.code == 401 and attempt == 0:           # the node restarted and wrote a new cookie
@@ -81,7 +89,7 @@ class RPC:
         for attempt in (0, 1):
             req = urllib.request.Request(self.url, body, {'Content-Type': 'application/json', 'Authorization': self._auth})
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as r: data = r.read()
+                with _OPEN(req, timeout=self.timeout) as r: data = r.read()   # no redirect: the cookie goes to the node only
                 break
             except urllib.error.HTTPError as e:
                 if e.code == 401 and attempt == 0: self._load_auth(); continue

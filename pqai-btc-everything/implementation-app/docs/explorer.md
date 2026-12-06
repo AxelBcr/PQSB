@@ -150,6 +150,9 @@ scanner does not take their word for anything it can check (`qsb2/esplora.py`):
 | a spent output | read from the raw transaction that made it, which must hash to its txid; its block height must be the same at every source, and the scanner then reads that block, checked as above |
 
 So a source cannot change, add or hide a transaction inside a block it serves, or change a witness or a spent output.
+A source is not followed to another address (no redirects), its answers are read up to a size (a raw block: 4.2 MB)
+and a time (5 minutes for one answer), and an answer that is no answer is a pass to try again. A source that is behind
+the others holds the scan back, but nothing already in the index is dropped until a stored block is contradicted.
 What is left to trust is that the chain the sources agree on is Bitcoin's best valid chain: two operators would have to
 show the same other chain, with real proof of work on each block. A node of your own checks that too.
 
@@ -227,6 +230,16 @@ against every known layout, and reads D from them, and the level from D.
 A known layout with lengths that are in no table (a test setting such as `--D 58`) is listed under its layout with
 level `null` and its D. `unknown` is there so that other people's variants show up; the page lists them with the
 checks that could run.
+
+Anyone can have any script mined, so the scanner takes nothing it reads for granted:
+
+* A SegWit candidate counts only if the spent output is the P2WSH of the witness's last item: for any other output
+  (a later witness version, a Taproot control block) that item never ran as a script.
+* A length test `OP_SIZE <D> OP_EQUALVERIFY` counts as T's length only for D from 1 to 73, the longest a signature can
+  be; any other constant makes the script one of no known layout. A script of no known layout records 16 length tests
+  at most.
+* A candidate that the code was not written for is logged as skipped, and the scan goes on: no transaction can stop
+  it at its block. The index is strict JSON (no `Infinity` or `NaN`), which a browser could not read.
 
 ### What it checks on a spend
 

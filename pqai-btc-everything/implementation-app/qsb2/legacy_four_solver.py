@@ -14,14 +14,13 @@ Both modes look d = 2 (z0 - z1) up among the component's signed scalars, sorted 
 and its sign e. Every report is checked again in Python before it is used: the solver finds, Python decides.
 """
 import math
-import os
 import struct
 import time
 
 from . import legacy, predicate as pr
 from .legacy import N, PUSH, SEQ_END, _digest_at, _done, _sha, _words
 from .script import push, strip_separators
-from .solver import MAGIC, _compress, _limbs, _run, cpu_has_sha, default_solver, is_cpu, launch_tries
+from .solver import MAGIC, _compress, _limbs, _run, build_name, cpu_has_sha, default_solver, is_cpu, launch_tries
 from .tx import varint
 
 MODE_NONCE, MODE_SUBSET = 7, 8
@@ -202,7 +201,7 @@ def default_legacy_solver():
     search on every core is then faster on the subset components: on 4 x86-64 cores, about 0.8 million subset tries
     a second against search_cpu's 0.36 million. None: the Python search."""
     path = default_solver()
-    if path and os.path.basename(path) == 'search_cpu' and cpu_has_sha(): return None
+    if path and build_name(path) == 'search_cpu' and cpu_has_sha(): return None
     return path
 
 

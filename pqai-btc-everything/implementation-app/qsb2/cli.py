@@ -32,30 +32,116 @@ LOCK.json holds the secrets: it is written with mode 600 and must never be commi
 once: the tools refuse a second, different spend, which would show more openings.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import math
 import os
+import re
 import sys
+import tempfile
 
 from . import check, ecc, estimates, legacy, legacy_four, legacy_four_solver, model, p2wsh, p2wsh_pins, predicate as pr, scan, solver
 from .script import hash160, parse, push_value
-from .tx import Tx, Input, parse_tx, script_of_address, p2wsh_address, HRP
+from .tx import Tx, Input, parse_tx, script_of_address, p2wsh_address, dust, HRP
 
 ROOT = check.ROOT
 P2WSH_LEVELS = [str(b) for b in sorted(p2wsh_pins.LEVELS)]
 LEGACY_LEVELS = [str(b) for b in sorted(legacy_four.LEVELS)]
 
 
+def _sync_directory(path):
+    if os.name == 'posix':
+        fd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+
+
+def _publish_private_file(tmp, path):
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        move = ctypes.WinDLL('kernel32', use_last_error=True).MoveFileExW
+        move.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD)
+        move.restype = wintypes.BOOL
+        # Same-directory rename with MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH.
+        if not move(os.fsdecode(tmp), os.fsdecode(path), 0x1 | 0x8):
+            raise ctypes.WinError(ctypes.get_last_error())
+    else:
+        os.replace(tmp, path)
+        _sync_directory(path)
+
+
+def _atomic_private_write(path, text):
+    fd, tmp = tempfile.mkstemp(prefix='.pqsb-', dir=os.path.dirname(os.path.abspath(path)))
+    try:
+        with os.fdopen(fd, 'w') as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        _publish_private_file(tmp, path)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+
+
 def _write_secret(path, d, new=True):
-    flags = os.O_WRONLY | os.O_CREAT | (os.O_EXCL if new else os.O_TRUNC)
-    fd = os.open(path + ('' if new else '.tmp'), flags, 0o600)
-    with os.fdopen(fd, 'w') as f: json.dump(d, f, indent=1)
-    if not new: os.replace(path + '.tmp', path)
+    text = json.dumps(d, indent=1)
+    if not new:
+        _atomic_private_write(path, text)
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())                # on the disk before its address is shown: the lock may be funded at once
+    _sync_directory(path)
 
 
 def _spend_path(path):
     return os.path.splitext(path)[0] + '.spend.hex'
+
+
+@contextmanager
+def _signing_lock(path):
+    # This file stays in place. The OS releases its lock when the process exits.
+    fd = os.open(path + '.signing.lock', os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        os.close(fd)
+        raise SystemExit('cannot reserve this vault for signing (another signer may be active)') from e
+    try:
+        yield
+    finally:
+        os.close(fd)
+
+
+def _sign_once(a, build):
+    path = os.path.realpath(a.file)
+    out = _spend_path(path)
+    with _signing_lock(path):
+        with open(path) as f: d = json.load(f)
+        if d.get('spent_by'):
+            if d.get('spend_hex') and not os.path.lexists(out):
+                # The vault commit succeeded but publishing the output was interrupted.
+                _atomic_private_write(out, d['spend_hex'] + '\n')
+                sys.exit(f'restored the previously committed spend to {out}; no new spend was built')
+            sys.exit(f"this lock already has a spend, {d['spent_by']}: a second would show more openings")
+        if os.path.lexists(out):
+            sys.exit(f'{out} already exists: refusing to sign again, even without a spent marker')
+        with solver.signing_jobs(path):
+            tx = build(a, d)
+        raw = tx.serialize().hex()
+        # Commit the spend and its recovery copy together, before the GUI or CLI can see an output.
+        d.update(spent_by=tx.txid(), spend_hex=raw)
+        _write_secret(path, d, new=False)
+        _atomic_private_write(out, raw + '\n')
+        return out, tx.txid()
 
 
 # ---------------------------------------------------------------- count and the mainnet check
@@ -140,9 +226,16 @@ def _p2wsh_lock(level, test=False):
     return p2wsh_pins.PinLock.level(int(level), test=test)
 
 
+def _require_mainnet_verifier(network):
+    if network == 'main':
+        try: check.require_verifier()
+        except ValueError as exc: sys.exit(str(exc))
+
+
 def cmd_p2wsh_new(a):
     if os.path.exists(a.file): sys.exit(f'{a.file} exists: one file a lock, and a lock is funded once')
     if a.test_limits and a.network == 'main': sys.exit('--test-limits gives almost no security: not on mainnet')
+    _require_mainnet_verifier(a.network)
     lock = _p2wsh_lock(a.level, test=a.test_limits)
     _write_secret(a.file, p2wsh_pins.to_json(lock, a.network))
     print(f'{a.file}: {lock.n} commitments, {lock.k} pinned positions, {len(lock.script):,} bytes, {lock.ops()} operations, limits {list(lock.D)}')
@@ -152,7 +245,7 @@ def cmd_p2wsh_new(a):
 def p2wsh_build_spend(lock, network, outpoint, amount, to, fee, how=None, log=print):
     txid, vout = outpoint.split(':')
     out = amount - fee
-    if out < 330: raise SystemExit('the fee leaves too little to pay out')
+    if out < dust(script_of_address(to, network)): raise SystemExit('the fee leaves too little to pay out')
     tx = Tx(2, 0); tx.inputs.append(Input(txid, int(vout)))
     tx.outputs.append((out, script_of_address(to, network)))
     if how == 'python':
@@ -172,25 +265,45 @@ def _low_fee(fee, vsize):
             f'below that. The lock is not spent: run it again with --fee {vsize:,} or more (--low-fee writes it as it is).')
 
 
+def _p2wsh_coin(a, lock):
+    """The coin to spend, checked here before the search, which uses the lock up: the outpoint by its looks, the amounts
+    above 0 and, with --funding, that transaction against the outpoint and its output against this lock and --amount.
+    A spend of a coin that does not exist can never be mined, and the lock would be spent on it all the same."""
+    m = re.fullmatch(r'([0-9a-fA-F]{64}):(\d{1,6})', a.outpoint)
+    if not m: sys.exit('--outpoint is TXID:OUTPUT: a txid of 64 hex characters, and the number of its output')
+    if a.amount <= 0 or a.fee <= 0: sys.exit('--amount and --fee are in sats, above 0')
+    if not a.funding: return
+    try: f = parse_tx(bytes.fromhex(open(a.funding).read().strip()))
+    except (ValueError, IndexError): sys.exit(f'{a.funding} is not a transaction, as hex')
+    if f.txid() != m.group(1).lower(): sys.exit('--funding is not the transaction of --outpoint')
+    v = int(m.group(2))
+    if v >= len(f.outputs) or f.outputs[v] != (a.amount, b'\x00\x20' + hashlib.sha256(lock.script).digest()):
+        sys.exit('that output of the funding transaction does not pay this lock the amount of --amount')
+
+
 def cmd_p2wsh_spend(a):
-    d = json.load(open(a.file))
-    if d.get('spent_by') and not a.force: sys.exit(f"this lock already has a spend, {d['spent_by']}: a second would show more openings")
+    out, txid = _sign_once(a, _build_p2wsh_spend)
+    print(f'{out}: spend {txid}. Broadcast it from your own node.')
+
+
+def _build_p2wsh_spend(a, d):
+    if d['network'] == 'main' and not a.funding:
+        sys.exit('mainnet spend requires --funding and a built consensus verifier')
+    _require_mainnet_verifier(d['network'])
     lock = p2wsh_pins.from_json(d)
-    most = lock.spend_vsize(script_of_address(a.to, d['network']))                 # before the search, which can be long
-    if a.fee < most - 1 and not a.low_fee: sys.exit(_low_fee(a.fee, most))
+    _p2wsh_coin(a, lock)
+    most = lock.spend_vsize(script_of_address(a.to, d['network'])) if hasattr(lock, 'spend_vsize') else 0   # before the search,
+    if a.fee < most - 1 and not a.low_fee: sys.exit(_low_fee(a.fee, most))                                   # which can be long
     tx = p2wsh_build_spend(lock, d['network'], a.outpoint, a.amount, a.to, a.fee, 'python' if a.python else a.solver)
     good, why, _ = model.run(lock.script, tx.inputs[0].witness[:-1], tx, 0, a.amount, legacy=False)
     c = check.consensus(tx.serialize().hex(), open(a.funding).read().strip(), tx.inputs[0].vout) if a.funding else None
     print(f'model: {why}; consensus library: {_yes(c) if a.funding else "not run (no --funding)"}; '
           f'relay rules: {model.p2wsh_relay_rules(tx.inputs[0].witness) or "all hold"}; vsize {tx.vsize():,}')
+    if d['network'] == 'main' and c is not True: sys.exit('mainnet spend requires funding and a passing consensus verifier')
     if not good or c is False: sys.exit('not written: a check refused it')
     if a.fee < tx.vsize() and not a.low_fee: sys.exit(_low_fee(a.fee, tx.vsize()))
-    out = _spend_path(a.file)
-    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, 'w') as f: f.write(tx.serialize().hex() + '\n')
-    d['spent_by'] = tx.txid(); _write_secret(a.file, d, new=False)
-    print(f'{out}: spend {tx.txid()}. ' + ('Broadcast it from your own node.' if a.funding else
-          'Run it again with --funding, or check it with verifier/, before you broadcast it.'))
+    return tx
+
 
 
 def cmd_p2wsh_demo(a):
@@ -255,6 +368,9 @@ def _describe(lock):
 
 def cmd_legacy_new(a):
     if os.path.exists(a.file): sys.exit(f'{a.file} exists: one file a lock, and a lock is funded once')
+    if a.network == 'main' and a.D and _lengths(a.D, 4) != legacy_four.LEVELS[int(a.level)][0]:
+        sys.exit('custom Legacy lengths are for test networks only; use the standard lengths for this mainnet level')
+    _require_mainnet_verifier(a.network)
     lock = _new_legacy(a)
     _write_secret(a.file, _to_json(lock, a.network))
     print(f'{a.file}: {_describe(lock)}')
@@ -266,12 +382,14 @@ def parse_funding(raw, script):
     t = parse_tx(raw)
     hits = [(i, v) for i, (v, spk) in enumerate(t.outputs) if spk == script]
     if not hits: raise SystemExit('no output of this transaction pays the lock')
+    if len(hits) != 1: sys.exit('the funding transaction pays this lock more than once; refusing to sign')
     return t.txid(), hits[0][0], hits[0][1]
 
 
 def cmd_legacy_fundtx(a):
     d = json.load(open(a.file)); lock = _load_legacy(d)
     txid, n = a.input.split(':')
+    if a.input_sats <= 0 or a.value <= 0 or a.fee < 0: sys.exit('--input-sats and --value are in sats, above 0, and --fee is not below 0')
     change = a.input_sats - a.value - a.fee
     if change < 0: sys.exit('the input does not cover the value and the fee')
     t = Tx(2, 0); t.inputs.append(Input(txid, int(n), 0xfffffffd))
@@ -335,8 +453,13 @@ def _scriptsig_stack(tx):
 
 
 def cmd_legacy_spend(a):
-    d = json.load(open(a.file))
-    if d.get('spent_by') and not a.force: sys.exit(f"this lock already has a spend, {d['spent_by']}: a second would show other openings")
+    out, txid = _sign_once(a, _build_legacy_spend)
+    print(f'{out}: spend {txid}. Nonstandard: give it to a miner directly.')
+
+
+def _build_legacy_spend(a, d):
+    _require_mainnet_verifier(d['network'])
+    if a.fee <= 0: sys.exit('--fee is in sats, above 0')
     lock = _load_legacy(d)
     fund_hex = open(a.funding).read().strip()
     fid, vout, amt = parse_funding(bytes.fromhex(fund_hex), lock.script)
@@ -349,12 +472,10 @@ def cmd_legacy_spend(a):
     c = check.consensus(raw, fund_hex, vout)
     print(f'model: {why}, peak stack {peak}; consensus library: {_yes(c)}; {len(raw) // 2:,} bytes, '
           f'{a.fee / (len(raw) // 2):.2f} sat/vB')
+    if d['network'] == 'main' and c is not True: sys.exit('mainnet spend requires funding and a passing consensus verifier')
     if not good or c is False: sys.exit('not written: a check refused it')
-    out = _spend_path(a.file)
-    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, 'w') as f: f.write(raw + '\n')
-    d['spent_by'] = tx.txid(); _write_secret(a.file, d, new=False)
-    print(f'{out}: spend {tx.txid()}. Nonstandard: give it to a miner directly.')
+    return tx
+
 
 
 def cmd_legacy_demo(a):
@@ -460,7 +581,6 @@ def main(argv=None):
     s.add_argument('--fee', type=int, required=True); s.add_argument('--solver'); s.add_argument('--python', action='store_true')
     s.add_argument('--funding', help='the funding transaction as hex, for a check by the consensus library')
     s.add_argument('--low-fee', action='store_true', help='write a spend that pays under 1 sat/vB, which many nodes do not relay')
-    s.add_argument('--force', action='store_true', help=argparse.SUPPRESS)
     s = w.add_parser('demo'); s.add_argument('--python', action='store_true')
     s.add_argument('--level', choices=P2WSH_LEVELS, default='80')
     s.add_argument('--real', action='store_true', help='the level\'s real lengths; without it every position at 59 bytes')
@@ -468,7 +588,7 @@ def main(argv=None):
     s.add_argument('--seconds', type=float, help='run for about this long in the solver; 4 by default')
     l = sub.add_parser('legacy').add_subparsers(dest='sub', required=True)
     s = l.add_parser('new'); s.add_argument('file'); s.add_argument('--D', type=int, nargs='+')
-    s.add_argument('--level', default='124', help='the legacy lock with four components at this level (README)')
+    s.add_argument('--level', choices=LEGACY_LEVELS, default='124', help='the legacy lock with four components at this level (README)')
     s.add_argument('--network', default='main', choices=sorted(HRP))
     s = l.add_parser('fundtx'); s.add_argument('file'); s.add_argument('--input', required=True)
     s.add_argument('--input-sats', type=int, required=True); s.add_argument('--value', type=int, required=True)
@@ -479,7 +599,6 @@ def main(argv=None):
     s.add_argument('--to', required=True); s.add_argument('--fee', type=int, required=True)
     s.add_argument('--solver', help='the solver to search with; by default the one built in solver/')
     s.add_argument('--python', action='store_true', help='search in Python on every core')
-    s.add_argument('--force', action='store_true', help=argparse.SUPPRESS)
     s = l.add_parser('rate'); s.add_argument('--solver', help='the solver\'s rates (legacy_four_solver.rates) instead of Python\'s')
     s.add_argument('--quick', action='store_true', help='fewer tries: a first look in seconds rather than minutes')
     s.add_argument('--seconds', type=float, help='run for about this long instead of a fixed number of tries')

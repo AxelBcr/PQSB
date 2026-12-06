@@ -224,9 +224,9 @@ def legacy_fundtx_key():
 
 
 def solver_builds():
-    builds = [os.path.join(solver.SOLVER_DIR, b)
+    builds = [check.binary_in(solver.SOLVER_DIR, b)
               for b in ('search_cpu', 'search_shani_cpu', 'search_armsha_cpu', 'search', 'search_metal')]
-    return [b for b in builds if os.path.exists(b)]
+    return [b for b in builds if b]
 
 
 def legacy_four_solver_hits():
@@ -373,6 +373,10 @@ def p2wsh_levels():
 _F4 = {}
 
 
+def _init_f4(state):
+    _F4.update(state)
+
+
 def _f4_run(args):
     """One modified witness of the four-component lock, run by the model (in a worker)."""
     lock, tx_parts, stack, label, value, opening = _F4['lock'], _F4['tx'], _F4['stack'], *args[:2], args[2] if len(args) > 2 else None
@@ -465,7 +469,7 @@ def legacy_four_spends():
     test('the eight digests are distinct', len(set(digests)) == 8)
     at = lock.witness_labels().index
     _F4.update(lock=lock, tx=((fund.txid(), 0), seq, lt, outputs), stack=stack, at=at)
-    pool = multiprocessing.get_context('fork').Pool(os.cpu_count() or 1)
+    pool = multiprocessing.Pool(os.cpu_count() or 1, initializer=_init_f4, initargs=(_F4,))
 
     def accepted(label, values, opening=None):
         return [v for v, g, _ in pool.map(_f4_run, [(label, v, opening) for v in values]) if g]

@@ -49,6 +49,8 @@ from .script import (OP_SIZE, OP_EQUALVERIFY, OP_CODESEPARATOR, OP_CHECKSIGVERIF
                      push_value, decode_num, count_ops)
 from .tx import parse_tx
 
+MAX_T = 73                      # the longest a DER signature, and so T, can be: a length test above it is no level's
+MAX_D = 16                      # the length tests recorded for a script of no known layout, at most
 FIRST_HEIGHT = 978_243          # the funding of the first SegWit PQSB spend on mainnet
 RECENT = 12                     # block hashes kept for finding a reorg
 INDEX_VERSION = 1
@@ -97,9 +99,12 @@ def shape(script):
     except (ValueError, IndexError): return None
     out, D = [], []
     for i, (o, it) in enumerate(items):
+        v = None
         if (0 < i < len(items) - 1 and items[i - 1][0] == OP_SIZE and items[i + 1][0] == OP_EQUALVERIFY
                 and push_value(o, it) is not None and len(it) < 20):
-            D.append(decode_num(push_value(o, it))); out.append('D')
+            v = decode_num(push_value(o, it))
+        if v is not None and 1 <= v <= MAX_T:               # T's length: a signature, 73 bytes at most. Any other constant
+            D.append(v); out.append('D')                    # is part of the shape, so such a script is of no known layout
         else:
             out.append((o, it if len(it) < 20 else len(it)))
     return tuple(out), tuple(D), items
@@ -177,7 +182,7 @@ class Catalogue:
         key, D, items = got
         f = self.by_key.get((mode, key))
         if f: return dict(layout=f.name, family=f, D=list(D), level=f.levels.get(D), items=items)
-        if pqsb_like(items): return dict(layout='unknown', family=None, D=list(D) or None, level=None, items=items)
+        if pqsb_like(items): return dict(layout='unknown', family=None, D=list(D)[:MAX_D] or None, level=None, items=items)
         return None
 
     def describe(self):
@@ -212,9 +217,20 @@ def forgery_bits(cls, arrangements=None):
         if f.mode == 'legacy': b = legacy_four.Lock.forgery_bound(SimpleNamespace(D=D))
         elif f.p.k: b = p2wsh_pins.PinLock.forgery_bound(SimpleNamespace(D=D, h=f.p.h, cutoff=math.factorial(f.p.h - f.p.k)), arrangements)
         else: b = p2wsh.Lock.forgery_bound(SimpleNamespace(D=D, h=f.p.h))
-        return round(-math.log2(b), 2)
-    except (ValueError, KeyError, TypeError):
+        bits = round(-math.log2(b), 2)
+        return bits if math.isfinite(bits) else None        # never inf or nan: they are not JSON, and would break the index
+    except (ValueError, KeyError, TypeError, ArithmeticError):
         return None
+
+
+def _model(script, stack, tx, index, value=None, legacy=True):
+    """(accepted, why) from the model. The scripts and items come from the chain: whatever the model raises on one it was
+    not written for is a refusal with its reason, never an end of the scan."""
+    try:
+        ok, why, _ = model.run(script, stack, tx, index) if legacy else model.run(script, stack, tx, index, value, legacy=False)
+        return ok, why
+    except Exception as e:                                                         # noqa: BLE001
+        return False, f'the model stopped on this script: {type(e).__name__}'
 
 
 def verify_spend(tx, raw_hex, index, spk, value, cls, mode):
@@ -227,16 +243,16 @@ def verify_spend(tx, raw_hex, index, spk, value, cls, mode):
     if segwit:
         wit = inp.witness; script = wit[-1]
         checks['script_hash'] = spk == p2wsh_spk(script)
-        ok, why, _ = model.run(script, wit[:-1], tx, index, value, legacy=False)
+        ok, why = _model(script, wit[:-1], tx, index, value, legacy=False)
         checks['relay'] = not model.p2wsh_relay_rules(wit)
         if not checks['relay']: det['relay'] = model.p2wsh_relay_rules(wit)
         det['witness_items'] = len(wit); det['witness_bytes'] = sum(len(x) for x in wit)
     else:
         script = spk
         try: stack = [push_value(o, it) for o, it in parse(inp.script_sig)]
-        except ValueError: stack = [None]
+        except (ValueError, IndexError): stack = [None]
         if any(x is None for x in stack): ok, why = False, 'the scriptSig is not push-only'
-        else: ok, why, _ = model.run(script, stack, tx, index)
+        else: ok, why = _model(script, stack, tx, index)
         det['scriptsig_items'] = len(stack); det['scriptsig_bytes'] = len(inp.script_sig)
     checks['model'] = ok; det['model'] = why
     try: checks['consensus'] = check.consensus_output(raw_hex, spk, value, index)
@@ -273,8 +289,8 @@ def verify_spend(tx, raw_hex, index, spk, value, cls, mode):
             Ts = [got[('T', i)] for i in range(4)]
         det['t_lengths'] = [len(x) for x in Ts]
         checks['t_lengths'] = det['t_lengths'] == list(D)
-    except (ValueError, IndexError, TypeError, KeyError) as e:
-        checks['t_lengths'] = False; det['t_lengths_error'] = f'the items do not fit the layout: {e}'
+    except (ValueError, IndexError, TypeError, KeyError, ArithmeticError) as e:
+        checks['t_lengths'] = False; det['t_lengths_error'] = f'the items do not fit the layout: {e}'[:300]
     return checks, det
 
 
@@ -322,7 +338,7 @@ def write_index(path, d):
     fd, tmp = tempfile.mkstemp(prefix='.index-', suffix='.json', dir=folder)
     try:
         with os.fdopen(fd, 'w') as f:
-            json.dump(d, f, indent=1, sort_keys=False)
+            json.dump(d, f, indent=1, sort_keys=False, allow_nan=False)    # inf and nan are not JSON: a page could not read them
             f.write('\n'); f.flush(); os.fsync(f.fileno())
         os.chmod(tmp, 0o644)
         os.replace(tmp, path)
@@ -377,7 +393,10 @@ class Scanner:
         best = self.rpc.call('getblockcount')
         for h, hsh in reversed(recent):
             if h <= best and self.rpc.call('getblockhash', h) == hsh:
-                return None if h == recent[-1][0] else h
+                # Sources that may be behind (Esplora APIs: the lowest tip of them is used) have not left the stored
+                # chain by being behind it: nothing is dropped until a stored block is contradicted
+                if h == recent[-1][0] or (best < recent[-1][0] and getattr(self.rpc, 'may_lag', False)): return None
+                return h
         low = recent[0][0] - 1
         self.log(f'reorg deeper than the {len(recent)} stored blocks: rescanning from {low + 1:,}')
         return low
@@ -442,16 +461,32 @@ class Scanner:
                        out_value=sum(v for v, _ in tx.outputs))
             for i in sorted(set(seg) | set(leg)):
                 pv = txj['vin'][i]['prevout']
-                found += self.spend(tx, txj['hex'], i, bytes.fromhex(pv['scriptPubKey']['hex']), sats(pv['value']),
-                                    pv.get('height'), 'segwit' if i in seg else 'legacy', ctx)
+                found += self.candidate(height, tx, lambda: self.spend(
+                    tx, txj['hex'], i, bytes.fromhex(pv['scriptPubKey']['hex']), sats(pv['value']), pv.get('height'),
+                    'segwit' if i in seg else 'legacy', ctx))
             for n in outs:
-                found += self.funding(tx, n, ctx)
+                found += self.candidate(height, tx, lambda: self.funding(tx, n, ctx))
         return found
+
+    def candidate(self, height, tx, read):
+        """One candidate of a block, read. Anyone can put any script in a block: one that the code was not written for
+        is logged and skipped, so that it cannot stop the scan at its block for good. A source that does not answer
+        (ConnectionError) is not the transaction's doing: that still ends the pass, which is tried again."""
+        try:
+            return read()
+        except (ConnectionError, RPCError):
+            raise
+        except Exception as e:                                                     # noqa: BLE001
+            self.log(f'  {height:,}  skipped  {tx.txid()}: {type(e).__name__}: {str(e)[:200]}')
+            return 0
 
     def spend(self, tx, raw_hex, i, spk, value, prev_height, mode, ctx, mempool=False):
         if mode == 'segwit':
             script = tx.inputs[i].witness[-1]
             if len(tx.inputs[i].witness) < 40: return 0
+            # Only a P2WSH output runs its last witness item as a script. For any other output (a later witness
+            # version, a Taproot control block) that item is free bytes that never ran: not a spend of a lock.
+            if spk != p2wsh_spk(script): return 0
         else:
             script = spk
         cls = self.cat.classify(script, mode)
@@ -575,6 +610,8 @@ class Scanner:
         if tip is not None:
             fork = self.find_fork()
             if fork is not None: self.rollback(fork); tip = fork
+            elif any(e['height'] is not None and e['height'] > tip for e in self.d['entries']):
+                self.rollback(tip)                           # entries of a block whose pass ended half way: read again
         if start is not None and (tip is None or start <= tip):
             if tip is not None: self.rollback(start - 1)
             first = start

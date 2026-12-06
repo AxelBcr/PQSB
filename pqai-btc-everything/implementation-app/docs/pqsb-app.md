@@ -128,7 +128,28 @@ funding, and sends and mines the spend. The page and the CLI share it: when one 
 same vaults folder, the other uses it and leaves it running, and the one that started it stops it. A node of another
 vaults folder holds its port (18781), so the other goes on without a node, to pay and mine by hand.
 
-A lock is spent once: a second spend is refused, since it would show other openings.
+Mainnet vault creation runs the native verifier on one valid and one invalid witness before generating secrets.
+Legacy mainnet vaults use the published lengths for the selected level. Custom test lengths remain available on regtest.
+
+A lock is spent once. The app and CLI reserve the same vault file while signing. On mainnet,
+the spend requires a passing consensus verifier. A successful signer saves the transaction and its txid together
+in the private lock file before publishing the spend hex. If publication is interrupted, retrying restores that
+exact transaction without signing again. An older vault with an existing spend file or spent marker also refuses
+to sign. Keep the vault on a local filesystem and use a single working copy. A second copy of the secrets or an
+old backup cannot see changes made to the first; never sign again from it. Upgrade every signer that uses the vault.
+
+The SegWit signer checks the supplied funding transaction, output index, lock script and amount before the
+search. The page asks for confirmation if the fee exceeds 150 sat/vB or half the coin. The CLI wizard also
+asks about these fees. On mainnet the page asks before spending funding it has not observed mined.
+If that payment is replaced, the signed spend cannot be used with the replacement.
+
+On Windows, access to the vault depends on its filesystem ACL. Use a folder private to your account.
+During signing, native solver jobs containing secrets are stored beside the private lock in a per-lock
+directory. After an interrupted search, the next signer for that lock clears its stale jobs.
+
+Wallet actions use the vault displayed when the action starts. Wait for a running build before switching vaults
+or changing settings. The mined indicator records the last confirmation reported by the status service. Check
+again to update it after a reorg; an unavailable service leaves the last observation intact.
 
 ## The Explorer tab
 
@@ -144,23 +165,29 @@ its website, inside the builder. Its data is the explorer's `index.json`, which 
 * Everyone downloads the same whole index, so the server that holds it does not learn which transaction you look at.
 * For a mainnet vault, **View this vault's funding** and **View this vault's spend** open the tab on those
   transactions.
+* The index comes from elsewhere, so the tab keeps it away from your vault. The page runs in a sandboxed frame, in an
+  origin of its own. It cannot read the builder's page or authenticate to its API. Fetch and form submission are blocked;
+  ordinary external explorer links can open a new tab. It opens with a key of its own, which opens that page and nothing else. Before drawing, it keeps
+  only the index's fields of the expected types, and it escapes every value it writes.
 
 ## The How it works tab
 
 The How it works tab is an interactive explainer of SegWit PQSB: a toy model with a small pool of secrets, gates and
 their length limits, stepped through beside the script a node runs, then the full toy for the owner and an adversary.
 It is [`tools/explainer.html`](../tools/explainer.html), served by the builder with its fonts written in; it loads
-nothing from outside this computer. The page loads it at the start, so the tab opens at once; the Explorer tab still
+nothing from outside this computer. Its sandboxed frame uses a separate display key and reports only its content height.
+The page loads it at the start, so the tab opens at once; the Explorer tab still
 downloads its index only when opened.
 
 ## What the page does and does not do
 
 * It runs `python3 -m qsb2` with `p2wsh new`, `spend`, `demo` and `rate`, or `legacy new`, `fundtx`, `spend`, `demo`
   and `rate`, with the values you enter, and nothing else.
-* It never reads `LOCK.json` or a key file: it passes their paths to the commands. It writes the deposit key once, and
-  shows only its address.
-* It listens on 127.0.0.1 only, takes no request without the one-time token in the address it prints, and answers
-  only to the host names 127.0.0.1 and localhost.
+* The local backend checks the network stored in the lock. It commits the Legacy deposit key to disk before showing its address.
+  If address publication is interrupted, the same key restores the same address on retry. Only the address goes to the browser.
+* It listens on 127.0.0.1 only, requires the printed session token for the wallet and API, and answers
+  only to the host names 127.0.0.1 and localhost. Its page cannot be framed by another site, and the Explorer tab,
+  which shows downloaded data, never gets the token (see above).
 * It does not submit anything to a node or a miner, but for its own regtest node. It reaches the network only when you
   ask: **Find my payment** asks mempool.space for one transaction by its txid, the checks that the funding or the spend
   is mined ask it for that transaction's status, and the Explorer tab downloads the explorer's index

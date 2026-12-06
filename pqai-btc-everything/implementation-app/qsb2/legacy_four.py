@@ -329,7 +329,7 @@ def _subset_state(lock, i, pre, tl, taken):
     keys, meta = lock.table(i)
     t = lock.t[i - 1]
     return dict(base=bytes(base), pos=pos, z0=ls._zint(hz), D=lock.D[i], tail=tl,
-                h0=pre.state(len(base) - 10 * t), picks=t, keys=keys, meta=meta)
+                prefix=pre.prefix(len(base) - 10 * t), picks=t, keys=keys, meta=meta)
 
 
 def nonce_round(lock, workers):
@@ -345,9 +345,9 @@ def search(lock, outpoint, outputs, workers=None, log=print, locktime=500_000_00
     workers = workers or os.cpu_count() or 1
     pre = _Pre(outpoint, outputs)
     codeX = strip_separators(lock.script); codeY = strip_separators(lock.script[lock.seps[0][1]:])
-    hX = pre.state(len(codeX)); hX.update(codeX); hY = pre.state(len(codeY)); hY.update(codeY)
+    hX = pre.prefix(len(codeX)) + codeX; hY = pre.prefix(len(codeY)) + codeY
     keys, meta = lock.table(0)
-    ctx = multiprocessing.get_context('fork')
+    ctx = multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn')
     fig = dict(nonce_tries=0, subset_tries=[0, 0, 0], nonces=0, seconds=0.0)
     t0 = time.time(); seq0 = 0
     nonce_pool = ctx.Pool(workers, ls._init, ({'hX': hX, 'hY': hY, 'D0': lock.D[0], 'outs': pre.outs, 'keys': keys, 'meta': meta},))
@@ -416,13 +416,13 @@ def rates(lock, seconds=None, workers=None, tries=200_000):
     fund = Tx(2, 0); fund.inputs.append(Input('ab' * 32, 0)); fund.outputs = [(50_000, lock.script)]
     pre = _Pre((fund.txid(), 0), [(45_000, b'\x00\x14' + bytes(20))])
     codeX = strip_separators(lock.script); codeY = strip_separators(lock.script[lock.seps[0][1]:])
-    hX = pre.state(len(codeX)); hX.update(codeX); hY = pre.state(len(codeY)); hY.update(codeY)
+    hX = pre.prefix(len(codeX)) + codeX; hY = pre.prefix(len(codeY)) + codeY
     keys, meta = lock.table(0)
     tl = pre.tail(7, 500_000_000)
     state = {'hX': hX, 'hY': hY, 'D0': lock.D[0], 'outs': pre.outs, 'keys': keys, 'meta': meta,
              'sub': {i: _subset_state(lock, i, pre, tl, set(range(1, 1 + sum(lock.t[:i - 1])))) for i in (1, 2, 3)}}
     ls._init(state)
-    ctx = multiprocessing.get_context('fork')
+    ctx = multiprocessing.get_context('fork' if 'fork' in multiprocessing.get_all_start_methods() else 'spawn')
     out = {}
     for name, job in [('nonce', lambda w, n: ('nonce', n, w)), ('subset 1', lambda w, n: ('subset', 1, n, w)),
                       ('subset 2', lambda w, n: ('subset', 2, n, w)), ('subset 3', lambda w, n: ('subset', 3, n, w))]:

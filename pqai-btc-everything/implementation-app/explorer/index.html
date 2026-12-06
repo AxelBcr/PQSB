@@ -1,5 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page needs only its own inline script and style, and index.json from its own folder: nothing else may load or be sent -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>PQSB Explorer</title>
 <meta name="description" content="Every Practical Quantum Safe Bitcoin transaction on Bitcoin mainnet, found in the blocks of our own node and checked.">
 <style>
@@ -169,12 +171,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const n = v => v == null ? '–' : Number(v).toLocaleString('en-US');
 const sat = v => v == null ? '–' : `${n(v)} sats`;
 const btc = v => v == null ? '' : `${(v / 1e8).toFixed(8)} BTC`;
-const short = h => h ? `${h.slice(0, 8)}…${h.slice(-6)}` : '';
+const short = h => h ? esc(`${h.slice(0, 8)}…${h.slice(-6)}`) : '';
 const plural = (v, w) => `${n(v)} ${w}${v === 1 ? '' : 's'}`;
 const ago = sec => { const s = Math.max(0, Math.round(sec)); return s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 129600 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} days`; };
-const when = t => t ? new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '–';
+const when = t => { try { return t ? new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '–'; } catch { return '–'; } };
 const modeName = m => m === 'segwit' ? 'SegWit' : m === 'legacy' ? 'Legacy' : 'Unknown';
-const bits = v => v != null ? `${v} bits` : 'no known level';
+const bits = v => v != null ? `${n(v)} bits` : 'no known level';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON = {
   ok: '<svg viewBox="0 0 18 18" role="img" aria-label="Passed:"><circle cx="9" cy="9" r="8" fill="none" stroke="var(--ok)" stroke-width="1.4"/><path d="M5.5 9.2l2.3 2.3 4.7-4.9" fill="none" stroke="var(--ok)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -197,9 +199,50 @@ const CHECKS = {
 };
 let D = null, LOCKS = [], BLOCKS = [], openB = null, openT = null, start = null;
 const site = () => ({main: 'https://mempool.space/', test: 'https://mempool.space/testnet/', testnet4: 'https://mempool.space/testnet4/', signet: 'https://mempool.space/signet/'}[D.chain] || null);
-const ext = (path, label) => site() ? `<a class="ext" href="${site()}${path}" target="_blank" rel="noopener">${label}${ICON.out}<span class="sr-only"> (opens in a new tab)</span></a>` : '';
+const ext = (path, label) => site() ? `<a class="ext" href="${esc(site() + path.split('/').map(encodeURIComponent).join('/'))}" target="_blank" rel="noopener">${label}${ICON.out}<span class="sr-only"> (opens in a new tab)</span></a>` : '';
 const allTx = () => [...D.entries, ...(D.mempool || [])];
 const live = msg => { const el = $('#live'); el.textContent = ''; requestAnimationFrame(() => { el.textContent = msg; }); };
+
+// ---- the index is data from elsewhere (the builder downloads it): keep only fields of the expected types, so that no
+// value in it can become markup, an attribute or a link. Every value written into the page is escaped as well.
+const HEX64 = /^[0-9a-f]{64}$/;
+const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
+const int = v => Number.isSafeInteger(v) && v >= 0 ? v : null;
+const hex = v => typeof v === 'string' && HEX64.test(v) ? v : null;
+const txt = (v, max = 300) => typeof v === 'string' ? v.slice(0, max) : null;
+const ints = v => Array.isArray(v) ? v.slice(0, 64).map(int) : null;
+const flag = v => v === true || v === false ? v : null;
+const secs = v => int(v) != null && v < 1e11 ? v : null;                // a time in seconds: up to the year 5138, a valid date
+function cleanEntry(e, mempool) {
+  if (!e || typeof e !== 'object' || (e.kind !== 'funding' && e.kind !== 'spend') || !hex(e.txid)) return null;
+  const k = int(e.n) ?? 0, d = e.details && typeof e.details === 'object' ? e.details : {};
+  const checks = Object.create(null);
+  for (const [c, v] of Object.entries(e.checks && typeof e.checks === 'object' ? e.checks : {})) if (/^[a-z_]{1,32}$/.test(c)) checks[c] = flag(v);
+  const f = e.funding && typeof e.funding === 'object' && hex(e.funding.txid) ? {txid: e.funding.txid, vout: int(e.funding.vout) ?? 0} : null;
+  if ((mempool && e.kind !== 'spend') || (e.kind === 'spend' && !f)) return null;
+  const m = e.miner && typeof e.miner === 'object' ? {pool: txt(e.miner.pool, 60), tag: txt(e.miner.tag, 60)} : null;
+  return {id: `${e.txid}:${e.kind}:${k}`, kind: e.kind, txid: e.txid, n: k, funding: f,
+    mode: e.mode === 'segwit' || e.mode === 'legacy' ? e.mode : null, layout: txt(e.layout, 40), level: int(e.level), D: ints(e.D),
+    forgery_bits: num(e.forgery_bits), value: int(e.value), out_value: int(e.out_value), fee: int(e.fee), fee_rate: num(e.fee_rate),
+    vsize: int(e.vsize), script_bytes: int(e.script_bytes), script_ops: int(e.script_ops),
+    height: mempool ? null : int(e.height), position: int(e.position), time: secs(e.time), block_hash: hex(e.block_hash),
+    miner: m, derived: e.derived === true, checks, ok: e.ok === true,
+    details: {model: txt(d.model), t_lengths: ints(d.t_lengths), t_lengths_error: txt(d.t_lengths_error),
+      relay: Array.isArray(d.relay) ? d.relay.slice(0, 8).map(x => txt(x)).filter(x => x != null) : null,
+      arrangements: num(d.arrangements), cutoff: num(d.cutoff), witness_items: int(d.witness_items), witness_bytes: int(d.witness_bytes),
+      scriptsig_items: int(d.scriptsig_items), scriptsig_bytes: int(d.scriptsig_bytes)}};
+}
+function clean(x) {
+  x = x && typeof x === 'object' ? x : {};
+  const list = (v, mp) => (Array.isArray(v) ? v : []).map(e => cleanEntry(e, mp)).filter(Boolean);
+  const tip = x.tip && typeof x.tip === 'object' && int(x.tip.height) != null ? {height: x.tip.height, hash: hex(x.tip.hash)} : null;
+  return {chain: ['main', 'test', 'testnet4', 'signet', 'regtest'].includes(x.chain) ? x.chain : 'main', tip, updated: secs(x.updated),
+    start_height: int(x.start_height), entries: list(x.entries, false), mempool: list(x.mempool, true), layouts: {},
+    embedded: x.embedded === true, load_error: txt(x.load_error), load_note: txt(x.load_note), sample_note: txt(x.sample_note)};
+}
+// In the builder's Explorer tab the page runs sandboxed, in an origin of its own: it tells the builder only its height and
+// what it shows, so the tab can be as tall as the page and Refresh can keep the same view.
+const tell = () => { if (D && D.embedded && parent !== window) parent.postMessage({pqsbExplorer: 1, height: Math.ceil(document.body.getBoundingClientRect().height), hash: location.hash}, '*'); };
 
 // ---- locks (a funding and its spend), then blocks of their transactions
 function build() {
@@ -212,9 +255,10 @@ function build() {
     const sp = L.s || L.m, any = sp || L.f;
     Object.assign(L, {sp, any, mode: any.mode, level: any.level, layout: any.layout, D: any.D,
       state: L.s ? 'spent' : L.m ? 'mempool' : 'unspent', bad: [L.f, L.s, L.m].some(e => e && !e.ok)});
-    for (const e of [L.f, L.s, L.m]) if (e) e.L = L;
+    // Every displayed entry is linked below, including duplicates in an untrusted index.
     return L;
   });
+  for (const e of allTx()) e.L = locks.get(e.kind === 'funding' ? e.id : `${e.funding.txid}:funding:${e.funding.vout}`);
   const by = new Map();
   const put = (k, e) => { if (!by.has(k)) by.set(k, {key: k, height: e.height, hash: e.block_hash, time: e.time, miner: e.miner, txs: []}); by.get(k).txs.push(e); };
   for (const e of D.entries) put(String(e.height), e);
@@ -236,6 +280,8 @@ function note(e) {
 function verdictText(e) {
   const v = Object.values(e.checks || {}), f = v.filter(x => x === false).length, nr = v.filter(x => x === null).length;
   if (f) return [`Fails ${f} of ${v.length} checks`, ''];
+  if (!v.length || nr === v.length) return ['No checks ran', ''];
+  if (nr) return [`Passes ${v.length - nr} of ${v.length} checks`, `(${nr} not run)`];
   return [`Passes ${v.length === 1 ? 'its' : v.length === 2 ? 'both' : 'all ' + v.length} check${v.length === 1 ? '' : 's'}`, nr ? `(${nr} not run)` : ''];
 }
 const verdict = e => { const [a, b] = verdictText(e); return `<span class="${failed(e).length ? 'warn-t' : 'ok-t'}">${a}</span>${b ? ` <span class="mute">${b}</span>` : ''}`; };
@@ -291,8 +337,9 @@ function txrow(e) {
     <span class="r"><span class="num">${sat(e.value)}</span><small>${note(e)}</small></span></button>`;
 }
 // The reason under a check: the specific one where the index has it, else how the check is made
+const checkLabel = k => Object.prototype.hasOwnProperty.call(CHECKS, k) ? CHECKS[k] : [k, '', k];
 function reason(e, k, v) {
-  const d = e.details || {}, [, how] = CHECKS[k] || [k, ''];
+  const d = e.details || {}, [, how] = checkLabel(k);
   if (v == null) return k === 'consensus' ? 'not run: verifier/ was not built where the index was written' : 'not run';
   if (k === 'model' && d.model && d.model !== 'accepted') return d.model;
   if (k === 'arrangements' && d.arrangements != null) return `${n(d.arrangements)} left; the cutoff is ${n(d.cutoff)}`;
@@ -300,7 +347,7 @@ function reason(e, k, v) {
   if (k === 't_lengths' && d.t_lengths_error) return d.t_lengths_error;
   if (k === 't_lengths' && v === false && d.t_lengths && e.D) {
     const lab = e.mode === 'legacy' ? 'component' : 'position';
-    return e.D.map((x, i) => d.t_lengths[i] !== x ? `${lab} ${i} is ${d.t_lengths[i]} bytes, D is ${x}` : null).filter(Boolean).join('; ');
+    return e.D.map((x, i) => d.t_lengths[i] !== x ? `${lab} ${i} is ${n(d.t_lengths[i])} bytes, D is ${n(x)}` : null).filter(Boolean).join('; ');
   }
   if (k === 'limits' && v === false) return `${n(e.script_bytes)} bytes, ${n(e.script_ops)} operations`;
   if (k === 'consensus' && v === false) return 'the library refused this input against the output it spends';
@@ -310,7 +357,7 @@ function checks(e) {
   const rank = v => v === false ? 0 : v == null ? 1 : 2;                     // failures first, then not run, then passed
   const rows = Object.entries(e.checks || {}).sort((a, b) => rank(a[1]) - rank(b[1]));
   return `<ul class="checks">${rows.map(([k, v]) => {
-    const [pass, , fail] = CHECKS[k] || [k, '', k];
+    const [pass, , fail] = checkLabel(k);
     return `<li>${v === true ? ICON.ok : v === false ? ICON.bad : ICON.na}<span>${esc(v === false ? fail : pass)}<small>${esc(reason(e, k, v))}</small></span></li>`;
   }).join('')}</ul>`;
 }
@@ -320,13 +367,13 @@ function txdetail(e) {
   const L = e.L, d = e.details || {};
   const rows = [['Block', e.height != null ? `${n(e.height)}${e.position != null ? `, position ${n(e.position)}` : ''}` : '<span class="mute">in the mempool</span>'],
     ['Time', e.height != null ? when(e.time) : 'seen ' + ago(Date.now() / 1000 - e.time) + ' ago'],
-    [e.kind === 'funding' ? `Locked, output ${e.n}` : `Spent, input ${e.n}`, `${sat(e.value)} <span class="mute">${btc(e.value)}</span>`]];
+    [e.kind === 'funding' ? `Locked, output ${n(e.n)}` : `Spent, input ${n(e.n)}`, `${sat(e.value)} <span class="mute">${btc(e.value)}</span>`]];
   if (e.kind === 'spend') rows.push(['Paid out', sat(e.out_value)]);
-  rows.push(['Fee', e.fee != null ? `${sat(e.fee)}${e.fee_rate != null ? ` <span class="mute">${e.fee_rate} sat/vB</span>` : ''}` : '–'], ['Size', e.vsize != null ? `${n(e.vsize)} vB` : '–']);
+  rows.push(['Fee', e.fee != null ? `${sat(e.fee)}${e.fee_rate != null ? ` <span class="mute">${n(e.fee_rate)} sat/vB</span>` : ''}` : '–'], ['Size', e.vsize != null ? `${n(e.vsize)} vB` : '–']);
   if (d.witness_items != null) rows.push(['Witness', `${n(d.witness_items)} items, ${n(d.witness_bytes)} bytes`]);
   if (d.scriptsig_items != null) rows.push(['scriptSig', `${n(d.scriptsig_items)} items, ${n(d.scriptsig_bytes)} bytes`]);
   if (e.miner) rows.push(['Miner', esc(e.miner.pool || e.miner.tag || '–')]);
-  if (e.forgery_bits != null) rows.push(['Forgery bound', `2<sup>−${e.forgery_bits}</sup> a try`]);   // only for a known layout
+  if (e.forgery_bits != null) rows.push(['Forgery bound', `2<sup>−${n(e.forgery_bits)}</sup> a try`]);   // only for a known layout
   if (e.kind === 'funding' && e.derived) rows.push(['Found', '<span class="mute">from its spend’s prevout</span>']);
   const other = e.kind === 'spend' ? L.f : L.sp;
   const jump = other ? `<button type="button" class="jump mode-${esc(e.mode)}" data-go="${esc(other.id)}"><span class="k${other.kind === 'spend' ? ' s' : ''}" aria-hidden="true">${other.kind === 'spend' ? 'S' : 'F'}</span>
@@ -364,20 +411,24 @@ function panel() {
 }
 
 // ---- state and the URL: #txid or #height. A click adds a history entry, so Back returns to the previous view.
-function hashFor() { const t = openT && allTx().find(e => e.id === openT); return t ? '#' + t.txid : openB && openB !== 'mempool' ? '#' + openB : ''; }
+function hashFor() { const t = openT && allTx().find(e => e.id === openT); return t ? '#' + t.txid : openB ? '#' + openB : ''; }
 function select(bk, tid, {push = true, url = true, focus = null, scrollTx = false} = {}) {
   const b = blockOf(bk);
   if (b && !tid && b.txs.length === 1) tid = b.txs[0].id;       // a block of one transaction opens straight to it
   openB = bk; openT = tid || null;
   show(openB); strip(); panel();
   const h = hashFor();
-  if (url && h && h !== location.hash) history[push ? 'pushState' : 'replaceState'](null, '', h);
+  if (url && h && h !== location.hash) {
+    try { history[push ? 'pushState' : 'replaceState'](null, '', h); }
+    catch { if (push) location.hash = h; else location.replace(h); }    // in the builder's sandbox the history API refuses
+  }
   const t = openT && b && b.txs.find(e => e.id === openT);
   if (t) live(`${t.kind === 'spend' ? 'Spend' : 'Funding'} ${short(t.txid)}, ${t.height != null ? 'block ' + n(t.height) : 'in the mempool'}. ${verdictText(t).join(' ')}`);
   else if (b) live(`${b.key === 'mempool' ? 'Mempool' : 'Block ' + n(b.height)}: ${plural(b.txs.length, 'PQSB transaction')}.`);
   if (focus === 'block') $(`#strip [data-b="${CSS.escape(openB)}"]`)?.focus();
   if (focus === 'tx') $(`#panel [data-t="${CSS.escape(openT)}"]`)?.focus({preventScroll: true});
   if (scrollTx && openT && matchMedia('(max-width: 860px)').matches) { $('#txd').scrollIntoView({block: 'start', behavior: reduced() ? 'auto' : 'smooth'}); $('#txh')?.focus({preventScroll: true}); }
+  tell();
 }
 function header() {
   const now = Date.now() / 1000, chain = {main: 'Bitcoin mainnet', test: 'testnet3', testnet4: 'testnet4', signet: 'signet', regtest: 'regtest'}[D.chain] || D.chain;
@@ -392,7 +443,7 @@ function header() {
 let hits = [], hi = 0;
 function matches(q) {
   q = q.trim().toLowerCase();
-  if (/^\d+$/.test(q)) { const b = blockOf(String(+q)); return b ? [{block: b.key, b}] : []; }
+  if (/^\d+$/.test(q)) { const b = blockOf(String(+q)); if (b) return [{block: b.key, b}]; }
   if (!/^[0-9a-f]{4,64}$/.test(q)) return [];
   const out = [], seen = new Set();
   if (q.length === 64) for (const b of BLOCKS) if (b.hash === q) out.push({block: b.key, b});
@@ -466,12 +517,17 @@ $('#q').addEventListener('keydown', ev => {
     opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === hi))); $('#q').setAttribute('aria-activedescendant', 'opt-' + hi);
   }
   if (ev.key === 'Escape') setOpen(false);
+  if (ev.key === 'Enter') { ev.preventDefault(); pick(); }   // not a form submission: the builder's sandbox blocks those
 });
-$('#sform').addEventListener('submit', ev => { ev.preventDefault(); suggest(); if (hits.length) { go(hits[hi]); $('#q').blur(); } });
+// Enter takes the highlighted suggestion; the list is already current (typing updates it), so it is not rebuilt, which
+// would move the highlight back to the first
+function pick() { if (!hits.length) suggest(); if (hits.length) { go(hits[hi]); $('#q').blur(); } }
+$('#sform').addEventListener('submit', ev => { ev.preventDefault(); pick(); });
 $('#sugg').addEventListener('click', ev => { const o = ev.target.closest('[role="option"]'); if (o) go(hits[+o.dataset.i]); });
 document.addEventListener('click', ev => { if (!ev.target.closest('.search')) setOpen(false); });
 function fromHash(h, opts) {
-  h = decodeURIComponent((h ?? location.hash).replace(/^#/, '')).toLowerCase();
+  try { h = decodeURIComponent((h ?? location.hash).replace(/^#/, '')).toLowerCase(); } catch { return false; }
+  if (h === 'mempool' && blockOf(h)) { select(h, null, opts); return true; }
   if (!h) return false;
   const m = matches(h);
   if (!m.length) return false;
@@ -493,8 +549,8 @@ async function load() {
     $('#err').textContent = `Could not read index.json (${e.message}). Run python3 -m qsb2 scan to write it, and serve this folder over HTTP.`;
     D = {entries: [], mempool: [], layouts: {}, chain: 'main', tip: null, updated: null};
   }
-  D.entries = D.entries || []; D.mempool = D.mempool || []; D.layouts = D.layouts || {};
-  if (D.embedded) document.body.classList.add('embedded');
+  D = clean(D);
+  if (D.embedded) { document.body.classList.add('embedded'); new ResizeObserver(tell).observe(document.body); }
   if (D.sample_note) { $('#sample').textContent = D.sample_note; $('#sample').classList.remove('hidden'); }
   // set by the builder (tools/pqsb_app.py) when it serves this page: the index could not be fetched, or only an older copy
   if (D.load_error) { $('#err').textContent = `Could not get the explorer's index: ${D.load_error}.`; $('#err').classList.remove('hidden'); }

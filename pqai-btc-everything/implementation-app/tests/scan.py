@@ -487,6 +487,124 @@ def esplora_chain(cat):
     d = run(FakeEsplora(at, 13, n=1))
     test('one source alone works too', len([e for e in d['entries'] if e['kind'] == 'spend']) == 5)
 # ---------------------------------------------------------------- 4. the builder's Explorer tab
+def unusual(cat):
+    """5. Scripts and answers made to stop the scanner or spoil its index: anyone can have any script mined, and a
+    source can answer anything. The scan must pass them, and the index must stay strict JSON."""
+    print('Unusual scripts and sources: the scan goes on, and the index stays readable')
+    from qsb2 import model
+    from qsb2.script import parse, OP_SIZE, OP_EQUALVERIFY
+    quiet = lambda *a: None                                                         # noqa: E731
+
+    def with_D(script, new):                             # the script with its OP_SIZE <D> OP_EQUALVERIFY constants replaced
+        out, k, items = b'', 0, list(parse(script))
+        for i, (o, it) in enumerate(items):
+            if 0 < i < len(items) - 1 and items[i - 1][0] == OP_SIZE and items[i + 1][0] == OP_EQUALVERIFY and len(it) < 20:
+                out += num(new[k]); k += 1
+            else:
+                out += it                                # an item as it stands in the script, opcode and all
+        return out
+
+    def paying(spk, salt):
+        t = Tx(2, 0); t.inputs.append(Input(hashlib.sha256(salt).hexdigest(), 0, 0xfffffffd, witness=[bytes(71), bytes(33)]))
+        t.outputs = [(20_000, spk)]
+        return t
+
+    def strict(path):                                    # as a browser reads it: Infinity and NaN are not JSON
+        def no(x): raise ValueError(x)
+        return json.loads(open(path).read(), parse_constant=no)
+
+    H, tmp = 978_300, tempfile.mkdtemp(prefix='qsb2-unusual-')
+    try:
+        lk = legacy_four.Lock.level(124)
+        assert with_D(lk.script, list(lk.D)) == lk.script
+        honest = paying(lk.script, b'honest')
+        blocks = {H: [honest.serialize().hex()]}
+        for n, D in enumerate(([200, 56, 56, 56], [150, 150, 150, 150], [2 ** 40, 56, 56, 56], [0, 56, 56, 56], [-5, 56, 56, 56])):
+            evil = with_D(lk.script, D)
+            assert evil != lk.script and len(evil) >= 4000
+            blocks[H + 1 + n] = [paying(evil, b'evil %d' % n).serialize().hex()]
+        # a witness that never ran: outputs of a later witness version take any witness. Its last item looks like a lock.
+        v2 = b'\x52\x20' + bytes(32)
+        com = lambda i: push(hashlib.sha1(b'%d' % i).digest())                      # noqa: E731
+        multisig = b''.join(com(i) for i in range(72)) + b'\x00' + b'\x01\x30' + b'\x51' + b'\x00' + b'\xaf' + b'\xab'
+        pins = p2wsh_pins.PinLock.level(88).script
+        for n, (wit, what) in enumerate((([b'\x01'] * 39 + [multisig], b'multisig'), ([b'\xff' * 8 + b'\x7f'] * 59 + [pins], b'pins'))):
+            f = paying(v2, what)
+            sp = Tx(2, 0); sp.inputs.append(Input(f.txid(), 0, 0xfffffffd, witness=wit)); sp.outputs = [(19_000, b'\x00\x14' + bytes(20))]
+            blocks[H + 10 + 2 * n] = [f.serialize().hex()]; blocks[H + 11 + 2 * n] = [sp.serialize().hex()]
+        node = FakeNode(blocks, H + 20)
+        idx = os.path.join(tmp, 'index.json')
+        sc = scan.Scanner(node, idx, quiet, cat); sc.sync(H - 2); sc.write()
+        d = strict(idx)
+        test('length tests that no signature can meet (200, 150, 2^40, 0, below 0): the scan passes their blocks',
+             d['tip']['height'] == H + 20, f"tip {d['tip']['height']:,}")
+        known = [e for e in d['entries'] if e['layout'] != 'unknown']
+        test('only the real lock is of a known layout, with its level and bound; the others are of none, with no level',
+             [(e['txid'], e['level']) for e in known] == [(honest.txid(), 124)] and isinstance(known[0]['forgery_bits'], (int, float))
+             and all(e['level'] is None and e['forgery_bits'] is None for e in d['entries'] if e['layout'] == 'unknown'),
+             f"{len(d['entries'])} entries, {len(known)} of a known layout")
+        test('the index is strict JSON (no Infinity, no NaN), and a script records at most 16 length tests',
+             all(e['D'] is None or (len(e['D']) <= scan.MAX_D and all(1 <= x <= scan.MAX_T for x in e['D'])) for e in d['entries']))
+        test('a last witness item that never ran as a script (the output is not its P2WSH) is no spend of a lock',
+             not any(e['kind'] == 'spend' for e in d['entries']))
+        for name, script, stack in (('more signatures than keys', b'\x00\x01\x30\x51\x00\xaf', []), ('keys below 0', b'\x00\x4f\xaf', []),
+                                    ('21 keys', b'\x00' + b'\x01\x15' + b'\xaf', [])):
+            try: ok, why, _ = model.run(script, stack, sp, 0, 20_000, legacy=False)
+            except Exception as e: ok, why = None, f'{type(e).__name__}: {e}'       # noqa: BLE001
+            test(f'the model refuses OP_CHECKMULTISIGVERIFY with {name}, as consensus does', ok is False, why)
+
+        # a block of one transaction replaced, and one more on the new block: the common way a stale block appears
+        at = {2: [hexof(MAIN, 'pins-88-1-funding.hex')], 6: [hexof(MAIN, 'pins-88-1-spend.hex')]}
+        fake = FakeEsplora(at, 6)
+        src = esplora.Esplora(['https://a.invalid', 'https://b.invalid'], 'regtest', log=quiet, fetch=fake.fetch, wait=0)
+        idx2 = os.path.join(tmp, 'esplora.json')
+        sc = scan.Scanner(src, idx2, quiet, cat)
+        src.known_funding = lambda txid, vout: scan.entry_id(txid, 'funding', vout) in sc.by_id
+        sc.sync(0); sc.write()
+        before = [(e['kind'], e['height']) for e in strict(idx2)['entries']]
+        b_hash, b_raw = raw_block(6, fake.hashes[5], [], salt=b'B'); c_hash, c_raw = raw_block(7, b_hash, [], salt=b'C')
+        fake.hashes[6] = b_hash; fake.hashes.append(c_hash); fake.raw[b_hash] = b_raw; fake.raw[c_hash] = c_raw
+        fake.status[parse_tx(bytes.fromhex(at[6][0])).txid()] = dict(confirmed=False)
+        asked = [0]
+
+        def counted(k, path, binary=False):
+            asked[0] += 1
+            if asked[0] > 300: raise RuntimeError('the scan does not end')
+            return fake.fetch(k, path, binary)
+        src.fetch = counted
+        try: sc.sync(); sc.write(); ended = True
+        except RuntimeError: ended = False
+        d = strict(idx2)
+        test('Esplora sources, running: a one-block reorg is followed (the pass ends, the dropped spend is gone)',
+             ended and d['tip'] == dict(height=7, hash=c_hash) and ('spend', 6) in before
+             and not any(e['kind'] == 'spend' for e in d['entries']), f"tip {d['tip']['height']}, {asked[0]} requests")
+
+        # one source of two answers an older tip: the index waits, and drops nothing
+        fake = FakeEsplora(at, 8)
+        src = esplora.Esplora(['https://a.invalid', 'https://b.invalid'], 'regtest', log=quiet, fetch=fake.fetch, wait=0)
+        idx3 = os.path.join(tmp, 'lag.json')
+        sc = scan.Scanner(src, idx3, quiet, cat)
+        src.known_funding = lambda txid, vout: scan.entry_id(txid, 'funding', vout) in sc.by_id
+        sc.sync(0); sc.write(); full = strip(strict(idx3))
+        fake.bad[(1, '/blocks/tip/height')] = '4'
+        sc.sync(); sc.write()
+        test('a source that reports an older tip: nothing is rolled back', strip(strict(idx3)) == full and sc.tip_height() == 8)
+        for bad, what in (('', 'an empty tip height'), ('<html>', 'a tip height that is no number')):
+            fake.bad[(1, '/blocks/tip/height')] = bad
+            try: sc.sync(); got = 'no error'
+            except ConnectionError as e: got = 'retried later'
+            except Exception as e: got = f'{type(e).__name__}'                      # noqa: BLE001
+            test(f'{what} from a source is a pass to try again, not the end of the scanner', got == 'retried later', got)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def EXPLORER_SANDBOX(csp):
+    """The sandbox directive of a Content-Security-Policy, if any, without allow-same-origin."""
+    first = csp.split(';')[0].split()
+    return bool(first) and first[0] == 'sandbox' and 'allow-same-origin' not in first
+
+
 def builder_tab():
     print("The builder's Explorer tab (tools/pqsb_app.py), from a local index")
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
@@ -501,6 +619,10 @@ def builder_tab():
         data = json.loads(page.split('<script id="data" type="application/json">')[1].split('</script>')[0].replace('<\\/', '</'))
         test('the page is explorer/index.html with the index written in, marked as embedded',
              '<title>PQSB Explorer</title>' in page and data['embedded'] and len(data['entries']) == 2 and 'load_error' not in data)
+        d = json.load(open(idx)); d['entries'][0]['miner'] = {'pool': '<!--<script></script>&'}; json.dump(d, open(idx, 'w'))
+        page = A.explorer_page(); tag = page.split('<script id="data" type="application/json">')[1].split('</script>')[0]
+        test('index text cannot end or confuse the embedded data: no <, > or & in it, and it reads back the same',
+             not re.search(r'[<>&]', tag) and json.loads(tag)['entries'][0]['miner']['pool'] == '<!--<script></script>&')
         refused = []
         for bad in ('http://example.com/index.json', os.path.join(tmp, 'missing.json'), ''):
             try: A.api_explorer({'url': bad})
@@ -519,6 +641,17 @@ def builder_tab():
         html = open(A.EXPLAINER_PAGE, encoding='utf-8').read()
         test('the How it works page loads nothing from outside: no http(s) addresses in src, href or url()',
              not re.search(r'''(src|href)\s*=\s*["']?https?:|url\(\s*["']?https?:|@import''', html))
+        # The explorer shows an index downloaded from elsewhere: it must never share an origin or the token with the API.
+        test('the Explorer tab is sandboxed in an origin of its own (no allow-same-origin), by its header and its frame',
+             EXPLORER_SANDBOX(A.EXPLORER_CSP) and 'allow-same-origin' not in A.PAGE
+             and re.search(r'<iframe id="ex_frame"[^>]*\ssandbox="allow-scripts[^"]*"', A.PAGE) is not None)
+        test("the explorer page cannot fetch, post a form or be framed by another site; it gets its own key, not the token",
+             all(x in A.EXPLORER_CSP for x in ("connect-src 'none'", "form-action 'none'", "frame-ancestors 'self'"))
+             and '/explorer?t=' not in A.PAGE and "'/explorer?k='" in A.PAGE and A.EXPLORER_KEY != A.TOKEN)
+        test("the builder's own page cannot be framed, post a form or change its base",
+             all(x in A.APP_CSP for x in ("frame-ancestors 'none'", "form-action 'none'", "base-uri 'none'")))
+        test('the explorer page keeps only index fields of the expected types before it draws them',
+             'D = clean(D);' in open(A.EXPLORER_PAGE, encoding='utf-8').read())
         A.STATE['network'] = 'regtest'
         test('no links on regtest, whose transactions are not in a mainnet index', A.vault_txids() == {'funding': None, 'spend': None})
     finally:
@@ -527,7 +660,7 @@ def builder_tab():
 
 def main():
     cat = scan.Catalogue()
-    from_hex(cat); old_levels(); false_positives(cat); fake_chain(cat); esplora_chain(cat); builder_tab()
+    from_hex(cat); old_levels(); false_positives(cat); fake_chain(cat); esplora_chain(cat); unusual(cat); builder_tab()
     if '--no-regtest' not in sys.argv: regtest()
     print(f'\n{len(FAILED)} failed, {len(SKIPPED)} skipped' + ('' if LIBRARY else '; verifier/ not built: the consensus check was not run'))
     return 1 if FAILED else 0
