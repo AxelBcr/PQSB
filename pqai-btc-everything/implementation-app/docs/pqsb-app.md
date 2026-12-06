@@ -96,6 +96,41 @@ are listed, the rest are in a dropdown under them, and Show filters the list by 
    and the spend once the funding is mined: a miner's service that takes nonstandard transactions, such as
    [MARA Slipstream](https://slipstream.mara.com/). The page links it when Legacy PQSB is chosen.
 
+**A damaged vault.** Every file of a vault must be about the lock that is in its folder. A vault is damaged when its
+`LOCK.json` is missing, cannot be loaded as the signer loads it, or is for another network; when its record,
+`LOCK.kind.txt`, is missing, cannot be read, or names another level than the lock's; or when another file is not about
+that lock: the saved address, a funding transaction or outpoint that does not pay it, an unsigned funding that does not
+pay it, a spend that is not its spend, a mined mark of another spend. A file restored from another vault's backup is
+the usual cause. A damaged vault is listed as damaged and is not the vault opened at the start. Opened, it says which
+file is wrong, shows no steps and no address to pay, and nothing is run or written in its folder; new secrets are never
+made beside an earlier vault's files. Restore the file from your backup, or open another vault.
+
+The address the page and the terminal show for a SegWit vault is always computed from the lock in the folder at that
+moment, never read from `LOCK.address.txt`; the deposit address of a Legacy vault is computed from its key in the same
+way. For this the page reads the open vault's files once at every refresh, once a second, `LOCK.json` among them,
+and compares their contents, so a file put in place of another is noticed whatever its date and size. The other vaults of
+the list are read when one of their files looks changed.
+
+**A lock that has its spend.** `LOCK.json` records its spend. A vault whose lock has one takes no payment and shows no
+address, with or without `LOCK.spend.hex` in the folder: a folder restored with the lock alone reads "spend built", and
+the page shows the spend as the lock keeps it, and its actions (mining it on the regtest node, the mainnet check) use
+that same copy.
+
+**What is signed is what was agreed to.** The page hands the signer the funding's txid and output along with the file:
+`p2wsh spend --outpoint TXID:N --amount SATS` and `legacy spend --outpoint TXID:N`. The signer reads the funding file
+itself and signs nothing if it is not that transaction. A step's result is kept only if it pays the lock that is in the
+folder when the step ends.
+
+**A payment that pays the vault more than once.** A vault is spent once, so of two outputs of one transaction that
+pay the same vault, one can be spent and the other stays locked for good: a second spend would show more of the vault's
+secrets. The page asks first, naming the outputs and their amounts, and on agreement goes on with the largest; the
+terminal version asks the same. The answer names the transaction and the output it was given for: it is kept in
+`FUND.output.txt`, so it is asked once for a transaction, and asked before the spend for a funding file that was put in
+the folder by hand; an answer given for one output is never taken for another. `legacy spend` refuses such a funding
+unless `--output N` names the output to spend; `p2wsh spend` takes the output named by `--outpoint`. The security of
+the output that is spent is the vault's level, unchanged. A deposit address paid twice is refused as before: its key is
+an ordinary one, and the coins stay yours.
+
 On mainnet, step 2 of Legacy PQSB says what the two transactions cost: the funding transaction and the spend, with
 their sizes at the vault's level and their fees at 2 sat/vB (about 20,154 and 3,500 sats at level 124), and the least
 deposit that covers the funding's fee and the 10,000 sats the vault must hold (30,154 sats at that rate).

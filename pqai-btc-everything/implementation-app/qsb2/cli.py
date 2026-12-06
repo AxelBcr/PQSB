@@ -12,7 +12,7 @@
 
     legacy new LOCK.json --level 124 [--D 58] [--network N]   the legacy lock with four components
     legacy fundtx LOCK.json --input TXID:V --input-sats S --value V --change ADDR --fee F [--key KEY.json --prev PREV.hex]
-    legacy spend LOCK.json --funding FUND.hex --to ADDR --fee F [--solver PATH | --python]
+    legacy spend LOCK.json --funding FUND.hex --to ADDR --fee F [--output N | --outpoint TXID:N] [--solver PATH | --python]
     legacy demo [--level 124] [--D 58] [--solver PATH | --python]   funded, spent and mined on regtest
     legacy rate [--solver PATH] [--quick]    the search's rates here (Python's, or the solver's), and the time to sign at each level
 
@@ -40,6 +40,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 
 from . import check, ecc, estimates, legacy, legacy_four, legacy_four_solver, model, p2wsh, p2wsh_pins, predicate as pr, scan, solver
 from .script import hash160, parse, push_value
@@ -57,16 +58,37 @@ def _sync_directory(path):
         finally: os.close(fd)
 
 
+BUSY_WAIT = 20.0                # seconds a finished write waits for another program to let go of the file (Windows)
+
+
+def _retry_busy(move, wait=None, pause=0.05):
+    """Windows refuses a rename onto a file that another program holds open at that instant: a virus scanner, a backup
+    tool, the builder's page reading a vault. They let go within moments, so the rename is tried again for a while
+    before a finished search is given up for it."""
+    end = time.monotonic() + (BUSY_WAIT if wait is None else wait)
+    while True:
+        try:
+            return move()
+        except OSError as e:
+            busy = isinstance(e, PermissionError) or getattr(e, 'winerror', None) in (5, 32, 33)
+            if not busy or time.monotonic() >= end: raise
+            time.sleep(pause)
+
+
+def _move_windows(tmp, path):
+    import ctypes
+    from ctypes import wintypes
+    move = ctypes.WinDLL('kernel32', use_last_error=True).MoveFileExW
+    move.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD)
+    move.restype = wintypes.BOOL
+    # Same-directory rename with MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH.
+    if not move(os.fsdecode(tmp), os.fsdecode(path), 0x1 | 0x8):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def _publish_private_file(tmp, path):
     if os.name == 'nt':
-        import ctypes
-        from ctypes import wintypes
-        move = ctypes.WinDLL('kernel32', use_last_error=True).MoveFileExW
-        move.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD)
-        move.restype = wintypes.BOOL
-        # Same-directory rename with MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH.
-        if not move(os.fsdecode(tmp), os.fsdecode(path), 0x1 | 0x8):
-            raise ctypes.WinError(ctypes.get_last_error())
+        _retry_busy(lambda: _move_windows(tmp, path))
     else:
         os.replace(tmp, path)
         _sync_directory(path)
@@ -89,6 +111,8 @@ def _write_secret(path, d, new=True):
     if not new:
         _atomic_private_write(path, text)
         return
+    if os.path.lexists(_spend_path(path)):          # an earlier lock's spend: the new lock could never be spent beside it
+        sys.exit(f'{_spend_path(path)} is there, the spend of an earlier lock: make the new lock in a folder of its own')
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as f:
         f.write(text)
@@ -378,12 +402,27 @@ def cmd_legacy_new(a):
     print('fundtx writes an unsigned funding transaction for signrawtransactionwithwallet.')
 
 
-def parse_funding(raw, script):
+def parse_funding(raw, script, output=None):
+    """(txid, output, sats) of the output of the funding transaction that the spend takes. A transaction that pays the
+    lock more than once is refused unless --output names the one to spend: a lock is spent once, so the others stay
+    locked for good."""
     t = parse_tx(raw)
     hits = [(i, v) for i, (v, spk) in enumerate(t.outputs) if spk == script]
     if not hits: raise SystemExit('no output of this transaction pays the lock')
-    if len(hits) != 1: sys.exit('the funding transaction pays this lock more than once; refusing to sign')
-    return t.txid(), hits[0][0], hits[0][1]
+    named = ', '.join(f'output {i} with {v:,} sats' for i, v in hits)
+    if output is None:
+        if len(hits) == 1: return t.txid(), hits[0][0], hits[0][1]
+        most = max(hits, key=lambda h: (h[1], -h[0]))[0]
+        sys.exit(f'the funding transaction pays this lock more than once: {named}. A lock is spent once, so one of them '
+                 f'can be spent and the rest stay locked for good. To spend one and give up the rest, name it with '
+                 f'--output N (the largest is output {most}); refusing to sign without it')
+    pick = [h for h in hits if h[0] == output]
+    if not pick: sys.exit(f'--output {output} is not an output of the funding transaction that pays this lock ({named})')
+    rest = [h for h in hits if h[0] != output]
+    if rest:
+        print(f'spending output {output} only: ' + ', '.join(f'output {i} with {v:,} sats' for i, v in rest) +
+              (' stays' if len(rest) == 1 else ' stay') + ' locked for good, since this lock is spent once', file=sys.stderr)
+    return t.txid(), pick[0][0], pick[0][1]
 
 
 def cmd_legacy_fundtx(a):
@@ -462,7 +501,15 @@ def _build_legacy_spend(a, d):
     if a.fee <= 0: sys.exit('--fee is in sats, above 0')
     lock = _load_legacy(d)
     fund_hex = open(a.funding).read().strip()
-    fid, vout, amt = parse_funding(bytes.fromhex(fund_hex), lock.script)
+    output = a.output
+    if a.outpoint:                                  # what was agreed to, by a tool that read the file before: checked here
+        m = re.fullmatch(r'([0-9a-fA-F]{64}):(\d{1,6})', a.outpoint)
+        if not m: sys.exit('--outpoint is TXID:OUTPUT: a txid of 64 hex characters, and the number of its output')
+        if output is not None and output != int(m[2]): sys.exit('--output and --outpoint name different outputs')
+        if parse_tx(bytes.fromhex(fund_hex)).txid() != m[1].lower():
+            sys.exit('--funding is not the transaction of --outpoint: it changed since the spend was asked for, and nothing is signed')
+        output = int(m[2])
+    fid, vout, amt = parse_funding(bytes.fromhex(fund_hex), lock.script, output)
     outputs = [(amt - a.fee, script_of_address(a.to, d['network']))]
     if outputs[0][0] < 546: sys.exit('the fee leaves too little to pay out')
     print(f'funding {fid}:{vout}, {amt:,} sats; paying {outputs[0][0]:,}, fee {a.fee:,}')
@@ -597,6 +644,10 @@ def main(argv=None):
     s.add_argument('--prev', help='the transaction that paid the key, as hex: its output is checked, and the consensus library runs')
     s = l.add_parser('spend'); s.add_argument('file'); s.add_argument('--funding', required=True)
     s.add_argument('--to', required=True); s.add_argument('--fee', type=int, required=True)
+    s.add_argument('--output', type=int, help='for a funding transaction that pays the lock more than once: the output to '
+                                              'spend. The others stay locked for good')
+    s.add_argument('--outpoint', help='TXID:OUTPUT of the funding to spend: --funding must be that transaction, and that '
+                                      'output is the one spent. For a tool that asked about it before the spend')
     s.add_argument('--solver', help='the solver to search with; by default the one built in solver/')
     s.add_argument('--python', action='store_true', help='search in Python on every core')
     s = l.add_parser('rate'); s.add_argument('--solver', help='the solver\'s rates (legacy_four_solver.rates) instead of Python\'s')

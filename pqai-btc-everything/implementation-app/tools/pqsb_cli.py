@@ -163,8 +163,14 @@ def make_lock(mode, level):
         if k != (mode, level): raise ValueError(f'{folder} already holds a vault{f" of {NAMES[k[0]]} at level {k[1]}" if k else ""}')
         if kind[2] != A.STATE['network'] or A.lock_network(folder) != A.STATE['network']:
             raise ValueError('the existing vault belongs to a different network')
+        problem = A.vault_problem(folder)           # its lock must be the lock of its address or funding: nothing to pay else
+        if problem: raise ValueError(f'{folder}: {problem}')
         A.STATE['folder'] = folder
         say(f'  {A.path("lock")} is there already: going on with it.'); return
+    held = A.vault_files(folder)
+    if held:                                        # new secrets beside an earlier vault's address or funding: never
+        raise ValueError(f'{folder} holds files of a vault ({", ".join(held)}) without its LOCK.json: new secrets are not '
+                         'made beside them. Restore the file from your backup, or choose another folder.')
     A.need_verifier()
     A.STATE['folder'] = folder
     say('  LOCK.json holds the secrets. Back up the folder before you fund the vault: without LOCK.json the coins cannot')
@@ -204,7 +210,8 @@ def fund(mode):
         say(f'  {A.path("funding")} is there already: going on with it.'); return
     level = A.STATE['level']
     if mode == 'segwit':
-        addr, vb = read('address'), A.spend_vbytes(mode, level)
+        addr, vb = A.vault_address(), A.spend_vbytes(mode, level)
+        if not addr: raise ValueError(A.vault_problem() or ('this vault\'s lock has its spend already: it takes no more payments' if A.lock_spent() else 'this vault has no address yet'))
         if A.NODE:
             say('  The regtest wallet pays the vault\'s address and mines the payment:\n')
         else:
@@ -215,7 +222,10 @@ def fund(mode):
         while True:
             try:
                 raw, t = payment('pay', 'the vault\'s address', addr)
-                vout, sats = A._paying(t, addr, 'the vault\'s address')
+                try: vout, sats = A._paying(t, addr, 'the vault\'s address', False)
+                except A.Confirm as e:                     # paid more than once: one output is spent, the others given up
+                    if not yes(e.key, '  ' + str(e).replace('\n\n', '\n  '), 'n'): raise ValueError('Enter the payment again.')
+                    vout, sats = A._paying(t, addr, 'the vault\'s address', e.value)
                 break
             except ValueError as e:
                 say(f'  {e}')
@@ -225,7 +235,7 @@ def fund(mode):
             'Mine a block on your regtest node before the spend: bitcoin-cli -regtest -generate 1' if regtest() else
             'The spend can be built now, but it is valid only once this payment is mined.'))
         return
-    A.api_deposit({})
+    deposit = A.api_deposit({})['address']         # from its key, checked: not a saved line
     fv, sv = A.funding_vbytes(level), A.spend_vbytes(mode, level)
     say('  A wallet cannot pay the vault\'s 10 kB bare script, so pay this deposit address instead, one payment for this')
     say('  vault only; its key is DEPOSIT.key.json in the folder: back it up too.')
@@ -233,11 +243,11 @@ def fund(mode):
     say(f'  {fv:,} vB, and the spend, about {sv:,} vB. At 2 sat/vB their fees are about {2 * fv:,} and {2 * sv:,} sats, {2 * (fv + sv):,} sats')
     say(f'  in all, taken from the coin you deposit. Deposit at least {2 * fv + 10_000:,} sats at that rate: the funding\'s fee and')
     say('  the 10,000 sats the vault must hold.\n')
-    say(f'    {read("deposit")}\n')
+    say(f'    {deposit}\n')
     while True:
         try:
-            raw, t = payment('deposit', 'the deposit address', read('deposit'))
-            vout, sats = A._paying(t, read('deposit'), 'the deposit address')
+            raw, t = payment('deposit', 'the deposit address', deposit)
+            vout, sats = A._paying(t, deposit, 'the deposit address')
             vb = A.funding_vbytes(A.STATE['level'])
             rate = ask('fund_fee', f'Fee for the funding transaction, sat/vB (about {vb:,} vB)', '2', check=lambda v: A.rate(v, 'fee'))
             fee = math.ceil(rate * vb)
@@ -250,7 +260,7 @@ def fund(mode):
             if ANSWERS is not None: raise
     A.write_file('prev', raw)
     code, out = run(['legacy', 'fundtx', A.path('lock'), '--input', f'{t.txid()}:{vout}', '--input-sats', sats,
-                     '--value', sats - fee, '--change', read('deposit'), '--fee', fee, '--key', A.path('deposit_key'),
+                     '--value', sats - fee, '--change', deposit, '--fee', fee, '--key', A.path('deposit_key'),
                      '--prev', A.path('prev')])
     line = out[0].strip() if out else ''
     if code != 0 or not A.HEX.match(line): raise ValueError('the funding transaction was not built')
@@ -289,11 +299,21 @@ def spend(mode, level, hw):
         if not A.fee_slip(fee, rt, held) or yes('high_fee', f'That is a fee of {fee:,} sats ({rt:g} sat/vB), out of {held:,}: a fee is usually a few sat/vB. Use it?', 'n'): break
     if mode == 'segwit':
         op, sats = read('outpoint').split()
+        paid = (A._parse(read('funding'), op.split(':')[0]), A.vault_address(), 'the vault\'s address')
+        if not paid[1]: raise ValueError(A.vault_problem() or 'this vault has no address')
+        try: A._paying(*paid, False, int(op.split(':')[1]))
+        except A.Confirm as e:                      # a funding that pays the address more than once, not asked about yet
+            if not yes(e.key, '  ' + str(e).replace('\n\n', '\n  '), 'n'): raise ValueError('no spend was built')
+            A._paying(*paid, e.value, int(op.split(':')[1]))
         if int(sats) - fee < A.txm.dust(A.payout_script(to)): raise ValueError(f'the vault holds {int(sats):,} sats: a fee of {fee:,} leaves too little to pay out')
         args = ['p2wsh', 'spend', A.path('lock'), '--outpoint', op, '--amount', sats, '--to', to, '--fee', fee,
                 '--funding', A.path('funding')]
     else:
-        args = ['legacy', 'spend', A.path('lock'), '--funding', A.path('funding'), '--to', to, '--fee', fee]
+        try: fid, vout = A.legacy_lock_out(read('funding'), False)
+        except A.Confirm as e:                      # a funding that pays the lock more than once, not asked about yet
+            if not yes(e.key, '  ' + str(e).replace('\n\n', '\n  '), 'n'): raise ValueError('no spend was built')
+            fid, vout = A.legacy_lock_out(read('funding'), e.value)
+        args = ['legacy', 'spend', A.path('lock'), '--funding', A.path('funding'), '--to', to, '--fee', fee, '--outpoint', f'{fid}:{vout}']
     code, _ = run(args)
     if code != 0 or not read('spend'): raise ValueError('no spend was written')
     say(f'\n  {A.path("spend")}: the spend, built and not sent yet.')
@@ -402,6 +422,9 @@ SHOW = set(STATUS.values())                     # which vaults the list shows, b
 def pick_vault():
     """The vaults in the vaults folder that SHOW lets through: the folder of one to go on with, or None for a new vault."""
     every = A.vaults()
+    for v in every:                                 # said, never offered: nothing can be done with it
+        if v['status'] == 'damaged': say(f"\n{v['path']} cannot be used. {v['problem']}")
+    every = [v for v in every if v['status'] != 'damaged']
     vs = [v for v in every if v['status'] in SHOW]
     hidden = len(every) - len(vs)
     if not vs:
@@ -431,6 +454,8 @@ def wizard(folder=None, network=None):
         mode, level, stored_net = k
         if stored_net != A.lock_network(folder) or (network and network != stored_net):
             raise ValueError('the existing vault belongs to a different network')
+        problem = A.vault_problem(folder)
+        if problem: raise ValueError(f'{folder}: {problem}')
         A.STATE.update(folder=folder, mode=mode, level=level, network=stored_net)
         say(f'\n{A.STATE["folder"]}: {NAMES[mode]} at level {level}, on {NET[A.STATE["network"]]}.')
         hw = 'auto'
@@ -440,6 +465,11 @@ def wizard(folder=None, network=None):
         hw = pick_hardware(mode)
         level = pick_level(mode, hw); A.STATE['level'] = level
         make_lock(mode, level)
+    if A.lock_spent() and not read('spend'):         # a lock that has its spend, in a folder without the spend's file
+        got = A.vault_checked()
+        say('\nThis vault\'s lock has its spend already, and a vault is spent once: do not pay it again.')
+        if got['spend_hex']: say(f'Its spend, {got["spent_by"]}, as LOCK.json keeps it:\n\n{got["spend_hex"]}\n')
+        return
     if regtest() and not read('mined'): offer_node()
     fund(mode)
     if not regtest() and not read('spend'): funding_mined(mode)
