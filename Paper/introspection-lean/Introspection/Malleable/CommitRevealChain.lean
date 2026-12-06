@@ -49,13 +49,16 @@ import Introspection.Malleable.Chain.Coincide
     `E'` links and with no limit on `χ` from the hash width, plus
     `(Q+1)·E''·(E'+2)·2^-256`, below `2^-237·(Q+1)` for both layouts.
 
-    Deployed keys are not formalized. The PQSB-legacy builder draws a secret
-    again, under the same hash functions, when its commitment repeats an
-    earlier one or parses as a strict DER signature; the PQSB-segwit builder
-    refuses a key with two equal commitments, and the user may run it again.
-    The paper's lemma `lem:redraw` (appendix `app:redraw`) bounds the effect on
-    paper: for PQSB-legacy a factor `1 + 2^-36.9` and additive terms below
-    `2^-178 + (Q + 2^12)·2^-234`, for PQSB-segwit an additive term below `2^-147`.
+    Deployed keys. The PQSB-legacy builder draws a secret again, under the same
+    hash functions, when its commitment repeats an earlier one or parses as a
+    strict DER signature; the PQSB-segwit builder refuses a key with two equal
+    commitments, and the user may run it again. `Chain.advantage_rerun_le_paper`
+    (`Chain/Rerun.lean`) covers PQSB-segwit, with an additive term below
+    `2^-147`. `Chain.Redraw.advantage_redraw_le_paper`
+    (`CommitRevealChainRedraw.lean`) covers PQSB-legacy with at most `T + 1`
+    draws per secret: a factor `1 + 2^-37.9` and additive terms below
+    `2^-176 + Q·2^-187` for `T + 1 = 4`. The step to the builder without a cap is
+    in the paper (appendix `app:redraw`), not in Lean.
 
     Proof. `Chain.experiment_eq_ideal` replaces the oracle by uniform links
     programmed into a uniform background table. If the chain values are

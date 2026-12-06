@@ -50,3 +50,9 @@ import Introspection
 #print axioms Introspection.Malleable.Chain.advantage_le_typed
 #print axioms Introspection.Malleable.Chain.advantage_distinct_le
 #print axioms Introspection.Malleable.Chain.advantage_distinct_le_paper
+#print axioms Introspection.Malleable.advantage_withRetry_le
+#print axioms Introspection.Malleable.Chain.advantage_rerun_le
+#print axioms Introspection.Malleable.Chain.advantage_rerun_le_paper
+#check @Introspection.Malleable.Chain.Redraw.advantage_redraw_le
+#print axioms Introspection.Malleable.Chain.Redraw.advantage_redraw_le
+#print axioms Introspection.Malleable.Chain.Redraw.advantage_redraw_le_paper

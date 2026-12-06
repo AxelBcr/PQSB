@@ -9,3 +9,5 @@ import Introspection.Script.Toy
 import Introspection.Malleable.CommitReveal
 import Introspection.Malleable.CommitRevealExample
 import Introspection.Malleable.CommitRevealChain
+import Introspection.Malleable.Chain.Rerun
+import Introspection.Malleable.CommitRevealChainRedraw

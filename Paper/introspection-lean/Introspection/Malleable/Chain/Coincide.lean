@@ -28,7 +28,7 @@ namespace Coincide
 
 /-- Reading cell `t` of a uniform table is the same as drawing the cell value `u`
     separately: the continuation sees `u` and the table with `u` written into cell `t`. -/
-private theorem prEvent_cell_extract {D R : Type} [Finite D] [DecidableEq D] [SampleableType R]
+theorem prEvent_cell_extract {D R : Type} [Finite D] [DecidableEq D] [SampleableType R]
     [SampleableType (D → R)] (t : D) (f : (D → R) → R → ProbComp Prop) :
     prEvent ($ᵗ (D → R) >>= fun g => f g (g t)) =
       prEvent ($ᵗ R >>= fun u => $ᵗ (D → R) >>= fun g => f (Function.update g t u) u) := by
@@ -40,7 +40,7 @@ private theorem prEvent_cell_extract {D R : Type} [Finite D] [DecidableEq D] [Sa
 
 /-- A uniform value read through a map with fibres of size at most `w` hits a fixed value with
     probability at most `w / |Y|`. -/
-private theorem prEvent_fibre_le [Fintype Y] [SampleableType Y] [DecidableEq B] (a : Y → B)
+theorem prEvent_fibre_le [Fintype Y] [SampleableType Y] [DecidableEq B] (a : Y → B)
     (c : B) (w : ℕ) (ha : (Finset.univ.filter fun y => a y = c).card ≤ w) :
     Pr{let u ← $ᵗ Y}[a u = c] ≤ (w : ℝ≥0∞) * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
   refine (prEvent_mono _ _ (fun u => ∃ y ∈ Finset.univ.filter fun y => a y = c, u = y)
@@ -52,7 +52,7 @@ private theorem prEvent_fibre_le [Fintype Y] [SampleableType Y] [DecidableEq B] 
 
 /-- A uniform link, read through `dec e j`, equals a value that does not read it with
     probability at most `w / |Y|`. -/
-private theorem prEvent_link_eq_le [Fintype Y] [SampleableType Y] [DecidableEq B] (e : Fin E)
+theorem prEvent_link_eq_le [Fintype Y] [SampleableType Y] [DecidableEq B] (e : Fin E)
     (j : Fin L) (w : ℕ) (hw : ∀ c, (Finset.univ.filter fun y => dec e j y = c).card ≤ w)
     (v : (Fin E → Fin L → Y) → B)
     (hv : ∀ ℓ r u, v (Function.update ℓ e (Function.update r j u)) = v (Function.update ℓ e r)) :
