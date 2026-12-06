@@ -56,3 +56,13 @@ import Introspection
 #check @Introspection.Malleable.Chain.Redraw.advantage_redraw_le
 #print axioms Introspection.Malleable.Chain.Redraw.advantage_redraw_le
 #print axioms Introspection.Malleable.Chain.Redraw.advantage_redraw_le_paper
+#print axioms Introspection.Malleable.Chain.Redraw.advantage_redraw_cap_le_paper
+#print axioms Introspection.Malleable.Chain.RerunMul.advantage_rerun_le_mul
+#print axioms Introspection.Malleable.Chain.RerunMul.advantage_rerun_le_mul_paper
+#print axioms Introspection.Malleable.Chain.Kdf.advantageLeak_kdf_le
+#print axioms Introspection.Malleable.Chain.Kdf.advantageLeakDistinct_kdf_le_paper
+#print axioms Introspection.Malleable.Chain.Kdf.advantageLeakDistinct_kdf_split_le_paper
+#check @Introspection.PQSB.legacy_at_rest
+#print axioms Introspection.PQSB.legacy_at_rest
+#check @Introspection.PQSB.segwit_at_rest
+#print axioms Introspection.PQSB.segwit_at_rest

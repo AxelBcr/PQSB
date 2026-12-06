@@ -11,3 +11,7 @@ import Introspection.Malleable.CommitRevealExample
 import Introspection.Malleable.CommitRevealChain
 import Introspection.Malleable.Chain.Rerun
 import Introspection.Malleable.CommitRevealChainRedraw
+import Introspection.Malleable.CommitRevealChainRedrawCap
+import Introspection.Malleable.CommitRevealChainRerun
+import Introspection.Malleable.CommitRevealChainKdf
+import Introspection.PQSB.AtRest
