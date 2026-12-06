@@ -42,3 +42,6 @@ import Introspection
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_of_injective
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_add_collision
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_paper
+#check @Introspection.Malleable.Chain.advantage_le
+#print axioms Introspection.Malleable.Chain.advantage_le
+#print axioms Introspection.Malleable.Chain.advantage_le_paper

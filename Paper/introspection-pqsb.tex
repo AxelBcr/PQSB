@@ -2178,6 +2178,8 @@ Definition~\ref{def:muf}, the game $\mathsf{mUF}$ & Section~\ref{sec:adapt-base}
 \lean{Malleable.Scheme}, \lean{Malleable.advantage}\\
 Proposition~\ref{prop:hash}, commit-and-reveal signatures & Section~\ref{sec:adapt-base} &
 \lean{CommitReveal.advantage_le_of_injective}, \lean{CommitReveal.advantage_le_add_collision}\\
+Proposition~\ref{prop:hash} for hash chains, one oracle & Section~\ref{sec:adapt-base} &
+\lean{Chain.advantage_le}, \lean{Chain.advantage_le_paper}\\
 Definition~\ref{def:sim} and Theorem~\ref{thm:script} &
 Section~\ref{sec:adapt-security}, Appendix~\ref{app:unforgeability} &
 \lean{Script.Construction.unforgeable}, with \lean{step1}, \lean{step2}, \lean{step3}\\
@@ -2231,7 +2233,7 @@ The following are not formalized.
 Statement & Where\\
 \midrule
 Theorem~\ref{thm:script} with hidden inputs, which PQB needs & Section~\ref{sec:adapt-security}\\
-Proposition~\ref{prop:hash} for hash chains: the tags of the pins, the auxiliary chain of PQSB-legacy &
+Proposition~\ref{prop:hash} for chains whose links are different hash functions (SHA256, then RIPEMD160) &
 Section~\ref{sec:adapt-base}\\
 The fraction $f$ of PQSB-segwit, $0.95$ and $0.98$; the script size of the 91-bit lock & Section~\ref{sec:segwit-inst}\\
 Lemma~\ref{lem:impl}, and the selection argument for PQSB-segwit &
@@ -2247,7 +2249,7 @@ Security at rest and in flight; comparison of forgery work with mining rewards; 
 \begin{itemize}[nosep]
 \item \emph{A cap on rounds.} Corollary~\ref{cor:retry} and Theorem~\ref{thm:script} are proved for a signer that stops after $T_{\max}$ rounds, because the model is finite. Corollary~\ref{cor:retry} is proved with the term $\varepsilon_\rho$ in the form stated here, and also with $(Q/\theta+1/\theta^2)/2^\eta$, which does not depend on $T_{\max}$. Theorem~\ref{thm:script} is proved with the nonce term $(QT_{\max}+T_{\max}(T_{\max}-1)/2)/2^\eta$ and with one more base advantage, for the case that all $T_{\max}$ rounds fail.
 \item \emph{No hidden inputs.} Theorem~\ref{thm:script} is proved for $\varepsilon_{\mathrm{hid}}=0$, which covers QSB and both PQSB constructions. One query to a challenge oracle returns the whole challenge of a label, which only helps the adversary.
-\item \emph{Plain commitments.} Proposition~\ref{prop:hash} is proved without hash chains, with the bound $(Q_{\mathrm c}+1)E(2^{-b}+2^{-\chi})$ for distinct secrets, and with the probability of a coincidence added otherwise.
+\item \emph{Commitments and chains.} Proposition~\ref{prop:hash} is proved for plain commitments with the bound $(Q_{\mathrm c}+1)E(2^{-b}+2^{-\chi})$ for distinct secrets, and with the probability of a coincidence added otherwise. For hash chains it is proved in a model with one oracle $H\colon X\to X$ for every link and the secrets in $X$, so that $b=\log_2|X|$ and $\chi\le b$. A variant may only use openings that follow from disclosed ones along the same chain; these are among the variants of Proposition~\ref{prop:hash}, so the statement is stronger on that point. With $E$ chains, $E'$ links, at most $L$ links per chain, every chain having a link, $L\le E$, $L^2\le E+E'$ and distinct secrets, the bound is $(Q_{\mathrm c}+1)E'(2^{1-b}+2^{-\chi})+E'(E+E')2^{-b}$, where $Q_{\mathrm c}$ counts the adversary's queries only (\lean{Chain.advantage_le_paper}; \lean{Chain.advantage_le} has no side conditions). The last term comes from the proof, through honest chains that merge; we know no attack that wins through it with a probability beyond the other terms, and we do not prove that it is necessary. It does not depend on $Q_{\mathrm c}$. With $b=160$ it is about $2^{-140.3}$ for PQSB-legacy ($E=356$, $E'=768$) and between $2^{-144.8}$ and $2^{-143.9}$ for PQSB-segwit ($N=79$ to $110$), so for unspent coins the proved bound supports about 140 and 144 bits, below the 150 bits of Section~\ref{sec:interpretation}, which rest on the printed bound. Links that are different functions (SHA256, then RIPEMD160) and secrets wider than the hash values are not modelled.
 \item \emph{Not composed.} No single statement yet instantiates Theorem~\ref{thm:script} with Proposition~\ref{prop:hash}, Proposition~\ref{prop:sim} and the counting of a construction.
 \end{itemize}
 
