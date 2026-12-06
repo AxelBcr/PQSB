@@ -2,10 +2,13 @@ import Introspection.Malleable.CommitRevealChainRedraw
 
 /-! Secrets drawn again, for every cap on the draws.
 
-    `Redraw.deployed (T := N)` draws each secret at most `N + 1` times. The real
-    builder has no cap, but its loop stops after finitely many draws, so it is the
-    builder with some cap `N`. The bounds below hold for every `N ≥ T` with the
-    numbers of the cap `T`.
+    `Redraw.deployed (T := N)` draws each secret at most `N + 1` times. The bounds
+    below hold for every `N ≥ T` with the numbers of the cap `T`. The real builder
+    has no cap. A run of it in which every secret is accepted within `N + 1` draws is
+    a run of the cap-`N` builder, so a win in such a run has probability at most the
+    cap-`N` advantage; as `N` grows these wins exhaust all wins, so the real builder
+    obeys the same bound. That limit step is not in Lean (`ProbComp` has no
+    unbounded loops).
 
     * `sel_cap`: if the first `T + 1` candidates of each entry do not exhaust it,
       the selection among `N + 1` candidates keeps the same candidates.

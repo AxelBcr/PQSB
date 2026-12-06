@@ -66,3 +66,6 @@ import Introspection
 #print axioms Introspection.PQSB.legacy_at_rest
 #check @Introspection.PQSB.segwit_at_rest
 #print axioms Introspection.PQSB.segwit_at_rest
+#check @Introspection.PQSB.favilla_at_rest
+#print axioms Introspection.PQSB.favilla_at_rest
+#print axioms Introspection.PQSB.favilla_at_rest_distinct

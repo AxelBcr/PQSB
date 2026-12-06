@@ -40,7 +40,8 @@ import Introspection.Malleable.Chain.RedrawMarginal
     The real builder has no cap on the draws of a secret. It agrees with this one
     unless some secret is refused `T + 1` times, which has probability at most
     `∑ i, ρ_i^(T+1) + (E·(T+1))²·c0 + (T+1)²·E''·E'/M`, below `2^-176.8` for
-    PQSB-legacy; that step is in the paper, not in Lean.
+    PQSB-legacy; `Redraw.advantage_redraw_cap_le_paper`
+    (`CommitRevealChainRedrawCap.lean`) proves the bound for every cap `N ≥ T`.
 
     Proof. `Redraw.advantage_deployed_eq` moves the game to the ideal game of all
     `E·(T+1)` candidates, with uniform links for every candidate. A win there falls

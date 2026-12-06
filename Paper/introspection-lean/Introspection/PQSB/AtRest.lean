@@ -9,13 +9,20 @@ import Introspection.Malleable.CommitRevealChainRerun
     `mUF` of the chain scheme (`Malleable.advantage`) in the classical random-oracle
     model with tagged hash functions (`Layout.lean`): one uniform oracle
     `H : Point → Answer`, read as SHA256, RIPEMD160 or SHA1 by the tag of its input.
+    At rest the adversary makes no signing request; `mUF` also allows requests, so the
+    theorems are stronger than the at-rest case. The bounds are per key (per coin).
 
     * `legacy_at_rest`: PQSB-legacy with `9 ≤ S + K ≤ 400` entries, the builder that
       draws a secret again while its commitment repeats an earlier one or reads as
-      strict DER, any cap `N ≥ 7` on the draws: advantage at most `(Q + 1)·2^-150`.
+      strict DER, any cap `N ≥ 7` on the redraws (`N + 1` draws per secret):
+      advantage at most `(Q + 1)·2^-150`.
     * `segwit_at_rest`: PQSB-segwit with `4 ≤ E ≤ 110` entries, the builder run
       again while two commitments are equal, at most `N + 1 ≥ 2` runs: advantage at
       most `(Q + 1)·2^-152`.
+
+    The deployed levels are covered: PQSB-legacy has 356 entries (levels 92 to 124),
+    349 (132) and 345 (140); PQSB-segwit has 79 or 88 commitments (90 for the older
+    files without pins).
 
     Proof. `Redraw.advantage_redraw_cap_le_paper` at the cap `T = 7` and
     `RerunMul.advantage_rerun_le_mul_paper` at `T = 1`, with the facts of `Layout.lean`,
@@ -33,11 +40,21 @@ import Introspection.Malleable.CommitRevealChainRerun
       `2^-256` (`ρ^2 ≤ 2^-294`) and `(Q + 1)·2^-178`, in total at most
       `(Q + 1)·128·2^-159 = (Q + 1)·2^-152`.
 
-    Not modelled. Queries are classical only. The hash functions are random oracles,
-    told apart by their tags. The fixed `r` of the openings is the constant of
-    `predicate.py` (`rFix`), not recomputed from the curve. `Q` counts the
-    adversary's own queries, not those of the verification of its output, which the
-    bound counts apart (`t·L`). -/
+    Not modelled. Queries are classical only; a quantum forger is not covered. The
+    hash functions are random oracles, told apart by their tags; SHA1 is broken for
+    collisions, but at rest only preimages of honestly drawn commitments matter. The
+    fixed `r` of the openings is the constant of `predicate.py` (`rFix`), not
+    recomputed from the curve. `Q` counts the adversary's own queries, not those of
+    the verification of its output, which the bound counts apart (`t·L`). That a
+    valid spend must open committed entries is the selection argument of the paper,
+    which is not formalized.
+
+    The uncapped builders. A run of a builder with no cap on the redraws (or reruns)
+    in which every secret is accepted within `N + 1` draws (or a run succeeds within
+    `N + 1` runs) is a run of the builder of cap `N`, so a win in such a run has
+    probability at most the bound. As `N` grows these wins exhaust all wins, so the
+    uncapped builder obeys the bound too. This limit step is not in Lean: `ProbComp`
+    has no unbounded loops. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
@@ -107,8 +124,8 @@ theorem segwit_rho_le {E : ℕ} (hE : E ≤ 110) :
     The builder (`legacy_four.Lock.generate`) draws the secret of each entry again
     while its commitment repeats the commitment kept for an earlier entry or reads as
     a strict DER signature (`Dset`). `Redraw.deployed (T := N)` is that builder with
-    at most `N + 1` draws per secret. The real builder's loop stops after finitely many
-    draws, so it is the builder with some cap `N`; the bound holds for every `N ≥ 7`.
+    at most `N + 1` draws per secret. The bound holds for every cap `N ≥ 7`, hence for
+    the builder without a cap (see the module docstring).
 
     For `S` scalar entries and `K` list entries with `9 ≤ S + K ≤ 400` (`9 = L²` for
     chains of at most `L = 3` links), any cells (`aux`, `cell`) whose free parts hold
@@ -184,7 +201,7 @@ theorem legacy_at_rest {A : Type} {S K t N : ℕ} (hSK : S + K ≤ 400) (hSK9 : 
     The builder (`p2wsh.Lock.generate`) refuses a key with two equal commitments, and
     the user runs it again under the same hash functions: `withRetry` with at most
     `N + 1` runs, the last key kept even if it is refused. The bound holds for any
-    number `N + 1 ≥ 2` of runs.
+    number `N + 1 ≥ 2` of runs, hence for the builder rerun until it succeeds.
 
     For `4 ≤ E ≤ 110` entries (`4 = L²` for chains of `L = 2` links), any cell order
     `aux`, cells whose free parts hold at least `2^200` scalars, signatures of

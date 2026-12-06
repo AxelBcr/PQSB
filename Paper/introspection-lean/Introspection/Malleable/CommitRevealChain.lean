@@ -52,13 +52,14 @@ import Introspection.Malleable.Chain.Coincide
     Deployed keys. The PQSB-legacy builder draws a secret again, under the same
     hash functions, when its commitment repeats an earlier one or parses as a
     strict DER signature; the PQSB-segwit builder refuses a key with two equal
-    commitments, and the user may run it again. `Chain.advantage_rerun_le_paper`
-    (`Chain/Rerun.lean`) covers PQSB-segwit, with an additive term below
-    `2^-147`. `Chain.Redraw.advantage_redraw_le_paper`
-    (`CommitRevealChainRedraw.lean`) covers PQSB-legacy with at most `T + 1`
-    draws per secret: a factor `1 + 2^-37.9` and additive terms below
-    `2^-176 + Q·2^-187` for `T + 1 = 4`. The step to the builder without a cap is
-    in the paper (appendix `app:redraw`), not in Lean.
+    commitments, and the user may run it again.
+    `Chain.RerunMul.advantage_rerun_le_mul_paper` (`CommitRevealChainRerun.lean`)
+    covers PQSB-segwit for every number of runs, with a factor `(1 - ρ)⁻¹`,
+    `ρ = (E·(E-1)/2)·F/M`. `Chain.Redraw.advantage_redraw_cap_le_paper`
+    (`CommitRevealChainRedrawCap.lean`) covers PQSB-legacy for every number of
+    draws. `PQSB.legacy_at_rest` and `PQSB.segwit_at_rest` (`PQSB/AtRest.lean`)
+    instantiate both with the builders' byte strings and samplers:
+    `(Q+1)·2^-150` and `(Q+1)·2^-152`.
 
     Proof. `Chain.experiment_eq_ideal` replaces the oracle by uniform links
     programmed into a uniform background table. If the chain values are

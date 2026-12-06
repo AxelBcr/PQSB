@@ -15,3 +15,4 @@ import Introspection.Malleable.CommitRevealChainRedrawCap
 import Introspection.Malleable.CommitRevealChainRerun
 import Introspection.Malleable.CommitRevealChainKdf
 import Introspection.PQSB.AtRest
+import Introspection.PQSB.Favilla
