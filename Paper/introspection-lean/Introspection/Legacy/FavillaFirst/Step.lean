@@ -1,24 +1,28 @@
-import Introspection.Malleable.Chain.FavBasic
+import Introspection.Legacy.FavillaFirst.Basic
+import Introspection.Malleable.Chain.Lemmas
 
-/-! Favilla: one KDF step.
+/-! Legacy: the first Favilla model (issue #7 of PQSB), one KDF step.
+
+    Superseded by `Chain/FavKeySwap.lean` and `Chain/FavKeyHit.lean` (`FavKey.swap_le`,
+    `FavKey.keyEvent_eq`, `FavKey.hit_le`: the same proofs for keys of any type, which the KEY
+    model of `PQSB/FavillaKey.lean` uses). Kept for traceability, with the same full names and
+    statements as before the move (Axel's rule: superseded Lean is moved here, not deleted).
 
     * `swap_le`: a win with a key in `P` in the leak game against `realKeygen seed pt K` has at
       most the probability of a win with a key in `P` in the leak game against
       `idealKeygen K`, plus the probability of `SwapHit` in `swapGame`.
     * `keyEvent_eq`: an event of the key alone has the same probability under the two key
       generations (no adversary, no `SwapHit`).
+    * `hit_le`: in `swapGame`, the adversary queries a point `pt s j` of the seed with
+      probability at most `Q·κ`, when the seed takes each value with probability at most `κ`.
 
     Proof plan (follow `Chain/KdfSwap.lean`, with the items `J` in place of `Fin E`).
-    1. A table over `J`: `swapTable (pt s) u H` is `H` with `u j` written at `pt s j` (for
-       instance `Program.overlay` of `Finset.univ.toList.map fun j => (pt s j, u j)`, or
-       `fun y => if h : ∃ j, pt s j = y then u h.choose else H y`). Prove, as
-       `Kdf.prEvent_kdfTable`, that a uniform oracle is `swapTable (pt s) u H` for independent
-       uniform `u ← draw J Y` and `H`: induction over a list of the items without repeats with
-       `CommitReveal.prEvent_resample` (general index type; `Program.resample_fin` is its
-       `Fin` case), and `prEvent_uniformSample_bind_congr` (`Chain/Basic.lean`) to change
-       the instance of `$ᵗ (J → Y)` if needed. Then `swapTable (pt s) u H (pt s j) = u j`
-       (injectivity of `pt s`) and `swapTable` agrees with `H` off the points of `s`, so
-       `K u (swapTable (pt s) u H) = K u H` (`hK`).
+    1. A table over `J`: `swapTable (pt s) u H` is `H` with `u j` written at `pt s j`
+       (`Program.overlay` of `Finset.univ.toList.map fun j => (pt s j, u j)`). A uniform oracle
+       is `swapTable (pt s) u H` for independent uniform `u ← draw J Y` and `H`
+       (`prEvent_swapTable`, from `Lemmas.prEvent_overlay_items`). Then
+       `swapTable (pt s) u H (pt s j) = u j` (injectivity of `pt s`) and `swapTable` agrees with
+       `H` off the points of `s`, so `K u (swapTable (pt s) u H) = K u H` (`hK`).
     2. `keyEvent_eq`: unfold; draw `s` first (`prEvent_bind_bind_swap`), step 1, the key is
        `K u H`, drop `s` (`OracleComp.prEvent_bind_const`), swap `u` and `H`.
     3. `swap_le`: as `Kdf.swap_le`. Wins do not read key generation
@@ -27,7 +31,13 @@ import Introspection.Malleable.Chain.FavBasic
        on the queries of the run (`Fresh.run_queries_congr`) and signing, `Valid` and
        `Follows` read only walks, which never read a point `pt s j` (`hsep`, `walk_congr`).
        `prEvent_mono_of_support`, `prEvent_or_le`; the first event is the ideal leak game
-       once `s` is dropped. -/
+       once `s` is dropped.
+    4. `hit_le` (as `Kdf.kdfHit_le`): nothing but the event reads the seed `s`: move its draw
+       after the tree (`prEvent_bind_bind_swap`, `CommitReveal.prEvent_bind_congr'`), fix `H`,
+       `u` and a tree `a` in the support of the adversary (`CommitReveal.prEvent_bind_le`). The
+       list of the points that the run queries has at most `Q` points (`Lemmas.queries_length`);
+       a union bound over the list (`Lemmas.prEvent_pt_mem_le`), each point being a point of at
+       most one seed (`hpt`, `Lemmas.prEvent_pt_le`). -/
 namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -75,40 +85,12 @@ private theorem swapTable_of_ne (u : J → Y) (H : D → Y) {y : D} (hy : ∀ j,
     exact fun h => hy j h.symm
   simp [swapTable, Program.overlay, hl]
 
-omit [Fintype D] [DecidableEq D] [Fintype J] [SampleableType Y] in
-/-- Redrawing `u i` for an item `i ∉ js` does not change the pairs of `js`. -/
-private theorem map_update_of_not_mem [DecidableEq J] {i : J} {js : List J} (hi : i ∉ js)
-    (g : J → Y) (v : Y) :
-    js.map (fun j => (p j, Function.update g i v j)) = js.map fun j => (p j, g j) :=
-  List.map_congr_left fun j hj => by
-    rw [Function.update_of_ne (by rintro rfl; exact hi hj)]
-
-omit [Fintype J] in
-/-- A uniform table is a uniform table with independent uniform values written at the points
-    of the items of `js` (no repeats). -/
-private theorem prEvent_overlay_items [Fintype J] [DecidableEq J] :
-    ∀ js : List J, js.Nodup → ∀ f : (D → Y) → ProbComp Prop,
-      prEvent ($ᵗ (D → Y) >>= f) =
-        prEvent ($ᵗ (J → Y) >>= fun u => $ᵗ (D → Y) >>= fun H =>
-          f (Program.overlay (js.map fun j => (p j, u j)) H))
-  | [], _, f => by
-    simp only [List.map_nil, Program.overlay_nil]
-    exact (OracleComp.prEvent_bind_const _ _).symm
-  | i :: js, hnd, f => by
-    rw [List.nodup_cons] at hnd
-    simp only [List.map_cons, Program.overlay_cons]
-    rw [CommitReveal.prEvent_resample i]
-    simp only [Function.update_self, map_update_of_not_mem p hnd.1]
-    rw [CommitReveal.prEvent_resample (p i) f]
-    exact CommitReveal.prEvent_bind_congr' _ _ _ fun v =>
-      prEvent_overlay_items js hnd.2 fun G => f (Function.update G (p i) v)
-
 /-- A uniform oracle is `swapTable p u H` for independent uniform `u` and `H`. -/
 private theorem prEvent_swapTable (f : (D → Y) → ProbComp Prop) :
     prEvent ($ᵗ (D → Y) >>= f) =
       prEvent (draw J Y >>= fun u => $ᵗ (D → Y) >>= fun H => f (swapTable p u H)) := by
   classical
-  exact prEvent_overlay_items p _ (Finset.nodup_toList _) f
+  exact Lemmas.prEvent_overlay_items p _ (Finset.nodup_toList _) f
 
 variable {enc} in
 omit [Fintype D] [SampleableType Y] in
@@ -215,6 +197,27 @@ theorem keyEvent_eq (hpt : ∀ s, Function.Injective (pt s))
   have h := prEvent_swapTable (pt s) fun H => pure (R (K (fun j => H (pt s j)) H))
   simp only [key_swapTable pt hpt K hK s, prEvent_norm] at h
   rw [h, prEvent_bind_map_swap]
+
+/-- The adversary queries a point of the seed with probability at most `Q·κ`. -/
+theorem hit_le (hpt : Function.Injective (Function.uncurry pt)) (κ : ℝ≥0∞)
+    (hκ : ∀ s₀, Pr{let s ← seed}[s = s₀] ≤ κ)
+    (K : (J → Y) → (D → Y) → (Fin E → B) × (Fin E → B))
+    (leak : (Fin E → B) × (Fin E → B) → Λ)
+    (adv : Adversary D Y ((Fin E → B) × Λ) (Sel E) B t) (Q : ℕ)
+    (hQ : ∀ p, ∀ a ∈ support (adv p), a.Within Q) :
+    Pr{let w ← swapGame seed K leak adv}[
+      SwapHit len enc dec secrets allowed adm ht pt K w.1 w.2.1 w.2.2.1 w.2.2.2] ≤
+      (Q : ℝ≥0∞) * κ := by
+  simp only [swapGame, SwapHit, prEvent_norm]
+  rw [prEvent_bind_bind_swap]
+  refine CommitReveal.prEvent_bind_le _ _ fun H _ => ?_
+  rw [prEvent_bind_bind_swap]
+  refine CommitReveal.prEvent_bind_le _ _ fun u _ => ?_
+  rw [prEvent_bind_map_swap]
+  refine CommitReveal.prEvent_bind_le _ _ fun a ha => ?_
+  refine (Lemmas.prEvent_pt_mem_le seed pt hpt κ hκ _).trans ?_
+  gcongr
+  exact_mod_cast Lemmas.queries_length _ _ _ _ _ _ (hQ _ a ha)
 
 end Fav
 

@@ -1,7 +1,8 @@
 import Introspection.Malleable.Chain.FavKeyBasic
+import Introspection.Malleable.Chain.Lemmas
 
-/-! The Favilla KEY: one KDF step, for keys of any type `Kt` (the proof of `Chain/FavSwap.lean`,
-    whose statements fix the key to a chain key).
+/-! The Favilla KEY: one KDF step, for keys of any type `Kt` (the proof of `Fav.swap_le`,
+    `Legacy/FavillaFirst/Step.lean`, whose statements fix the key to a chain key).
 
     * `swap_le`: a win with a key in `P` in the leak game against `realGen seed pt K` has at most
       the probability of a win with a key in `P` in the leak game against `idealGen K`, plus the
@@ -61,40 +62,12 @@ theorem swapTable_of_ne (u : J → Y) (H : D → Y) {y : D} (hy : ∀ j, p j ≠
     exact fun h => hy j h.symm
   simp [swapTable, Program.overlay, hl]
 
-omit [Fintype D] [DecidableEq D] [Fintype J] [SampleableType Y] in
-/-- Redrawing `u i` for an item `i ∉ js` does not change the pairs of `js`. -/
-theorem map_update_of_not_mem [DecidableEq J] {i : J} {js : List J} (hi : i ∉ js)
-    (g : J → Y) (v : Y) :
-    js.map (fun j => (p j, Function.update g i v j)) = js.map fun j => (p j, g j) :=
-  List.map_congr_left fun j hj => by
-    rw [Function.update_of_ne (by rintro rfl; exact hi hj)]
-
-omit [Fintype J] in
-/-- A uniform table is a uniform table with independent uniform values written at the points
-    of the items of `js` (no repeats). -/
-theorem prEvent_overlay_items [Fintype J] [DecidableEq J] :
-    ∀ js : List J, js.Nodup → ∀ f : (D → Y) → ProbComp Prop,
-      prEvent ($ᵗ (D → Y) >>= f) =
-        prEvent ($ᵗ (J → Y) >>= fun u => $ᵗ (D → Y) >>= fun H =>
-          f (Program.overlay (js.map fun j => (p j, u j)) H))
-  | [], _, f => by
-    simp only [List.map_nil, Program.overlay_nil]
-    exact (OracleComp.prEvent_bind_const _ _).symm
-  | i :: js, hnd, f => by
-    rw [List.nodup_cons] at hnd
-    simp only [List.map_cons, Program.overlay_cons]
-    rw [CommitReveal.prEvent_resample i]
-    simp only [Function.update_self, map_update_of_not_mem p hnd.1]
-    rw [CommitReveal.prEvent_resample (p i) f]
-    exact CommitReveal.prEvent_bind_congr' _ _ _ fun v =>
-      prEvent_overlay_items js hnd.2 fun G => f (Function.update G (p i) v)
-
 /-- A uniform oracle is `swapTable p u H` for independent uniform `u` and `H`. -/
 theorem prEvent_swapTable (f : (D → Y) → ProbComp Prop) :
     prEvent ($ᵗ (D → Y) >>= f) =
       prEvent (draw J Y >>= fun u => $ᵗ (D → Y) >>= fun H => f (swapTable p u H)) := by
   classical
-  exact prEvent_overlay_items p _ (Finset.nodup_toList _) f
+  exact Lemmas.prEvent_overlay_items p _ (Finset.nodup_toList _) f
 
 variable {enc} in
 omit [Fintype D] [SampleableType Y] in

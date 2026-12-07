@@ -2,8 +2,8 @@ import Introspection.Malleable.Chain.FavBasic
 
 /-! The Favilla KEY as its code derives a vault (`pqv_derive` in `g0/src/pqv.c` of
     favilla-key): definitions, and the facts shared by the proof files. The earlier model
-    (`Chain/FavBasic.lean`, `PQSB/Favilla.lean`) follows the description of issue #7; this
-    one follows the code. The PQSB instance is in `PQSB/FavillaKeyBasic.lean`.
+    (`Legacy/FavillaFirst/`) follows the description of issue #7 and is superseded by this
+    one, which follows the code. The PQSB instance is in `PQSB/FavillaKeyBasic.lean`.
 
     Oracle. As in `Chain/FavBasic.lean`: one uniform oracle on tagged points `Pt D Mn Y J`, the
     chain points and the inputs of the three levels of the key derivation (`seedPt`, `rootPt`,

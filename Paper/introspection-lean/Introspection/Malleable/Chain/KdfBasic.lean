@@ -1,5 +1,6 @@
 import Introspection.Malleable.CommitRevealChain
 import Introspection.Malleable.CommitRevealExample
+import Introspection.Malleable.Chain.Lemmas
 
 /-! Secrets derived from a seed through a key derivation function, with a leak of the
     secrets given to the adversary: definitions.
@@ -215,14 +216,6 @@ theorem pkOf_kdfTable (len : Fin E → ℕ) (hsep : ∀ s i e k b, kdfPt s i ≠
     pkOf len enc dec (kdfTable kdfPt s u H) x = pkOf len enc dec H x :=
   funext fun e => walk_kdfTable kdfPt dec hsep s u H e 0 (len e) (x e)
 
-omit [DecidableEq D] in
-/-- Redrawing `u i` for an entry `i ∉ es` does not change the pairs of `es`. -/
-theorem map_update_of_not_mem {s : S} {i : Fin E} {es : List (Fin E)} (hi : i ∉ es)
-    (g : Fin E → Y) (v : Y) :
-    es.map (fun j => (kdfPt s j, Function.update g i v j)) = es.map fun j => (kdfPt s j, g j) :=
-  List.map_congr_left fun j hj => by
-    rw [Function.update_of_ne (by rintro rfl; exact hi hj)]
-
 variable [Fintype D] [SampleableType Y]
 
 /-- A uniform table is a uniform table with independent uniform answers written at the
@@ -239,7 +232,7 @@ theorem prEvent_overlay_kdf (s : S) :
     rw [List.nodup_cons] at hnd
     simp only [List.map_cons, Program.overlay_cons]
     rw [Program.resample_fin i]
-    simp only [Function.update_self, map_update_of_not_mem kdfPt hnd.1]
+    simp only [Function.update_self, Lemmas.map_update_of_not_mem (kdfPt s) hnd.1]
     rw [CommitReveal.prEvent_resample (kdfPt s i) f]
     exact CommitReveal.prEvent_bind_congr' _ _ _ fun v =>
       prEvent_overlay_kdf s es hnd.2 fun G => f (Function.update G (kdfPt s i) v)

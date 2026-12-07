@@ -4,10 +4,12 @@ import Introspection.Malleable.Chain.FavKeySample
 import Introspection.Malleable.Chain.FavKeyFail
 import Introspection.PQSB.FavillaKeyMask
 import Introspection.PQSB.FavillaKeyBlock
+import Introspection.PQSB.Numeric
 
 /-! Security at rest of a PQSB-segwit vault that the Favilla KEY derives, as its code does it
-    (`pqv_derive`, `pqv_coarse`, `pqv_export` in `g0/src/pqv.c` of favilla-key). The model of
-    `PQSB/Favilla.lean` follows the description of issue #7; this one follows the code.
+    (`pqv_derive`, `pqv_coarse`, `pqv_export` in `g0/src/pqv.c` of favilla-key). The first
+    model, `Legacy/FavillaFirst/AtRest.lean`, follows the description of issue #7 and is
+    superseded by this one, which follows the code.
 
     Model: the random-oracle model, classical queries. One uniform oracle on tagged points
     (`FavPoint`): the links of the chains (SHA256, RIPEMD160) and the three levels of the key
@@ -61,9 +63,10 @@ import Introspection.PQSB.FavillaKeyBlock
       `Pr[win | made] ≤ (Q·(κ + 2^-255) + (Q + 1)·2^-152)·(1 + 2^-81)`. Equal commitments are
       refused, so the `2^-147` of `favilla_at_rest` is not in this bound.
 
-    Proof. Three KDF steps (`FavKey.swap_le`, `FavKey.hit_le`), as in `PQSB/Favilla.lean`, for a
-    key that carries the other values: the item values become uniform at a cost of
-    `Q·(κ + 2^-256 + 2^-256)`. Given that every scalar accepts a try, its accepted value is
+    Proof. Three KDF steps (`FavKey.swap_le`, `FavKey.hit_le`), as in
+    `Legacy/FavillaFirst/AtRest.lean`, for a key that carries the other values: the item
+    values become uniform at a cost of `Q·(κ + 2^-256 + 2^-256)`. Given that every scalar
+    accepts a try, its accepted value is
     uniform below `spread` and independent of everything else, the other values included
     (`ideal_le`, from the symmetry `keyTry_symmetric`), so the game is at most the game with
     uniform offsets (`offGen`). There, for fixed other values the cells are fixed, and the
@@ -87,14 +90,6 @@ namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey
 open scoped ENNReal
-
-/-- Proves an inequality between finite values of `ℝ≥0∞` built from numerals and casts of
-    natural numbers by reading it in `ℝ` (as in `AtRest.lean`). -/
-local macro "toReal_le" : tactic => `(tactic| (
-  refine (ENNReal.toReal_le_toReal (by simp [ENNReal.mul_eq_top, ENNReal.div_eq_top])
-    (by simp [ENNReal.mul_eq_top, ENNReal.div_eq_top])).mp ?_
-  simp [ENNReal.toReal_add, ENNReal.mul_eq_top, ENNReal.div_eq_top]
-  linarith))
 
 section main
 variable {Mn I : Type} [Fintype Mn] [DecidableEq Mn] [Fintype I] [DecidableEq I] {E C t : ℕ}

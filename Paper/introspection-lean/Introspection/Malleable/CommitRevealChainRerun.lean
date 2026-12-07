@@ -12,8 +12,9 @@ import Introspection.Malleable.Chain.RerunMulMarginal
     The PQSB-segwit builder refuses a key with two equal commitments and the user
     runs it again under the same hash functions: `Scheme.withRetry` with
     `acc p = decide (Function.Injective p)`, at most `N + 1` runs, the last key kept
-    even if it is refused (`Retry.lean`). `Chain.advantage_rerun_le` bounds the
-    advantage by `advantageDistinct` plus the probability that one run is refused;
+    even if it is refused (`Retry.lean`). `Chain.advantage_rerun_le` (additive form, kept in
+    `Legacy/RerunAdditive.lean`) bounds the advantage by `advantageDistinct` plus the
+    probability that one run is refused;
     here that term becomes a factor. Each run draws the whole key `secrets`, with
     guessing probability at most `ε` for each secret given the others (`hε`). Write
     `M = |Y|`, `E' = ∑ e, len e`, `E'' = ∑ e, (len e - 1)` and

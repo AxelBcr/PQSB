@@ -13,10 +13,11 @@ import Introspection.Malleable.Chain.Rerun
 import Introspection.Malleable.CommitRevealChainRedraw
 import Introspection.Malleable.CommitRevealChainRedrawCap
 import Introspection.Malleable.CommitRevealChainRerun
+import Introspection.Legacy.RerunAdditive
 import Introspection.Malleable.CommitRevealChainKdf
 import Introspection.PQSB.AtRest
 import Introspection.PQSB.Numeric
-import Introspection.PQSB.Favilla
+import Introspection.Legacy.FavillaFirst.AtRest
 import Introspection.Malleable.CommitRevealChainAlias
 import Introspection.Malleable.CommitRevealChainRedrawAlias
 import Introspection.PQSB.AtRestScript

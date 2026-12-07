@@ -1,4 +1,5 @@
 import Introspection.Malleable.Chain.RerunMulBasic
+import Introspection.Malleable.Chain.Lemmas
 
 /-! A whole key built again: the refused rounds are independent of the kept one.
 
@@ -12,16 +13,16 @@ import Introspection.Malleable.Chain.RerunMulBasic
     * `allRefused_le`: whatever the adversary's input, all `T + 1` rounds are refused
       with probability at most `rhoRound ^ (T + 1)`.
 
-    Proof of `tops_not_injective_le`: the private `Rerun.prEvent_top_not_injective_le`
-    of `Chain/Rerun.lean`, copied here with its helper, `rhoRound` unfolded.
+    Proof of `tops_not_injective_le`: `Rerun.prEvent_top_not_injective_le` of `Chain/Rerun.lean`
+    (`rhoRound` unfolded).
 
     Proof of `refused_le` and `allRefused_le`. With `hlen` and `hL`,
     `topsB len dec x ℓ i j` is the last link of the row `ℓ (idx i j)` read through
     `dec i (len i - 1)` (`topsB_eq`): round `j` is refused by an event of its block of
     rows `ℓ (idx · j)` alone. `P`, the input `inpSel (fun _ => k)` and the tree read
     `pick x (fun _ => k)`, `pick ℓ (fun _ => k)` and `g` only, never the rows of a
-    round `j ≠ k`. Fix the secrets (`prEvent_bind_le_mul`, a private copy here of
-    `Script.prEvent_bind_le_const_mul`). Induction over the set of refused rounds
+    round `j ≠ k`. Fix the secrets (`Script.prEvent_bind_le_const_mul` of `Script/Prob.lean`).
+    Induction over the set of refused rounds
     (`prEvent_blocks_le`), as `Lemmas.prEvent_rows_le` of `Chain/Lemmas.lean` but with
     blocks of rows: draw the block of round `j` again as a fresh uniform
     `u : Fin E → Fin L → Y` (`Redraw.prEvent_spread` with `ι = fun i => idx i j`,
@@ -44,60 +45,14 @@ variable {B D Y : Type} {E T t L : ℕ}
   (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D) (dec : Fin E → ℕ → Y → B)
   (secrets : ProbComp (Fin E → B))
 
-/-- The last chain values of two entries agree with probability at most `F/M`
-    over the links: they read two different uniform links. -/
-private theorem prEvent_top_eq_le (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e) (F : ℕ)
-    (hfib : ∀ e k c, k < len e → (Finset.univ.filter fun y => dec e k y = c).card ≤ F)
-    (x : Fin E → B) {a b : Fin E} (hab : a ≠ b) :
-    Pr{let ℓ ← $ᵗ (Fin E → Fin L → Y)}[chainVal dec x ℓ a (len a) = chainVal dec x ℓ b (len b)] ≤
-      (F : ℝ≥0∞) * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-  simp only [Rerun.chainVal_len len dec hL hlen]
-  exact Coincide.prEvent_link_eq_le dec a ⟨len a - 1, by have := hL a; have := hlen a; omega⟩ F
-    (fun c => hfib a (len a - 1) c (by have := hlen a; omega))
-    (fun ℓ => dec b (len b - 1) (ℓ b ⟨len b - 1, by have := hL b; have := hlen b; omega⟩))
-    fun ℓ r u => by simp [Function.update_of_ne hab.symm]
-
 /-- Some two entries have the same last chain value with probability at most
     `rhoRound Y E F` over the links. -/
 theorem tops_not_injective_le (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e) (F : ℕ)
     (hfib : ∀ e k c, k < len e → (Finset.univ.filter fun y => dec e k y = c).card ≤ F)
     (x : Fin E → B) :
     Pr{let ℓ ← $ᵗ (Fin E → Fin L → Y)}[¬ Function.Injective fun e => chainVal dec x ℓ e (len e)] ≤
-      rhoRound Y E F := by
-  classical
-  have hcard : ((Finset.univ : Finset (Fin E)).powersetCard 2).card = E * (E - 1) / 2 := by
-    rw [Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin, Nat.choose_two_right]
-  refine (prEvent_mono _ _ (fun ℓ => ∃ s ∈ (Finset.univ : Finset (Fin E)).powersetCard 2,
-      ∃ a ∈ s, ∃ b ∈ s, a ≠ b ∧ chainVal dec x ℓ a (len a) = chainVal dec x ℓ b (len b))
-      ?_).trans ?_
-  · intro ℓ h
-    simp only [Function.Injective, not_forall] at h
-    obtain ⟨a, b, hv, hab⟩ := h
-    exact ⟨{a, b}, Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, Finset.card_pair hab⟩,
-      a, by simp, b, by simp, hab, hv⟩
-  · refine (prEvent_exists_finset_le_card_mul _ _ _
-      (ε := (F : ℝ≥0∞) * (Fintype.card Y : ℝ≥0∞)⁻¹) fun s hs => ?_).trans (le_of_eq ?_)
-    · obtain ⟨a, b, hab, rfl⟩ := Finset.card_eq_two.mp (Finset.mem_powersetCard.mp hs).2
-      refine (prEvent_mono _ _
-        (fun ℓ => chainVal dec x ℓ a (len a) = chainVal dec x ℓ b (len b)) fun ℓ h => ?_).trans
-        (prEvent_top_eq_le len dec hL hlen F hfib x hab)
-      obtain ⟨a', ha', b', hb', hne, hv⟩ := h
-      simp only [Finset.mem_insert, Finset.mem_singleton] at ha' hb'
-      rcases ha' with rfl | rfl <;> rcases hb' with rfl | rfl
-      · exact absurd rfl hne
-      · exact hv
-      · exact hv.symm
-      · exact absurd rfl hne
-    · rw [hcard, rhoRound, div_eq_mul_inv, mul_assoc]
-
-/-- A bound by a constant multiple of another continuation survives a common draw. -/
-private theorem prEvent_bind_le_mul {α : Type} (mx : ProbComp α) (f g : α → ProbComp Prop)
-    (C : ℝ≥0∞) (h : ∀ a, prEvent (f a) ≤ C * prEvent (g a)) :
-    prEvent (mx >>= f) ≤ C * prEvent (mx >>= g) := by
-  let : MeasurableSpace α := ⊤
-  rw [prEvent_bind_of_discrete, prEvent_bind_of_discrete,
-    ← MeasureTheory.lintegral_const_mul C Measurable.of_discrete]
-  exact MeasureTheory.lintegral_mono h
+      rhoRound Y E F :=
+  Rerun.prEvent_top_not_injective_le len dec hL hlen F hfib x
 
 /-- `spread` keeps the table at the points outside the image of `ι`. -/
 private theorem spread_off {V : Type} {n : ℕ} (ι : Fin E → Fin n) (w : Fin E → V)
@@ -147,9 +102,9 @@ private theorem prEvent_blocks_le {V : Type} [SampleableType V] (c : ℝ≥0∞)
     rw [prEvent_bind_bind_swap]
     calc _ ≤ c * prEvent ($ᵗ (Fin (E * (T + 1)) → V) >>= fun w =>
           (fun p => (∀ j' ∈ K, A fun i => w (idx i j')) ∧ p) <$> f w) := by
-          refine prEvent_bind_le_mul _ _ _ _ fun w => ?_
+          refine Script.prEvent_bind_le_const_mul _ _ _ _ fun w _ => ?_
           rw [prEvent_bind_bind_swap, map_eq_bind_pure_comp]
-          refine prEvent_bind_le_mul _ _ _ _ fun p => ?_
+          refine Script.prEvent_bind_le_const_mul _ _ _ _ fun p _ => ?_
           by_cases h : (∀ j' ∈ K, A fun i => w (idx i j')) ∧ p
           · simp only [Function.comp_apply]
             rw [eq_true h]
@@ -197,7 +152,7 @@ theorem refused_le (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e) (F : �
   classical
   have hm : ∀ e, len e - 1 < L := fun e => by have := hL e; have := hlen e; omega
   simp only [allGame, prEvent_norm]
-  refine prEvent_bind_le_mul _ _ _ _ fun x => ?_
+  refine Script.prEvent_bind_le_const_mul _ _ _ _ fun x _ => ?_
   have key := prEvent_blocks_le (rhoRound Y E F) (fun u : Fin E → Fin L → Y =>
       ¬ Function.Injective fun i => dec i (len i - 1) (u i ⟨len i - 1, hm i⟩))
     (prEvent_refused_le len dec hL hlen F hfib (pick x fun _ => k)) (Finset.Iio k)

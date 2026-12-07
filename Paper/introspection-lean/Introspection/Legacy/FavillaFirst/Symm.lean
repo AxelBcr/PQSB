@@ -1,6 +1,13 @@
-import Introspection.Malleable.Chain.FavBasic
+import Introspection.Legacy.FavillaFirst.Basic
 
-/-! Favilla: the symmetry of the capped rejection sampler.
+/-! Legacy: the first Favilla model (issue #7 of PQSB), the symmetry of the capped rejection
+    sampler.
+
+    Superseded by the sampler of the KEY model (`FavKey.firstTry` with a `Symmetric` decoding,
+    `Chain/FavKeySample.lean`; `keyTry_symmetric` in `PQSB/FavillaKeyMask.lean`), which is the
+    sampler of `pqv.c`: this file is about the sampler of issue #7, which returns a value when
+    no try is accepted. Kept for traceability, with the same full names and statements as before
+    the move (Axel's rule: superseded Lean is moved here, not deleted).
 
     * `scalars_const`: when every block lies inside or outside each free part (`hblk`), two
       vectors of scalars with the same blocks have the same probability.
@@ -24,6 +31,7 @@ import Introspection.Malleable.Chain.FavBasic
       item (`pick_eq_last`), so `Pr[y ∉ free (cellsOf v i) ∧ scalars v i = y]
       ≤ Pr[v (.inr (i, Fin.last C)) = y] = 1/|Y|` (`SampleableType.prEvent_uniformSample`,
       counting). -/
+
 namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal

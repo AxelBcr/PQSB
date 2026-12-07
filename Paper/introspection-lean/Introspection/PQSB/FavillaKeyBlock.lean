@@ -1,4 +1,5 @@
 import Introspection.PQSB.FavillaKeyBasic
+import Introspection.Malleable.Chain.Rerun
 
 /-! The Favilla KEY on PQSB-segwit: the game with uniform other values and uniform offsets.
 
@@ -27,8 +28,9 @@ import Introspection.PQSB.FavillaKeyBasic
          `b`: `mem_support_blockSecrets`, `leakOf_favDerive`, as `favilla_hlam`) and the
          per-block bound `favilla_block_le` (its hypothesis `∃ s, blkV _ s = b` holds on the
          support of the block law).
-      5. The average of `epsBlock`: as `Fav.sum_epsBlock_le` (`Chain/FavMass.lean`, with its
-         lemmas `sum_prEvent_mul` and `sum_inv_card_fibre_le`) with the point mass
+      5. The average of `epsBlock`: as `Fav.sum_epsBlock_le` (`Legacy/FavillaFirst/Blocks.lean`,
+         with its lemmas `sum_prEvent_mul` and `sum_inv_card_fibre_le` of `Chain/FavBlock.lean`)
+         with the point mass
          `Pr[μ i = y] ≤ (if y ∈ freePart Lw (c i) then 1/m else 0)` (`prEvent_uniform_le`: the
          offset of entry `i` is uniform and `ofVal ∘ scalar` is injective), so the average is
          at most `E·(m/2^204 + 2)/m` (`card_image_favBlock_le`, `nIn_le`)
