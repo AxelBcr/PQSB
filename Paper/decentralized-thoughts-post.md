@@ -188,8 +188,8 @@ Naive pool opening would leak $8! = 40{,}320$ valid permutations ($\mu = 8!$), t
 
 * **Pros:** Fits inside standard **P2WSH relay policy** (2,526-byte witness script, 201 ops, 43-byte funding output, ~1,182 vB spend) — **broadcasts through the ordinary Bitcoin mempool** without special miner deals.
 * **Trade-offs:** Lower **in-flight** security (once a spend is broadcast and awaiting confirmation) and slower signing:
-  * **88-bit in-flight security** (~150-bit at rest): signs in **~28 seconds** on an RTX 5090 (~37 minutes on an Apple M3 laptop).
-  * **96-bit in-flight security** (~150-bit at rest): signs in **~2 hours** on an RTX 5090 (~6.5 days on an M3 laptop).
+  * **88-bit in-flight security** (~150-bit at rest): signs in **~8.7 seconds** on an RTX 5090 (~5.6 minutes on an Apple M3 laptop).
+  * **96-bit in-flight security** (~150-bit at rest): signs in **~37 minutes** on an RTX 5090 (~24 hours on an M3 laptop).
   * Note that in-flight security applies *only* during the ~10-minute confirmation window (before spending, coins sit behind ~150-bit hash preimage security plus a 256-bit P2WSH script hash). Even at 88 bits, forging one spend costs roughly 1,000 blocks (~1 week) of the *entire* Bitcoin network's SHA-256 hashpower; at 96 bits, roughly 5 years of the entire network.
 
 ### 2. PQSB-legacy: high security and laptop-speed signing, sent directly to a miner
