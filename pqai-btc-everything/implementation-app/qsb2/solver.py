@@ -187,6 +187,17 @@ def _stop_as_exit():
         for sig, before in held.items(): signal.signal(sig, before)
 
 
+_cpu_threads = ContextVar('solver_cpu_threads', default=None)     # set by hybrid.py only (--cpu-threads); None: every core
+
+
+def _command(solver, names, args, cpu_batch):
+    """The solver's command line over these job files: a CPU build also takes its threads, one a core unless
+    hybrid.py set another number, and the tries of a launch."""
+    cmd = [solver] + names + [str(a) for a in args]
+    if is_cpu(solver): cmd += ['--threads', str(_cpu_threads.get() or os.cpu_count() or 1), '--batch', str(cpu_batch)]
+    return cmd
+
+
 def _run(solver, jobs, args, cpu_batch=1024):
     with _stop_as_exit():
         return _run_jobs(solver, jobs, args, cpu_batch)
@@ -199,8 +210,7 @@ def _run_jobs(solver, jobs, args, cpu_batch):
             with tempfile.NamedTemporaryFile(dir=_job_dir.get(), suffix='.qsbjob', delete=False) as f:
                 names.append(f.name)
                 f.write(b)
-        cmd = [solver] + names + [str(a) for a in args]
-        if is_cpu(solver): cmd += ['--threads', str(os.cpu_count() or 1), '--batch', str(cpu_batch)]
+        cmd = _command(solver, names, args, cpu_batch)
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode != 0: raise RuntimeError(f'solver failed ({p.returncode}): {p.stderr.strip()}')
         return [line.split() for line in p.stdout.splitlines()]
