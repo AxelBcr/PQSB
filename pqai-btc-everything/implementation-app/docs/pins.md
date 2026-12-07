@@ -36,9 +36,13 @@ operation.
 |---|---|---|---|---|---|---|---|
 | 64 | 9 | 79 | 4 | 58, then eight of 59 | 1,985 bytes, 201 operations | 2^-64.09 | 2^15.79 |
 | 72 | 9 | 79 | 4 | 57, then eight of 59 | 1,985 bytes, 201 operations | 2^-72.09 | 2^23.79 |
+| 77 | 8 | 99 | 5 | 56, then seven of 59 | 2,402 bytes, 201 operations | 2^-77.42 | 2^28.11 |
+| 79 | 8 | 88 | 6 | 56, then seven of 59 | 2,176 bytes, 201 operations | 2^-79.00 | 2^29.79 |
 | 80 | 9 | 79 | 4 | 56, then eight of 59 | 1,985 bytes, 201 operations | 2^-80.09 | 2^31.79 |
+| 85 | 8 | 99 | 5 | 55, then seven of 59 | 2,402 bytes, 201 operations | 2^-85.42 | 2^36.11 |
 | 87 | 8 | 88 | 6 | 55, then seven of 59 | 2,176 bytes, 201 operations | 2^-87.00 | 2^37.79 |
 | 88 | 9 | 79 | 4 | 55, then eight of 59 | 1,985 bytes, 201 operations | 2^-88.09 | 2^39.79 |
+| 93 | 8 | 99 | 5 | 54, then seven of 59 | 2,402 bytes, 201 operations | 2^-93.42 | 2^44.11 |
 | 95 | 8 | 88 | 6 | 55, 58, then six of 59 | 2,176 bytes, 201 operations | 2^-95.00 | 2^45.79 |
 
 The table is a subset of the possible settings: the search below finds many layouts within P2WSH's limits, and these
@@ -49,7 +53,13 @@ up to 127 commitments, and recomputed here with this repository's formulas. Leve
 change only the lengths: a byte less at a position is 8 bits more for the forger and 8 more for the signer. Levels 87
 and 95 come from the same search, rerun here over every length of 55 to 59 bytes: 8 positions, 88 commitments and 6
 pins leave a forger 2 arrangements, (8 - 6)!, and give about a bit less than 88 and 96 for a quarter of the tries.
-95% of the signer's solutions stay within that cutoff (`sample(88, 8, 6)`: 0.947; 0.952 for 79, 9, 4). A spend of
+95% of the signer's solutions stay within that cutoff (`sample(88, 8, 6)`: 0.947; 0.952 for 79, 9, 4). Level 79
+has the layout of 87 and 95 at 56 bytes. Levels 77, 85 and 93 come from a search over 5 to 12 positions and 0 to 8
+pins, each with the most commitments that 201 operations and 3,600 bytes allow: 8 positions, 99 commitments and 5
+pins leave 6 arrangements, (8 - 5)!, and 97% of the solutions stay within them (`sample(99, 8, 5)`: 0.967 over
+20,000). The forger's work over the signer's is 2^49.3 for this layout and 2^49.2 for 88 and 6 pins, against 2^48.3
+for 79 and 4. At 95 two layouts tie: 55, 58, then six of 59, and 54, then seven of 59, have the same bound, the same
+tries and the same script size; the first is kept, as earlier releases built it. A spend of
 this layout at test lengths, 59 bytes at every position, had 48 witness items and 1,077 vB; at the real lengths it is
 4 or 5 witness bytes shorter. Level 96 (9 positions, 55, 58, then seven of 59; 2^47.79 tries) is no longer built. For
 comparison, the lock without pins asked the signer for 2^37.89 tries at level 80 and 2^45.89 at level 88. Its levels
@@ -57,7 +67,7 @@ comparison, the lock without pins asked the signer for 2^37.89 tries at level 80
 
 * **The bound.** `PinLock.forgery_bound`: the first term of the bound of `p2wsh.md` with the arrangements a spend
   leaves in the place of h!, and the second term unchanged. A spend of these levels is published only if it leaves
-  the fewest arrangements there can be, 5! = 120.
+  the fewest arrangements there can be: 5! = 120 with 4 pins, 3! = 6 with 5, 2! = 2 with 6.
 * **The signer.** `PinLock.owner_tries`: each position chooses among the commitments left, less those that a pin
   below it needs. About 95% of the solutions leave 120 arrangements; the others leave 240 or more and are dropped. The
   figures above include that (`KEPT`).
@@ -222,6 +232,10 @@ tries.
 * **[open] Levels 87 and 95**, 8 positions and 6 pins. Their figures are counted and tested, and the layout was spent
   on regtest at test lengths (`p2wsh demo --level 87` in `tests/run.py --regtest`); neither was spent at its real
   lengths. Nobody has reviewed the bound with 6 pins.
+* **[open] Levels 77, 79, 85 and 93.** Their figures are counted and tested here (`tests/pins.py`, `tests/run.py`); none
+  was spent at its real lengths in this repository. The scripts of all ten levels, as test locks from a public label,
+  are given as bytes that Lean's kernel checks in the proofs of `post-quantum-bitcoin-multisig` (`gate-proof/`), with
+  the bound for every number of pins.
 
 ## Run
 

@@ -347,10 +347,11 @@ def legacy_four_solver_spend():
 
 
 def p2wsh_levels():
-    print('SegWit PQSB: the six levels, the lock with pins')
-    nine, eight = (1985, 79, 9, 4), (2176, 88, 8, 6)
-    want = {64: (nine, 15.79, -64.09), 72: (nine, 23.79, -72.09), 80: (nine, 31.79, -80.09), 87: (eight, 37.79, -87.0),
-            88: (nine, 39.79, -88.09), 95: (eight, 45.79, -95.0)}
+    print('SegWit PQSB: the ten levels, the lock with pins')
+    nine, eight, five = (1985, 79, 9, 4), (2176, 88, 8, 6), (2402, 99, 8, 5)
+    want = {64: (nine, 15.79, -64.09), 72: (nine, 23.79, -72.09), 77: (five, 28.11, -77.42), 79: (eight, 29.79, -79.0),
+            80: (nine, 31.79, -80.09), 85: (five, 36.11, -85.42), 87: (eight, 37.79, -87.0), 88: (nine, 39.79, -88.09),
+            93: (five, 44.11, -93.42), 95: (eight, 45.79, -95.0)}
     for b, ((size, n, h, k), t, f) in want.items():
         lk = p2wsh_pins.PinLock.level(b)
         got = (len(lk.script), round(math.log2(lk.owner_tries()), 2), round(math.log2(lk.forgery_bound()), 2))

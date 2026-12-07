@@ -32,7 +32,7 @@ each folder: 0 failed on the same 4-core machine with `search_shani_cpu`.
 
 ## Choosing the mode, the level and the hardware
 
-* **Mode.** *SegWit PQSB*, the P2WSH lock with pins: levels 64 to 95 bits; its address is an ordinary P2WSH address that any
+* **Mode.** *SegWit PQSB*, the P2WSH lock with pins: ten levels from 64 to 95 bits; its address is an ordinary P2WSH address that any
   wallet pays, and its spend is standard, so any node relays it. *Legacy PQSB*, the legacy lock with four components:
   levels 92 to 140 bits; both of its transactions are nonstandard and go to a miner directly.
 * **Level.** The classical forgery work in bits: a forger who holds the openings of one spend succeeds with chance at

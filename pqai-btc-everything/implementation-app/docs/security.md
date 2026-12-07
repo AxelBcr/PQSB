@@ -4,7 +4,7 @@
 
 | | signer | forger, classical |
 |---|---|---|
-| SegWit PQSB, the P2WSH lock with pins, levels 64 to 95 | 2^15.79 to 2^45.79 | at most 2^-64.09 to 2^-95.00 a try with the openings and tags of one spend that leaves 120 arrangements (2 at levels 87 and 95) |
+| SegWit PQSB, the P2WSH lock with pins, levels 64 to 95 | 2^15.79 to 2^45.79 | at most 2^-64.09 to 2^-95.00 a try with the openings and tags of one spend that leaves 120 arrangements (6 at levels 77, 85 and 93; 2 at levels 79, 87 and 95) |
 | Legacy PQSB, levels 92 to 140 | 2^19.80 to 2^41.27 | at most 2^-92.00 to 2^-140.00 a try |
 
 The levels are in [`pins.md`](pins.md) and [`legacy.md`](legacy.md). The P2WSH bound of [`p2wsh.md`](p2wsh.md) is for

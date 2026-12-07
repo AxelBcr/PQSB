@@ -13,7 +13,7 @@ formalization of its mathematical results. The paper builds two instances of pra
 * **A tradeoff between signing time and forgery resistance.** Raising Legacy PQSB's forgery target to about 132 bits
   requires about 2^35.2 signing trials: about 9 s expected on one RTX 5090, where three spends on the build before
   took 8 to 20 s, and about 12 minutes on the M3's GPU. Legacy PQSB comes at seven levels, from 92 to 140 bits, and SegWit PQSB at
-  six, from 64 to 95.
+  ten, from 64 to 95.
 * **SegWit compatibility with mempool propagation.** SegWit PQSB fits the standard P2WSH relay limits, so any node
   relays its spends. At an 80-bit classical forgery target it requires
   about 2^31.8 signing trials: about a second on one RTX 5090, where ten regtest spends took 0.09 to 2.21 s, and about
@@ -131,18 +131,24 @@ The spend is standard: any node relays it.
 
 The table is a subset of the possible settings: a search over 7 to 10 positions, 1 to 6 pins and up to 127
 commitments finds many layouts within P2WSH's limits, and these are some of those that need the fewest tries for
-their level. Levels 87 and 95 use 8 positions and 6 pins: about a bit below 88 and 96, for a quarter of the tries.
+their level. Levels 79, 87 and 95 use 8 positions and 6 pins: about a bit below 80, 88 and 96, for a quarter of the
+tries. Levels 77, 85 and 93 use 8 positions, 99 commitments and 5 pins, between those of nine positions.
 
 | level | positions | commitments | pins | lengths of T | bytes | signer's tries | RTX 5090 | MacBook M3, GPU | 4 x86 cores |
 |---|---|---|---|---|---|---|---|---|---|
 | 64 | 9 | 79 | 4 | 58, 8 × 59 | 1,985 | 2^15.79 | under a second | under a second | under a second |
 | 72 | 9 | 79 | 4 | 57, 8 × 59 | 1,985 | 2^23.79 | under a second | under a second | under a second |
+| 77 | 8 | 99 | 5 | 56, 7 × 59 | 2,402 | 2^28.11 | under a second | 6 s | 7 s |
+| 79 | 8 | 88 | 6 | 56, 7 × 59 | 2,176 | 2^29.79 | under a second | 18 s | 22 s |
 | 80 | 9 | 79 | 4 | 56, 8 × 59 | 1,985 | 2^31.79 | under a second | 73 s | 88 s |
+| 85 | 8 | 99 | 5 | 55, 7 × 59 | 2,402 | 2^36.11 | 18 s | 24 min | 29 min |
 | 87 | 8 | 88 | 6 | 55, 7 × 59 | 2,176 | 2^37.79 | 59 s | 77 min | 94 min |
 | 88 | 9 | 79 | 4 | 55, 8 × 59 | 1,985 | 2^39.79 | 4 min | 5.2 hours | 6.3 hours |
+| 93 | 8 | 99 | 5 | 54, 7 × 59 | 2,402 | 2^44.11 | 78 min | 4 days | 5 days |
 | 95 | 8 | 88 | 6 | 55, 58, 6 × 59 | 2,176 | 2^45.79 | 4.2 hours | 14 days | 17 days |
 
-Every script has 201 operations. A spend is about 1,060 vB with 9 positions and about 1,076 vB with 8. The columns
+Every script has 201 operations. A spend is about 1,060 vB with 9 positions, about 1,076 vB with 8 positions and 6 pins, and about 1,125 vB with 8
+positions and 5 pins. The columns
 take 4.05 billion tries a second on the RTX 5090 (over 2^35 tries at level 80, on the lock without pins), 51.2 million
 on the M3's GPU (2^30 tries at level 72; two spends of the lock with pins at level 80 measured 51.6 million) and 42.1
 million on four cores of an Intel Xeon with the SHA extensions and AVX-512 (level 64): `docs/opt-cuda.md`,
