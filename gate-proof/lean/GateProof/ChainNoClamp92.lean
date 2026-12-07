@@ -1,0 +1,197 @@
+/-
+ChainNoClamp92: the P2WSH lock without a clamp, given as its bytes. Written by `gate-proof/check/chain_instance.py`
+from the bytes alone; do not edit by hand.
+
+Level 92 of `qsb2/p2wsh.py`, branch `pqai-btc-main` at commit 44d80c3, built by
+`script_of(coms, pub, limits, clamp=False)` from the public test label 'p2wsh no clamp check'. Its
+secrets follow from that label: a test lock, never to be funded.
+
+2,861 bytes, 9 gates that ask [56, 58, 58, 58, 59, 59, 59, 59, 59] bytes, 121 commitments, no clamp, each index next to
+its gate's items, no separator between gates (the chain).
+
+`bytes_eq` and `parse_eq` are checked by Lean's kernel, which runs the model's script and the
+parser on these bytes (`decide +kernel`, no axiom). `sound` is `npool_bytes_chain` of
+`NoClamp.lean` for them.
+-/
+import GateProof.NoClamp
+
+namespace Gate
+
+namespace ChainNoClamp92
+
+/-- A hex digit, lower case. -/
+def hd (c : Char) : ℕ := if c.toNat ≤ 57 then c.toNat - 48 else c.toNat - 87
+
+/-- Bytes from hex digits, two at a time. -/
+def hx : List Char → Bytes
+  | a :: b :: rest => UInt8.ofNat (hd a * 16 + hd b) :: hx rest
+  | _ => []
+
+def h (s : String) : Bytes := hx s.toList
+
+/-- The lock, as read from the bytes. -/
+def lock : NPoolLock where
+  pool := [
+    h "f8e490ad867f8815e3a9992d825f9cfd889f74db",
+    h "28cfce18c1c68033206c03e3eea70b7abe32dbc5",
+    h "9a41f0c35a5f7d825caee953cf84682e133906f2",
+    h "23082c483bd96a000cb972f7539cb617f2718325",
+    h "d84bafbae13448aff3d846b600342c0ce1b080f4",
+    h "a587cf4274226db9559ae27da49ff51207e58d6e",
+    h "63195a60fddeebb9cd6d7a3bc5691681ed566581",
+    h "460e20405ccd2e04836cf73f36351c1414e4d0ef",
+    h "6f02cefdd011a67b1dadcdb3dff4e24dbf31a4b5",
+    h "8bdcd6335730b34537d98fbdd4d4574f7f3e2fb0",
+    h "21d173c729eecbbb6aacf020019bb3ff7b5d30f2",
+    h "8795066542f73af36b101a159843696f02543e39",
+    h "d18956ab837fb351b127424ed61b8354dc472db1",
+    h "8e2ddcd02100c85dda86d9b69bf836523248790b",
+    h "05a2d03174b8ce9c125ea515c1712b7b45f8c662",
+    h "2f1b4770e969eafc6b1d29ade715a7e2a88f4112",
+    h "3271d084835de42874cab7aee9efc0209b91a407",
+    h "c8986dddacbc21375215a7f7de399b7e91c953c4",
+    h "00f892f727d1ee7f7607effa2188be21f530515c",
+    h "d014d1b5bfe9ddbd274a9cd7b56972c1e225db36",
+    h "8aa03f3e2204ee6ca67c7853bb50d045b176a726",
+    h "7391d531f1f76916726ea6455c9fb7cf6d0120bf",
+    h "d9dc3563659634a3e0c1689e96bc955292c4afce",
+    h "ab6923958104e27cf5a7d3cefc7a5d6cb7b77d4f",
+    h "851a6b71cb672d022e1da0fc7c5cc8ed87eb4842",
+    h "c591245a28fff02f5329678e3ecdfe10686d2667",
+    h "3ee04b457207975c83b1f7f15c77c9e47210a568",
+    h "051aa211803e98457613608aea58dad166989410",
+    h "67e633c07d5149a4ccb39e432247ad37fc494c74",
+    h "f0f4223dea9fd15b7bfb1848154a4d6e2d8d018c",
+    h "02e27956d3c460e56f14473c3f95e7c24109cab6",
+    h "8fa0d3eef2f01bab4e50fb62d1af9217c6861e33",
+    h "57ad4b5e971b9e3ad4f4e456af103127deabf885",
+    h "a3bdda170eb3f0cb2fb112ca3f623d6b55d8b272",
+    h "9b1646102e0ee9d95a803785b105b84d735b0826",
+    h "053e4ddbaf665c9f72fed2db22426f90bb146138",
+    h "d497cc2534103b414312a57728ca646485ecaf55",
+    h "c1df0c85d2ade0e8a61aa746ba3a1e5c53831da6",
+    h "3298333f0d22fe93c025fe8e0b08f0b51fb9dab4",
+    h "8577358003a5b6ab0a8652533baee1e11b3a7990",
+    h "5ce67c8609ce31015e8568f46d2cb4ebffc86dfa",
+    h "808830dbe6d1966b8c08eb582d8d18544e2c35b9",
+    h "67b0755f5afc2b7677d17e6bc414b7ae1232f5a8",
+    h "25354e17cca98d69f9e814fa2e81fd29db890d31",
+    h "69323d5a75bb8d399f51e4aeb66c53da8ead92ea",
+    h "0f4cdc138474a66fd2c8e300b50c6543bf3c0f9e",
+    h "d94e2c3b0453a54d4ec364a7a54d04e454a670e6",
+    h "a07b992a00179d0ab6b67438fc8c926a511f4109",
+    h "dff163b923ac769e444295e48b580df151a1f0b4",
+    h "4401eb27ebf449e076b2b3d3cc1ff340c1b0621f",
+    h "c59bd0f8addeccba740e620446c6b0b632f1adb2",
+    h "edbb4265763ad97c37406057ef26815635c31803",
+    h "b10381c341f649ae5cc954ed06a69d7ee2819c7b",
+    h "4e3fb3f5dd89b759385e925bad207e1b19784163",
+    h "dce20811ce6d647fcdb5b2a2497eef30e66be014",
+    h "e705734dba3099bf4db62b56c5efb511fc640b0c",
+    h "2e0b366a45e572d4007b63939385c9aeaa733bd5",
+    h "2837fafe43615486a4ba008e18b3f649315bcd92",
+    h "7981c281fef115a8dc34f4f338656daa2af51bec",
+    h "bbb2ebe4bc28b4e9eb1d86dcdc1058b3ee770e9a",
+    h "ba1f9366319abc3640a533dade449f804b721e8f",
+    h "8990955352e2fff321a4a43aeae7b22b1fcd1bda",
+    h "481a30547bf8ec1eab3f4371d59514a0f88987a2",
+    h "08642722c47eaebb056da48e7bad8246058bd107",
+    h "c9074ef90494984db3ccecc9881b7a0b5eb10048",
+    h "2976aa5b255612940286307e066aab246e630334",
+    h "572780d7893cf062e1fd1303dd87971816ca233a",
+    h "1e348c1b7d37f44e2b644e2d2bd139c47639da11",
+    h "d968dea72362d57c0a2bb08e6ad1e87062f5c000",
+    h "73ee743015a29d1a8b3d9769b4b519c2519e0112",
+    h "9ccd77916017c475686bbb5caac10391c183cfd8",
+    h "752c7b37b4cc88007eb7b984c50fcf83f727e3f6",
+    h "f36d30d2c4c8d58f0f699f40d593f3cb9b2d9c1a",
+    h "af5d64aad75bd32abb7341b8be425d71c6520803",
+    h "f53f522fdfadb1df661e43d761cad51bb909291d",
+    h "bda81a44746213e0df0c3d16ea87c0a52c070cb0",
+    h "86de47e8bedb1acf5d6c95176ed203e552ca2cb3",
+    h "ef4b19c997b8837cca3d1f10b21c85ea90362e32",
+    h "3570c96de69f3b37448182c8ad33edb82b213ee3",
+    h "fe63d98f1c2bb60c3e35fc7b2858935d467d2ae7",
+    h "52ed3d2a08e0a4723ddd0c2ed7b4568612496124",
+    h "519edef69c7b778cb193a9ce640dfd2e6c589b24",
+    h "0077215946b6c8fa98271412a8af408a38639578",
+    h "2a10116d1b40d4643f243b60e75928db2b0734bb",
+    h "edc4379a9ca3cb7f40821c5774b4c3584e1a9070",
+    h "6dc44858da6dcd55129de12bace598dc7a0c5da9",
+    h "458530f3e112e29240c3a44856920914ab7fe161",
+    h "433ddb838e75e0483eb9290e6f71c4335cc95f75",
+    h "4c5c85af0a689a1d8f1a5cd4ae808be7be6c0b84",
+    h "6277389cd2a693412baefaacbb380b5e5086fd72",
+    h "0cc0f17821564072ab8f99fb5053c8aaf6644637",
+    h "0fd44477c0d056cfb5b8e29f29b126c118341926",
+    h "7ef06c54a1423762273bd370ea7c7b043cb569b3",
+    h "217b70b7f66feaa64363e2948d0841fb4c0c186c",
+    h "10ccef25415e58988ef2cbad92f92238f7601bc7",
+    h "18e416a69d890a3720326c45e6a56dcf29f5f936",
+    h "1508dccc8d8e58cb1e8d906bf6b29f87ea0ce655",
+    h "4e8e981c5ca2535852df90599f4b8dd35f98cc04",
+    h "a5f5982ad214f2647f4c848ac5a7124ea43d4e1a",
+    h "f4fa41995409cf5a2326b5220beb127b73372eaf",
+    h "0de804a12c9c3bb3e68f8fb7dcf7081da453a65e",
+    h "33299da8fa8d5ff40abfc9efd75bb656bac69f9c",
+    h "7b8ddff7648fce603d55c5bb0f335ccf91fab908",
+    h "fdad69597a3b6bec98a21131e1d1f0e3e3d8cd6c",
+    h "511d1f4b37b25e3df68b83cbe9e70d39bdd9f3b2",
+    h "88c8dc6542a899aa4cba9803ab3b4b6cd3339e8d",
+    h "0e2f7e1244fd0ef7ccac050e515bb763e12c7114",
+    h "39aa28587c9096db388bbb02b5c176297b13e4b2",
+    h "24e544c9085c2c9e8e183898541fc30a52cb35cf",
+    h "d08ef0c1225483b20724e1f6e9b87debea00f5a3",
+    h "9763c8642ba91a3c4ffa7dc2bb7d090dd1e12a86",
+    h "61e0725f59d3a5d43c5be1019d0a465e9fc02187",
+    h "c63137603e098be7aedd27f54405ad9abacdee32",
+    h "90dcaf2346d16c854fc9920f84fc77ffe0cdc99b",
+    h "361f2b43775e10e66b06831e87b135bd3a36b27d",
+    h "74108d163f723b784921e97dd503c62a14b0ebcf",
+    h "0be95edb8c1682e4e8ebee4db2e55449c3c78fe4",
+    h "e867b17d93dc24718a15e3f9d26f27f461941d84",
+    h "af4484f97ca2878ec5212890500b4d24d59157c5",
+    h "d3514450be8b961b49d0837221192881a7f57c9b",
+    h "c4fda8562ff8ef5510593765e6bcbe51564de02b"]
+  gates := [⟨false, 56⟩, ⟨false, 58⟩, ⟨false, 58⟩, ⟨false, 58⟩, ⟨false, 59⟩, ⟨false, 59⟩, ⟨false, 59⟩, ⟨false, 59⟩, ⟨false, 59⟩]
+  fresh := h "036932c33e09d0e15402ea9a3b3299c13dbf321864d2df174c06fde111ff9aa5e1"
+
+/-- The bytes of the script. -/
+def script : Bytes := h "14f8e490ad867f8815e3a9992d825f9cfd889f74db1428cfce18c1c68033206c03e3eea70b7abe32dbc5149a41f0c35a5f7d825caee953cf84682e133906f21423082c483bd96a000cb972f7539cb617f271832514d84bafbae13448aff3d846b600342c0ce1b080f414a587cf4274226db9559ae27da49ff51207e58d6e1463195a60fddeebb9cd6d7a3bc5691681ed56658114460e20405ccd2e04836cf73f36351c1414e4d0ef146f02cefdd011a67b1dadcdb3dff4e24dbf31a4b5148bdcd6335730b34537d98fbdd4d4574f7f3e2fb01421d173c729eecbbb6aacf020019bb3ff7b5d30f2148795066542f73af36b101a159843696f02543e3914d18956ab837fb351b127424ed61b8354dc472db1148e2ddcd02100c85dda86d9b69bf836523248790b1405a2d03174b8ce9c125ea515c1712b7b45f8c662142f1b4770e969eafc6b1d29ade715a7e2a88f4112143271d084835de42874cab7aee9efc0209b91a40714c8986dddacbc21375215a7f7de399b7e91c953c41400f892f727d1ee7f7607effa2188be21f530515c14d014d1b5bfe9ddbd274a9cd7b56972c1e225db36148aa03f3e2204ee6ca67c7853bb50d045b176a726147391d531f1f76916726ea6455c9fb7cf6d0120bf14d9dc3563659634a3e0c1689e96bc955292c4afce14ab6923958104e27cf5a7d3cefc7a5d6cb7b77d4f14851a6b71cb672d022e1da0fc7c5cc8ed87eb484214c591245a28fff02f5329678e3ecdfe10686d2667143ee04b457207975c83b1f7f15c77c9e47210a56814051aa211803e98457613608aea58dad1669894101467e633c07d5149a4ccb39e432247ad37fc494c7414f0f4223dea9fd15b7bfb1848154a4d6e2d8d018c1402e27956d3c460e56f14473c3f95e7c24109cab6148fa0d3eef2f01bab4e50fb62d1af9217c6861e331457ad4b5e971b9e3ad4f4e456af103127deabf88514a3bdda170eb3f0cb2fb112ca3f623d6b55d8b272149b1646102e0ee9d95a803785b105b84d735b082614053e4ddbaf665c9f72fed2db22426f90bb14613814d497cc2534103b414312a57728ca646485ecaf5514c1df0c85d2ade0e8a61aa746ba3a1e5c53831da6143298333f0d22fe93c025fe8e0b08f0b51fb9dab4148577358003a5b6ab0a8652533baee1e11b3a7990145ce67c8609ce31015e8568f46d2cb4ebffc86dfa14808830dbe6d1966b8c08eb582d8d18544e2c35b91467b0755f5afc2b7677d17e6bc414b7ae1232f5a81425354e17cca98d69f9e814fa2e81fd29db890d311469323d5a75bb8d399f51e4aeb66c53da8ead92ea140f4cdc138474a66fd2c8e300b50c6543bf3c0f9e14d94e2c3b0453a54d4ec364a7a54d04e454a670e614a07b992a00179d0ab6b67438fc8c926a511f410914dff163b923ac769e444295e48b580df151a1f0b4144401eb27ebf449e076b2b3d3cc1ff340c1b0621f14c59bd0f8addeccba740e620446c6b0b632f1adb214edbb4265763ad97c37406057ef26815635c3180314b10381c341f649ae5cc954ed06a69d7ee2819c7b144e3fb3f5dd89b759385e925bad207e1b1978416314dce20811ce6d647fcdb5b2a2497eef30e66be01414e705734dba3099bf4db62b56c5efb511fc640b0c142e0b366a45e572d4007b63939385c9aeaa733bd5142837fafe43615486a4ba008e18b3f649315bcd92147981c281fef115a8dc34f4f338656daa2af51bec14bbb2ebe4bc28b4e9eb1d86dcdc1058b3ee770e9a14ba1f9366319abc3640a533dade449f804b721e8f148990955352e2fff321a4a43aeae7b22b1fcd1bda14481a30547bf8ec1eab3f4371d59514a0f88987a21408642722c47eaebb056da48e7bad8246058bd10714c9074ef90494984db3ccecc9881b7a0b5eb10048142976aa5b255612940286307e066aab246e63033414572780d7893cf062e1fd1303dd87971816ca233a141e348c1b7d37f44e2b644e2d2bd139c47639da1114d968dea72362d57c0a2bb08e6ad1e87062f5c0001473ee743015a29d1a8b3d9769b4b519c2519e0112149ccd77916017c475686bbb5caac10391c183cfd814752c7b37b4cc88007eb7b984c50fcf83f727e3f614f36d30d2c4c8d58f0f699f40d593f3cb9b2d9c1a14af5d64aad75bd32abb7341b8be425d71c652080314f53f522fdfadb1df661e43d761cad51bb909291d14bda81a44746213e0df0c3d16ea87c0a52c070cb01486de47e8bedb1acf5d6c95176ed203e552ca2cb314ef4b19c997b8837cca3d1f10b21c85ea90362e32143570c96de69f3b37448182c8ad33edb82b213ee314fe63d98f1c2bb60c3e35fc7b2858935d467d2ae71452ed3d2a08e0a4723ddd0c2ed7b456861249612414519edef69c7b778cb193a9ce640dfd2e6c589b24140077215946b6c8fa98271412a8af408a38639578142a10116d1b40d4643f243b60e75928db2b0734bb14edc4379a9ca3cb7f40821c5774b4c3584e1a9070146dc44858da6dcd55129de12bace598dc7a0c5da914458530f3e112e29240c3a44856920914ab7fe16114433ddb838e75e0483eb9290e6f71c4335cc95f75144c5c85af0a689a1d8f1a5cd4ae808be7be6c0b84146277389cd2a693412baefaacbb380b5e5086fd72140cc0f17821564072ab8f99fb5053c8aaf6644637140fd44477c0d056cfb5b8e29f29b126c118341926147ef06c54a1423762273bd370ea7c7b043cb569b314217b70b7f66feaa64363e2948d0841fb4c0c186c1410ccef25415e58988ef2cbad92f92238f7601bc71418e416a69d890a3720326c45e6a56dcf29f5f936141508dccc8d8e58cb1e8d906bf6b29f87ea0ce655144e8e981c5ca2535852df90599f4b8dd35f98cc0414a5f5982ad214f2647f4c848ac5a7124ea43d4e1a14f4fa41995409cf5a2326b5220beb127b73372eaf140de804a12c9c3bb3e68f8fb7dcf7081da453a65e1433299da8fa8d5ff40abfc9efd75bb656bac69f9c147b8ddff7648fce603d55c5bb0f335ccf91fab90814fdad69597a3b6bec98a21131e1d1f0e3e3d8cd6c14511d1f4b37b25e3df68b83cbe9e70d39bdd9f3b21488c8dc6542a899aa4cba9803ab3b4b6cd3339e8d140e2f7e1244fd0ef7ccac050e515bb763e12c71141439aa28587c9096db388bbb02b5c176297b13e4b21424e544c9085c2c9e8e183898541fc30a52cb35cf14d08ef0c1225483b20724e1f6e9b87debea00f5a3149763c8642ba91a3c4ffa7dc2bb7d090dd1e12a861461e0725f59d3a5d43c5be1019d0a465e9fc0218714c63137603e098be7aedd27f54405ad9abacdee321490dcaf2346d16c854fc9920f84fc77ffe0cdc99b14361f2b43775e10e66b06831e87b135bd3a36b27d1474108d163f723b784921e97dd503c62a14b0ebcf140be95edb8c1682e4e8ebee4db2e55449c3c78fe414e867b17d93dc24718a15e3f9d26f27f461941d8414af4484f97ca2878ec5212890500b4d24d59157c514d3514450be8b961b49d0837221192881a7f57c9b14c4fda8562ff8ef5510593765e6bcbe51564de02b01797a7a017a79a988017c7a7a017d79a988017f7a7a02800079a9880282007a7a02830079a9880285007a7a02860079a9880288007a7a02890079a988028b007a7a028c0079a988028e007a7a028f0079a9880291007a7a02920079a9886d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d785379ad53798201388878adabadad785379ad537982013a8878adabadad785379ad537982013a8878adabadad785379ad537982013a8878adabadad785379ad537982013b8878adabadad785379ad537982013b8878adabadad785379ad537982013b8878adabadad785379ad537982013b8878adabadad785379ad537982013b8878adabadad21036932c33e09d0e15402ea9a3b3299c13dbf321864d2df174c06fde111ff9aa5e1ac"
+
+/-- The model writes these bytes. -/
+theorem bytes_eq : lock.bytes = script := by decide +kernel
+
+/-- The parser reads these bytes as the model's script. -/
+theorem parse_eq : parse script = some lock.prog.norm := by decide +kernel
+
+theorem valid : lock.Valid := by unfold NPoolLock.Valid; decide +kernel
+
+/-- Every commitment has 20 bytes: contract 4 makes it no number and contract 5 no key. -/
+theorem len20 : ∀ c ∈ lock.pool, c.length = 20 := by decide +kernel
+
+theorem chain : ∀ g ∈ lock.gates, g.first = false := by decide +kernel
+
+theorem shape : lock.gates.length = 9 ∧ lock.pool.length = 121 := by
+  decide +kernel
+
+/-- **Every witness that these bytes accept,** for every environment under contract 3's companion
+and contracts 4 and 5, and the first three contracts as every statement about a script: the gates'
+items with an index in front of each, and a last item; the openings' hashes with some rest are a
+rearrangement of the 121 commitments, so no pick took an item from under the pool; every gate's
+four checks hold and `T` has exactly the gate's length; the last item verifies under the key; the
+10 script codes are pairwise different; and gate `i` takes the places `i` and `i + 1`. -/
+theorem sound {n : ℕ} [Fact n.Prime] {Ty : Type} (E : Env n Ty) (hnumb : NumberBytes E)
+    (hlong : LongNumberContract E) (hkey : KeyLengthContract E) (w : List Bytes)
+    (hacc : BytesAccept E script w) :
+    ∃ idx left rs last sepEnd, w = iflat idx rs ++ [last] ∧
+      idx.length = lock.gates.length ∧ ((rs.map fun r => E.hash160 r.H) ++ left).Perm lock.pool ∧
+      PGatesRun E lock.gatesOff 0 lock.gates rs sepEnd ∧ CheckSig E sepEnd last lock.fresh ∧
+      ((chainPlaces 0 rs).map fun p => script.drop p).Pairwise (· ≠ ·) ∧
+      (∀ (i : ℕ) (r : PRead), rs[i]? = some r →
+        (chainPlaces 0 rs)[i]? = some r.posX ∧ (chainPlaces 0 rs)[i + 1]? = some r.posY) :=
+  npool_bytes_chain E hnumb hlong hkey lock script parse_eq valid len20 chain w hacc
+
+end ChainNoClamp92
+
+end Gate
