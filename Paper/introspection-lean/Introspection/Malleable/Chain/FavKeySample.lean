@@ -47,7 +47,7 @@ variable {Mn I R B D Y : Type} {E C : ℕ} [Fintype Y] [SampleableType Y] [Finty
 omit [Fintype Y] [SampleableType Y] [Fintype R] [SampleableType R] [DecidableEq R] in
 /-- A permutation of the tries that maps each decoded value by `τ` maps the first accepted
     one by `τ`. -/
-private theorem firstTry_perm {C : ℕ} {σ : Y → Y} {τ : R → R}
+theorem firstTry_perm {C : ℕ} {σ : Y → Y} {τ : R → R}
     (h : ∀ y, decode (σ y) = (decode y).map τ) (w : Fin (C + 1) → Y) :
     firstTry decode (fun c => σ (w c)) = (firstTry decode w).map τ := by
   unfold firstTry

@@ -16,7 +16,9 @@ import Mathlib.Data.Nat.Size
     * The secret of entry `i` with offset `o` (`keySec`) is the opening `DER(RX, s) | 0x01` of
       `s = lo + width·cell + o` (`scalar`), the cell being `cells w i` for the values `w` of the
       other items; in the code the cells are the Fisher-Yates order of the `"perm"` items, one
-      such function.
+      such function. `keySec`, `keySecrets` and `favillaMulti_block_le` are stated for `N`
+      entries in `E` cells: one vault has `N = E`, `V` vaults of `E` commitments each have
+      `N = V·E` (`PQSB/FavillaKeyMulti.lean`).
     * The co-signature key is accepted (`ckeyOk`) when one of its tries `ck c` (`"ckey"`, item
       `0`, counter `c ≤ C`) is a valid secp256k1 secret key, `0 < key < n` (`keyValid`).
     * `favillaKey` is the scheme of the KEY: `keyGen` with these, on the chain of PQSB-segwit
@@ -29,8 +31,9 @@ import Mathlib.Data.Nat.Size
     The numerics that this model shares with the first model of issue #7
     (`Legacy/FavillaFirst/AtRest.lean`) come first: answers as integers (`aval`, `favDerive`,
     `leakOf`), cells and blocks (`freePart`, `favBlock`, `card_image_favBlock_le`, `nIn_le`),
-    the bound for the secrets of uniform scalars in given blocks (`favilla_block_le`) and its
-    numbers (`favilla_num`, `favilla_num_coincide`, `inv_two_pow_add`). -/
+    the bound for the secrets of uniform scalars in given blocks (`favillaMulti_block_le`, and
+    `favilla_block_le` for `N = E`) and its numbers (`favilla_num`, `favilla_eps_le`,
+    `favilla_num_coincide` with `collMulti`, `inv_two_pow_add`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey
@@ -199,7 +202,7 @@ end cells
 abbrev FavPoint (Mn I : Type) (E C : ℕ) := Pt Point Mn Answer (Item I E C)
 
 section main
-variable {Mn I : Type} [Fintype Mn] [DecidableEq Mn] [Fintype I] [DecidableEq I] {E t : ℕ}
+variable {Mn I : Type} [Fintype Mn] [DecidableEq Mn] [Fintype I] [DecidableEq I] {N E t : ℕ}
 
 /-- The terms of the bound of `advantage_distinct_le` for PQSB-segwit that do not depend on
     `ε`. -/
@@ -224,6 +227,49 @@ theorem hcoh_favilla {C : ℕ} : ∀ (e : Fin E) (k : ℕ) (b : Bytes) (e' : Fin
   fun e k b e' k' b' h => enc_coh segwitTag e k b e' k' b' (Sum.inl_injective h)
 
 /-- Given the blocks `b`, the game is the game of `advantage_distinct_le` with the secrets of
+    uniform scalars in the blocks, for `N` entries in the `E₀` cells (`favilla_block_le` is the
+    case `N = E₀`). -/
+theorem favillaMulti_block_le (Lw E₀ C : ℕ)
+    (allowed : (Fin t → Option (Sel N)) → Fin t → Sel N → Bool)
+    (adm : (Fin t → Sel N) → Bool) (ht : 0 < t)
+    (adv : Adversary (FavPoint Mn I N C) Answer ((Fin N → Bytes) × (Fin N → Fin (2 ^ 52)))
+      (Sel N) Bytes t)
+    (Q : ℕ) (hQ : ∀ p, ∀ a ∈ support (adv p), a.Within Q)
+    (b : Fin N → Fin (2 ^ 52) × Option (Fin E₀))
+    (hb : ∃ s, blkV (favBlock (E := E₀) Lw) s = b) :
+    Pr{let w ← experiment (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (blockSecrets (favBlock (E := E₀) Lw) favDerive b) allowed adm ht)
+        (fun p => adv (p, fun i => (b i).1))}[
+      wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (blockSecrets (favBlock (E := E₀) Lw) favDerive b) allowed adm ht) w.1 w.2.1 w.2.2 ∧
+        Function.Injective w.2.1.2] ≤
+      favC0 N Q + favC1 N Q * epsBlock (favBlock (E := E₀) Lw) b := by
+  have hε := guessBound_blockSecrets (favBlock (E := E₀) Lw) favDerive_injective b hb
+  have h20 : ∀ x ∈ support (blockSecrets (favBlock (E := E₀) Lw) favDerive b), ∀ e,
+      (x e).val.length ≠ 20 := by
+    intro x hx e
+    obtain ⟨s, _, rfl⟩ := mem_support_blockSecrets (favBlock (E := E₀) Lw) hb hx
+    exact length_favDerive (s e)
+  refine (advantage_distinct_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (blockSecrets (favBlock (E := E₀) Lw) favDerive b) allowed adm ht segwit_hL segwit_hlen
+    hcoh_favilla
+    (2 ^ 96) (hinj_of segwit_shaped) (hfib _ _) (hdisj_of segwit_shaped _ h20)
+    (epsBlock (favBlock (E := E₀) Lw) b) hε (fun p => adv (p, fun i => (b i).1)) Q
+    fun p a ha => hQ _ a ha).trans ?_
+  calc _ ≤ (Q : ℝ≥0∞) *
+          ((∑ e : Fin N, (segwitLen e - 1 + 2 ^ 96 * min (segwitLen e) 1) : ℕ) : ℝ≥0∞) /
+            Fintype.card Answer +
+        ((Q + 2 : ℕ) : ℝ≥0∞) * ((2 * 2 ^ 96 : ℕ) : ℝ≥0∞) / Fintype.card Answer +
+        ((Q + 1 : ℕ) : ℝ≥0∞) * ((N : ℝ≥0∞) * epsBlock (favBlock (E := E₀) Lw) b +
+          ((∑ e : Fin N, (segwitLen e - 1) : ℕ) : ℝ≥0∞) / Fintype.card Answer) +
+        (((N.choose 2 : ℕ) : ℝ≥0∞) * epsBlock (favBlock (E := E₀) Lw) b +
+          ((∑ e : Fin N, (segwitLen e - 1) : ℕ) : ℝ≥0∞) *
+            ((∑ e : Fin N, segwitLen e : ℕ) : ℝ≥0∞) / Fintype.card Answer) := by
+        gcongr
+        exact CommitReveal.not_injective_le _ _ hε
+    _ = _ := by unfold favC0 favC1; ring
+
+/-- Given the blocks `b`, the game is the game of `advantage_distinct_le` with the secrets of
     uniform scalars in the blocks. -/
 theorem favilla_block_le (Lw C : ℕ)
     (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
@@ -238,31 +284,8 @@ theorem favilla_block_le (Lw C : ℕ)
       wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
         (blockSecrets (favBlock (E := E) Lw) favDerive b) allowed adm ht) w.1 w.2.1 w.2.2 ∧
         Function.Injective w.2.1.2] ≤
-      favC0 E Q + favC1 E Q * epsBlock (favBlock (E := E) Lw) b := by
-  have hε := guessBound_blockSecrets (favBlock (E := E) Lw) favDerive_injective b hb
-  have h20 : ∀ x ∈ support (blockSecrets (favBlock (E := E) Lw) favDerive b), ∀ e,
-      (x e).val.length ≠ 20 := by
-    intro x hx e
-    obtain ⟨s, _, rfl⟩ := mem_support_blockSecrets (favBlock (E := E) Lw) hb hx
-    exact length_favDerive (s e)
-  refine (advantage_distinct_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (blockSecrets (favBlock (E := E) Lw) favDerive b) allowed adm ht segwit_hL segwit_hlen
-    hcoh_favilla
-    (2 ^ 96) (hinj_of segwit_shaped) (hfib _ _) (hdisj_of segwit_shaped _ h20)
-    (epsBlock (favBlock (E := E) Lw) b) hε (fun p => adv (p, fun i => (b i).1)) Q
-    fun p a ha => hQ _ a ha).trans ?_
-  calc _ ≤ (Q : ℝ≥0∞) *
-          ((∑ e : Fin E, (segwitLen e - 1 + 2 ^ 96 * min (segwitLen e) 1) : ℕ) : ℝ≥0∞) /
-            Fintype.card Answer +
-        ((Q + 2 : ℕ) : ℝ≥0∞) * ((2 * 2 ^ 96 : ℕ) : ℝ≥0∞) / Fintype.card Answer +
-        ((Q + 1 : ℕ) : ℝ≥0∞) * ((E : ℝ≥0∞) * epsBlock (favBlock (E := E) Lw) b +
-          ((∑ e : Fin E, (segwitLen e - 1) : ℕ) : ℝ≥0∞) / Fintype.card Answer) +
-        (((E.choose 2 : ℕ) : ℝ≥0∞) * epsBlock (favBlock (E := E) Lw) b +
-          ((∑ e : Fin E, (segwitLen e - 1) : ℕ) : ℝ≥0∞) *
-            ((∑ e : Fin E, segwitLen e : ℕ) : ℝ≥0∞) / Fintype.card Answer) := by
-        gcongr
-        exact CommitReveal.not_injective_le _ _ hε
-    _ = _ := by unfold favC0 favC1; ring
+      favC0 E Q + favC1 E Q * epsBlock (favBlock (E := E) Lw) b :=
+  favillaMulti_block_le Lw E C allowed adm ht adv Q hQ b hb
 
 end main
 
@@ -295,6 +318,27 @@ theorem favilla_num {E : ℕ} (hE : E ≤ 110) (Q : ℕ) :
         gcongr
         exact_mod_cast hE
     _ ≤ _ := by toReal_le
+
+/-- `E·(2^-204 + 2·2^-200) ≤ 2^-190` for `E ≤ 110`: the average guessing probability of the
+    blocks (`offGenMulti_le`) is at most `2^-190`. -/
+theorem favilla_eps_le {E : ℕ} (hE : E ≤ 110) :
+    (E : ℝ≥0∞) * ((2 ^ 204)⁻¹ + 2 * (2 ^ 200)⁻¹) ≤ (2 ^ 190)⁻¹ := by
+  calc _ ≤ 110 * ((2 ^ 204 : ℝ≥0∞)⁻¹ + 2 * (2 ^ 200)⁻¹) := by
+        gcongr
+        exact_mod_cast hE
+    _ ≤ _ := by
+        refine (ENNReal.toReal_le_toReal (by simp [ENNReal.mul_eq_top]) (by simp)).mp ?_
+        simp [ENNReal.toReal_add, ENNReal.mul_eq_top]
+        norm_num
+
+/-- The terms of `pk_not_injective_le` for `N` entries and the guessing probability `2^-190`: two
+    of the `N` commitments are equal with probability at most `collMulti N`.
+    `favilla_num_coincide` is the bound `2^-147` for `N ≤ 110`. -/
+noncomputable def collMulti (N : ℕ) : ℝ≥0∞ :=
+  ((N.choose 2 : ℕ) : ℝ≥0∞) * (2 ^ 190)⁻¹ +
+    ((∑ e : Fin N, (segwitLen e - 1) : ℕ) : ℝ≥0∞) * ((∑ e : Fin N, segwitLen e : ℕ) : ℝ≥0∞) /
+      Fintype.card Answer +
+    ((N * (N - 1) / 2 : ℕ) : ℝ≥0∞) * ((2 ^ 96 : ℕ) : ℝ≥0∞) / Fintype.card Answer
 
 /-- Two equal commitments: at most `2^-147` for `E ≤ 110`. -/
 theorem favilla_num_coincide {E : ℕ} (hE : E ≤ 110) :
@@ -331,11 +375,12 @@ def keyTry (k m : ℕ) (y : Answer) : Option (Fin m) :=
 def keyValid (y : Answer) : Prop := 0 < aval y ∧ aval y < curveOrder
 
 section defs
-variable {Mn I : Type} {E C t : ℕ}
+variable {Mn I : Type} {N E C t : ℕ}
 
-/-- The secret of entry `i` with the offset `o`: the opening of the scalar
-    `lo + width·cell + o`, in the cell `cells w i` of the other values `w`. -/
-def keySec (Lw : ℕ) (cells : (I → Answer) → Fin E → Fin E) (w : I → Answer) (i : Fin E)
+/-- The secret of entry `i` of the `N` entries with the offset `o`: the opening of the scalar
+    `lo + width·cell + o`, in the cell `cells w i` of the `E` cells, for the values `w` of the
+    other items. One vault has `N = E`; `V` vaults of `E` commitments each have `N = V·E`. -/
+def keySec (Lw : ℕ) (cells : (I → Answer) → Fin N → Fin E) (w : I → Answer) (i : Fin N)
     (o : Fin (freeWidth Lw E)) : Bytes :=
   opening (scalar Lw E (cells w i) o)
 
@@ -346,7 +391,7 @@ variable [Fintype I]
 
 /-- The secrets of uniform other values and independent uniform offsets. -/
 noncomputable def keySecrets (Lw : ℕ) [NeZero (freeWidth Lw E)]
-    (cells : (I → Answer) → Fin E → Fin E) : ProbComp (Fin E → Bytes) :=
+    (cells : (I → Answer) → Fin N → Fin E) : ProbComp (Fin N → Bytes) :=
   Redraw.oneShot (draw I Answer) (keySec Lw cells)
 
 variable [Fintype Mn] [DecidableEq Mn] [DecidableEq I]

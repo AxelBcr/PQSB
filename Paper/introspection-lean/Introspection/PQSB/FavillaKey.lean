@@ -74,6 +74,9 @@ import Introspection.PQSB.Numeric
     guessing probability `2^-190`) gives `offGen_le`. `Pr[made]`: the same KDF steps for an
     event of the vault (`Derive.keyEvent_eq`), `fail_le` and `keyTry_reject` for the sampler,
     `ckey_le` for the co-signature key, `offGen_not_injective` for equal commitments.
+    `favillaKey_ideal_le`, `offGen_le` and `offGen_not_injective` are the cases `N = E` of
+    `favillaKeyMulti_ideal_le`, `offGenMulti_le` and `offGenMulti_not_injective`, stated for `N`
+    entries in `E` cells: `V` vaults of the same words (`PQSB/FavillaKeyMulti.lean`).
 
     Not modelled. Quantum queries. Spends of this vault: its openings, the `SHA256` tags of
     its pins and the KEY's answers to the phone for it (at rest only). The dry run
@@ -84,8 +87,8 @@ import Introspection.PQSB.Numeric
     opening that an accepting execution of the KEY's lock holds at its first pinned position
     (`Script.segwit_opening`), in `favilla_key_lock_at_rest`; the pool rule for the other
     positions is not in Lean. One vault at a time: the bound holds for each vault, given all
-    the others; a union over vaults is not stated. One opening is enough: the bounds hold
-    for `t = 1`. -/
+    the others; the union over the vaults of the same words, with the seed term paid once, is
+    `PQSB/FavillaKeyMulti.lean`. One opening is enough: the bounds hold for `t = 1`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey
@@ -93,12 +96,63 @@ open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
 
 section main
-variable {Mn I : Type} [Fintype Mn] [DecidableEq Mn] [Fintype I] [DecidableEq I] {E C t : ℕ}
+variable {Mn I : Type} [Fintype Mn] [DecidableEq Mn] [Fintype I] [DecidableEq I] {N E C t : ℕ}
 
 /-- An event of two draws is an event of their composition. -/
 theorem prEvent_two {α β : Type} (A : ProbComp α) (B : α → ProbComp β) (p : β → Prop) :
     Pr{let a ← A; let b ← B a}[p b] = Pr{let b ← A >>= B}[p b] :=
   congrArg prEvent (map_bind _ _ _).symm
+
+/-- `1 - b ≤ Pr[p]` when `Pr[¬p] ≤ b`. -/
+theorem one_sub_le_prEvent {α : Type} (mx : ProbComp α) (p : α → Prop) (b : ℝ≥0∞)
+    (h : Pr{let x ← mx}[¬ p x] ≤ b) : 1 - b ≤ Pr{let x ← mx}[p x] := by
+  have e := prEvent_not_eq_one_sub mx fun x => ¬ p x
+  simp only [not_not] at e
+  rw [e]
+  exact tsub_le_tsub_left h 1
+
+omit [DecidableEq Mn] in
+/-- The KEY on uniform item values is at most the game with uniform other values and uniform
+    offsets, for `N` entries in `E₀` cells (`favillaKey_ideal_le` is the case `N = E₀`). -/
+theorem favillaKeyMulti_ideal_le (Lw E₀ : ℕ) [NeZero (freeWidth Lw E₀)]
+    (cells : (I → Answer) → Fin N → Fin E₀) (okc : (I → Answer) → Prop)
+    (allowed : (Fin t → Option (Sel N)) → Fin t → Sel N → Bool)
+    (adm : (Fin t → Sel N) → Bool) (ht : 0 < t)
+    (adv : Adversary (FavPoint Mn I N C) Answer
+      ((Fin N → Bytes) × ((Fin N → Fin (2 ^ 52)) × (I → Answer))) (Sel N) Bytes t) :
+    Pr{let w ← experimentLeak (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (keySecrets Lw cells) allowed adm ht Vault.key
+        (idealGen (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+          (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc))) keyLeak
+        adv}[
+      wins (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (keySecrets Lw cells) allowed adm ht Vault.key
+        (idealGen (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+          (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc)))
+        w.1 w.2.1 w.2.2 ∧ w.2.1.made] ≤
+    Pr{let w ← experimentLeak (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (keySecrets Lw cells) allowed adm ht Vault.key
+        (offGen segwitLen (enc segwitTag) (dec segwitTag) (keySec Lw cells) okc))
+        keyLeak adv}[
+      wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (keySecrets Lw cells) allowed adm ht) w.1 w.2.1.key w.2.2 ∧
+        Function.Injective w.2.1.key.2] := by
+  have hw : ∀ (kg : (FavPoint Mn I N C → Answer) → ProbComp (Vault N Bytes (I → Answer))) H k a,
+      wins (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (keySecrets Lw cells) allowed adm ht Vault.key kg) H k a ↔
+      wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (keySecrets Lw cells) allowed adm ht) H k.key a :=
+    fun kg => wins_coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+      (keySecrets Lw cells) allowed adm ht Vault.key kg (keySecrets Lw cells)
+  simp only [experimentLeak, prEvent_norm, coreScheme_keygen, coreScheme_pk, hw]
+  refine CommitReveal.prEvent_bind_mono _ _ _ fun H _ => ?_
+  refine (ideal_le (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) segwitLen (enc segwitTag)
+    (dec segwitTag) (keySec Lw cells) okc
+    (keyTry_symmetric (keyBits_le Lw E₀) (freeWidth_lt_keyBits Lw E₀).le) H _
+    fun v hv => ?_).trans ?_
+  · simp [Vault.made, hv]
+  · exact CommitReveal.prEvent_bind_mono _ _ _ fun v _ =>
+      prEvent_mono _ _ _ fun a h => ⟨h.1, h.2.2⟩
 
 omit [DecidableEq Mn] in
 /-- The KEY on uniform item values is at most the game with uniform other values and uniform
@@ -124,23 +178,181 @@ theorem favillaKey_ideal_le (Lw : ℕ) [NeZero (freeWidth Lw E)]
         keyLeak adv}[
       wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
         (keySecrets Lw cells) allowed adm ht) w.1 w.2.1.key w.2.2 ∧
-        Function.Injective w.2.1.key.2] := by
-  have hw : ∀ (kg : (FavPoint Mn I E C → Answer) → ProbComp (Vault E Bytes (I → Answer))) H k a,
-      wins (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag) (keySecrets Lw cells)
-        allowed adm ht Vault.key kg) H k a ↔
+        Function.Injective w.2.1.key.2] :=
+  favillaKeyMulti_ideal_le Lw E cells (ckeyOk ck) allowed adm ht adv
+
+/-- The three KDF steps (the seed, the root and the item values) for `N` entries in `E₀` cells
+    and any acceptance `okc` of the other values: the forger's joint win against the KEY is at
+    most `Q·(κ + 2^-255)` plus its win in the game with uniform other values and offsets, which
+    `B` bounds (`offGen_le`, `offGenMulti_le`). It is the proof of `favilla_key_at_rest_joint`,
+    for one vault, and of `favillaKeyMulti_distinct_le`, for several. -/
+theorem favillaGen_joint_le (Lw E₀ : ℕ) [NeZero (freeWidth Lw E₀)]
+    (cells : (I → Answer) → Fin N → Fin E₀) (okc : (I → Answer) → Prop)
+    (mnemonic : ProbComp Mn) (κ : ℝ≥0∞) (hκ : ∀ m₀, Pr{let m ← mnemonic}[m = m₀] ≤ κ)
+    (allowed : (Fin t → Option (Sel N)) → Fin t → Sel N → Bool)
+    (adm : (Fin t → Sel N) → Bool) (ht : 0 < t)
+    (adv : Adversary (FavPoint Mn I N C) Answer
+      ((Fin N → Bytes) × ((Fin N → Fin (2 ^ 52)) × (I → Answer))) (Sel N) Bytes t)
+    (Q : ℕ) (hQ : ∀ p, ∀ a ∈ support (adv p), a.Within Q) (B : ℝ≥0∞)
+    (hB : Pr{let w ← experimentLeak (coreScheme segwitLen (chainPt (enc segwitTag))
+        (dec segwitTag) (keySecrets Lw cells) allowed adm ht Vault.key
+        (offGen segwitLen (enc segwitTag) (dec segwitTag) (keySec Lw cells) okc)) keyLeak adv}[
       wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-        (keySecrets Lw cells) allowed adm ht) H k.key a :=
-    fun kg => wins_coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-      (keySecrets Lw cells) allowed adm ht Vault.key kg (keySecrets Lw cells)
-  simp only [experimentLeak, prEvent_norm, coreScheme_keygen, coreScheme_pk, hw]
+        (keySecrets Lw cells) allowed adm ht) w.1 w.2.1.key w.2.2 ∧
+        Function.Injective w.2.1.key.2] ≤ B) :
+    advantageMade (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+      (keySecrets Lw cells) allowed adm ht Vault.key
+      (keyGen segwitLen (enc segwitTag) (dec segwitTag)
+        (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc mnemonic)) keyLeak adv ≤
+      (Q : ℝ≥0∞) * (κ + (2 ^ 255)⁻¹) + B := by
+  have e1 := Derive.swap_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (keySecrets Lw cells) mnemonic (fun m (_ : Unit) => (seedPt m : FavPoint Mn I N C))
+    allowed adm ht (fun _ _ _ _ => rfl) (fun m _ e k b => seedPt_ne (enc segwitTag) m e k b)
+    (fun u => vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc (u ()))
+    (readsOff_vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc)
+    Vault.key keyLeak adv Vault.made
+  have e2 := Derive.swap_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (keySecrets Lw cells) unitDraw (fun k (_ : Unit) => (rootPt k : FavPoint Mn I N C))
+    allowed adm ht (fun _ _ _ _ => rfl) (fun r _ e k b => rootPt_ne (enc segwitTag) r e k b)
+    (fun u => vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc (u ()))
+    (readsOff_vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc)
+    Vault.key keyLeak adv Vault.made
+  have e3 := Derive.swap_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (keySecrets Lw cells) unitDraw (itemPt : Answer → Item I N C → FavPoint Mn I N C)
+    allowed adm ht
+    (fun r j j' h => congrArg Prod.snd (itemPt_injective (a₁ := (r, j)) (a₂ := (r, j')) h))
+    (fun r j e k b => itemPt_ne (enc segwitTag) r j e k b)
+    (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc)
+    (readsOff_vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc)
+    Vault.key keyLeak adv Vault.made
+  rw [idealGen_seed] at e1
+  rw [idealGen_root] at e2
+  have h1 := Derive.hit_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (keySecrets Lw cells) mnemonic (fun m (_ : Unit) => (seedPt m : FavPoint Mn I N C))
+    allowed adm ht seedPt_injective κ hκ
+    (fun u => vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc (u ()))
+    Vault.key keyLeak adv Q hQ
+  have h2 := Derive.hit_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (keySecrets Lw cells) unitDraw (fun k (_ : Unit) => (rootPt k : FavPoint Mn I N C))
+    allowed adm ht rootPt_injective _ (fun c => (prEvent_unitDraw c).le)
+    (fun u => vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc (u ()))
+    Vault.key keyLeak adv Q hQ
+  have h3 := Derive.hit_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (keySecrets Lw cells) unitDraw (itemPt : Answer → Item I N C → FavPoint Mn I N C)
+    allowed adm ht itemPt_injective _ (fun c => (prEvent_unitDraw c).le)
+    (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc)
+    Vault.key keyLeak adv Q hQ
+  have h4 := (favillaKeyMulti_ideal_le Lw E₀ cells okc allowed adm ht adv).trans hB
+  calc _ ≤ B + (Q : ℝ≥0∞) * (Fintype.card Answer : ℝ≥0∞)⁻¹ +
+          (Q : ℝ≥0∞) * (Fintype.card Answer : ℝ≥0∞)⁻¹ + (Q : ℝ≥0∞) * κ :=
+        e1.trans (add_le_add (e2.trans (add_le_add (e3.trans (add_le_add h4 h3)) h2)) h1)
+    _ = (Q : ℝ≥0∞) * (κ + ((2 ^ 256)⁻¹ + (2 ^ 256)⁻¹)) + B := by
+        rw [card_answer, Nat.cast_pow, Nat.cast_ofNat]
+        ring
+    _ = _ := by rw [inv_two_pow_add]
+
+/-- An event of the vault has the same probability under the KEY and under uniform item values
+    (the three KDF steps, `Derive.keyEvent_eq`), for `N` entries in `E₀` cells and any
+    acceptance `okc` of the other values. -/
+theorem favillaGen_keyEvent (Lw E₀ : ℕ) [NeZero (freeWidth Lw E₀)]
+    (cells : (I → Answer) → Fin N → Fin E₀) (okc : (I → Answer) → Prop)
+    (mnemonic : ProbComp Mn)
+    (allowed : (Fin t → Option (Sel N)) → Fin t → Sel N → Bool)
+    (adm : (Fin t → Sel N) → Bool) (ht : 0 < t)
+    (R : Vault N Bytes (I → Answer) → Prop) :
+    Pr{let H ← $ᵗ (FavPoint Mn I N C → Answer);
+        let v ← (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+          (keySecrets Lw cells) allowed adm ht Vault.key
+          (keyGen segwitLen (enc segwitTag) (dec segwitTag)
+            (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc mnemonic)).keygen
+          H}[R v] =
+      Pr{let H ← $ᵗ (FavPoint Mn I N C → Answer);
+          let v ← idealGen (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+            (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc) H}[R v] := by
+  have k1 := Derive.keyEvent_eq mnemonic (fun m (_ : Unit) => (seedPt m : FavPoint Mn I N C))
+    (fun _ _ _ _ => rfl)
+    (fun u => vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc (u ()))
+    (readsOff_vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc) R
+  have k2 := Derive.keyEvent_eq unitDraw (fun k (_ : Unit) => (rootPt k : FavPoint Mn I N C))
+    (fun _ _ _ _ => rfl)
+    (fun u => vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc (u ()))
+    (readsOff_vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc) R
+  have k3 := Derive.keyEvent_eq unitDraw (itemPt : Answer → Item I N C → FavPoint Mn I N C)
+    (fun r j j' h => congrArg Prod.snd (itemPt_injective (a₁ := (r, j)) (a₂ := (r, j')) h))
+    (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc)
+    (readsOff_vaultOf segwitLen (enc segwitTag) (dec segwitTag)
+      (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc) R
+  rw [idealGen_seed] at k1
+  rw [idealGen_root] at k2
+  simp only [coreScheme_keygen, keyGen_eq]
+  rw [k1, k2, k3]
+
+/-- The KEY fails to derive its vaults: a scalar accepts none of its tries (the fraction `ρ` of
+    the tries is rejected), or the acceptance `okc` of the other values fails (`εc`). -/
+theorem favillaGen_notOk_le (Lw E₀ : ℕ) [NeZero (freeWidth Lw E₀)]
+    (cells : (I → Answer) → Fin N → Fin E₀) (okc : (I → Answer) → Prop)
+    (mnemonic : ProbComp Mn)
+    (allowed : (Fin t → Option (Sel N)) → Fin t → Sel N → Bool)
+    (adm : (Fin t → Sel N) → Bool) (ht : 0 < t) (εc : ℝ≥0∞)
+    (hok : Pr{let w ← draw I Answer}[¬ okc w] ≤ εc) :
+    Pr{let H ← $ᵗ (FavPoint Mn I N C → Answer);
+        let v ← (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+          (keySecrets Lw cells) allowed adm ht Vault.key
+          (keyGen segwitLen (enc segwitTag) (dec segwitTag)
+            (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc mnemonic)).keygen
+          H}[¬ v.ok] ≤
+      εc + (N : ℝ≥0∞) *
+        (((2 ^ keyBits Lw E₀ - freeWidth Lw E₀ : ℕ) : ℝ≥0∞) / 2 ^ keyBits Lw E₀) ^ (C + 1) := by
+  rw [favillaGen_keyEvent Lw E₀ cells okc mnemonic allowed adm ht (fun v => ¬ v.ok)]
+  refine CommitReveal.prEvent_bind_le _ _ fun H _ => ?_
+  refine (notOk_le (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) segwitLen (enc segwitTag)
+    (dec segwitTag) (keySec Lw cells) okc H _ hok).trans (add_le_add le_rfl ?_)
+  refine (fail_le (C := C) (keyTry (keyBits Lw E₀) (freeWidth Lw E₀))).trans (le_of_eq ?_)
+  rw [keyTry_reject (keyBits_le Lw E₀) (freeWidth_lt_keyBits Lw E₀).le]
+
+/-- The KEY derives its vaults but two commitments are equal: at most `εi`, a bound on two equal
+    commitments in the game with uniform other values and offsets (`offGen_not_injective`,
+    `offGenMulti_not_injective`). -/
+theorem favillaGen_okNotInj_le (Lw E₀ : ℕ) [NeZero (freeWidth Lw E₀)]
+    (cells : (I → Answer) → Fin N → Fin E₀) (okc : (I → Answer) → Prop)
+    (mnemonic : ProbComp Mn)
+    (allowed : (Fin t → Option (Sel N)) → Fin t → Sel N → Bool)
+    (adm : (Fin t → Sel N) → Bool) (ht : 0 < t) (εi : ℝ≥0∞)
+    (hinj :
+      Pr{let H ← $ᵗ (FavPoint Mn I N C → Answer);
+          let v ← offGen segwitLen (enc segwitTag) (dec segwitTag) (keySec Lw cells)
+            okc H}[¬ Function.Injective v.key.2] ≤ εi) :
+    Pr{let H ← $ᵗ (FavPoint Mn I N C → Answer);
+        let v ← (coreScheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+          (keySecrets Lw cells) allowed adm ht Vault.key
+          (keyGen segwitLen (enc segwitTag) (dec segwitTag)
+            (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) (keySec Lw cells) okc mnemonic)).keygen
+          H}[v.ok ∧ ¬ Function.Injective v.key.2] ≤ εi := by
+  rw [favillaGen_keyEvent Lw E₀ cells okc mnemonic allowed adm ht
+    (fun v => v.ok ∧ ¬ Function.Injective v.key.2)]
+  refine le_trans ?_ hinj
   refine CommitReveal.prEvent_bind_mono _ _ _ fun H _ => ?_
-  refine (ideal_le (keyTry (keyBits Lw E) (freeWidth Lw E)) segwitLen (enc segwitTag)
-    (dec segwitTag) (keySec Lw cells) (ckeyOk ck)
-    (keyTry_symmetric (keyBits_le Lw E) (freeWidth_lt_keyBits Lw E).le) H _
+  simp only [map_eq_bind_pure_comp, Function.comp_def]
+  refine (ideal_le (keyTry (keyBits Lw E₀) (freeWidth Lw E₀)) segwitLen (enc segwitTag)
+    (dec segwitTag) (keySec Lw cells) okc
+    (keyTry_symmetric (keyBits_le Lw E₀) (freeWidth_lt_keyBits Lw E₀).le) H _
     fun v hv => ?_).trans ?_
-  · simp [Vault.made, hv]
-  · exact CommitReveal.prEvent_bind_mono _ _ _ fun v _ =>
-      prEvent_mono _ _ _ fun a h => ⟨h.1, h.2.2⟩
+  · simp [hv]
+  · exact CommitReveal.prEvent_bind_mono _ _ _ fun v _ => prEvent_pure_mono And.right
 
 /-- The Favilla KEY on PQSB-segwit at rest, joint form: the adversary wins and the KEY returns
     the vault with probability at most `Q·(κ + 2^-255) + (Q + 1)·2^-152`.
@@ -161,67 +373,10 @@ theorem favilla_key_at_rest_joint (hE : E ≤ 110) (Lw : ℕ) [NeZero (freeWidth
     (Q : ℕ) (hQ : ∀ p, ∀ a ∈ support (adv p), a.Within Q) :
     advantageMade (favillaKey Lw cells ck mnemonic allowed adm ht) keyLeak adv ≤
       (Q : ℝ≥0∞) * (κ + (2 ^ 255)⁻¹) + ((Q + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹ := by
-  have e1 := Derive.swap_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (keySecrets Lw cells) mnemonic (fun m (_ : Unit) => (seedPt m : FavPoint Mn I E C))
-    allowed adm ht (fun _ _ _ _ => rfl) (fun m _ e k b => seedPt_ne (enc segwitTag) m e k b)
-    (fun u => vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck) (u ()))
-    (readsOff_vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    Vault.key keyLeak adv Vault.made
-  have e2 := Derive.swap_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (keySecrets Lw cells) unitDraw (fun k (_ : Unit) => (rootPt k : FavPoint Mn I E C))
-    allowed adm ht (fun _ _ _ _ => rfl) (fun r _ e k b => rootPt_ne (enc segwitTag) r e k b)
-    (fun u => vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck) (u ()))
-    (readsOff_vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    Vault.key keyLeak adv Vault.made
-  have e3 := Derive.swap_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (keySecrets Lw cells) unitDraw (itemPt : Answer → Item I E C → FavPoint Mn I E C)
-    allowed adm ht
-    (fun r j j' h => congrArg Prod.snd (itemPt_injective (a₁ := (r, j)) (a₂ := (r, j')) h))
-    (fun r j e k b => itemPt_ne (enc segwitTag) r j e k b)
-    (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    (readsOff_vaultOf segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    Vault.key keyLeak adv Vault.made
-  rw [idealGen_seed] at e1
-  rw [idealGen_root] at e2
-  have h1 := Derive.hit_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (keySecrets Lw cells) mnemonic (fun m (_ : Unit) => (seedPt m : FavPoint Mn I E C))
-    allowed adm ht seedPt_injective κ hκ
-    (fun u => vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck) (u ()))
-    Vault.key keyLeak adv Q hQ
-  have h2 := Derive.hit_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (keySecrets Lw cells) unitDraw (fun k (_ : Unit) => (rootPt k : FavPoint Mn I E C))
-    allowed adm ht rootPt_injective _ (fun c => (prEvent_unitDraw c).le)
-    (fun u => vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck) (u ()))
-    Vault.key keyLeak adv Q hQ
-  have h3 := Derive.hit_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (keySecrets Lw cells) unitDraw (itemPt : Answer → Item I E C → FavPoint Mn I E C)
-    allowed adm ht itemPt_injective _ (fun c => (prEvent_unitDraw c).le)
-    (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    Vault.key keyLeak adv Q hQ
-  have h4 := (favillaKey_ideal_le Lw cells ck allowed adm ht adv).trans
-    (offGen_le hE Lw hm cells (ckeyOk ck) allowed adm ht adv Q hQ)
-  calc advantageMade (favillaKey Lw cells ck mnemonic allowed adm ht) keyLeak adv
-      ≤ favC0 E Q + favC1 E Q * (2 ^ 190)⁻¹ +
-          (Q : ℝ≥0∞) * (Fintype.card Answer : ℝ≥0∞)⁻¹ +
-          (Q : ℝ≥0∞) * (Fintype.card Answer : ℝ≥0∞)⁻¹ + (Q : ℝ≥0∞) * κ :=
-        e1.trans (add_le_add (e2.trans (add_le_add (e3.trans (add_le_add h4 h3)) h2)) h1)
-    _ = (Q : ℝ≥0∞) * (κ + ((2 ^ 256)⁻¹ + (2 ^ 256)⁻¹)) +
-          (favC0 E Q + favC1 E Q * (2 ^ 190)⁻¹) := by
-        rw [card_answer, Nat.cast_pow, Nat.cast_ofNat]
-        ring
-    _ ≤ _ := by
-        rw [inv_two_pow_add]
-        gcongr
-        exact favilla_num hE Q
+  refine (favillaGen_joint_le Lw E cells (ckeyOk ck) mnemonic κ hκ allowed adm ht adv Q hQ _
+    (offGen_le hE Lw hm cells (ckeyOk ck) allowed adm ht adv Q hQ)).trans ?_
+  gcongr
+  exact favilla_num hE Q
 
 /-- The Favilla KEY on PQSB-segwit returns the vault with probability at least
     `1 - (E·ρ^(C + 1) + 2^-127 + 2^-147)`, for the fraction `ρ = (2^k - m)/2^k` of the tries that
@@ -236,86 +391,21 @@ theorem favilla_key_made (hE : E ≤ 110) (Lw : ℕ) [NeZero (freeWidth Lw E)]
     1 - ((E : ℝ≥0∞) * (((2 ^ keyBits Lw E - freeWidth Lw E : ℕ) : ℝ≥0∞) /
         2 ^ keyBits Lw E) ^ (C + 1) + (2 ^ 127)⁻¹ + (2 ^ 147)⁻¹) ≤
       madeProb (favillaKey Lw cells ck mnemonic allowed adm ht) := by
-  have k1 := Derive.keyEvent_eq mnemonic (fun m (_ : Unit) => (seedPt m : FavPoint Mn I E C))
-    (fun _ _ _ _ => rfl)
-    (fun u => vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck) (u ()))
-    (readsOff_vaultSeed segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    fun v => ¬ v.made
-  have k2 := Derive.keyEvent_eq unitDraw (fun k (_ : Unit) => (rootPt k : FavPoint Mn I E C))
-    (fun _ _ _ _ => rfl)
-    (fun u => vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck) (u ()))
-    (readsOff_vaultRoot segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    fun v => ¬ v.made
-  have k3 := Derive.keyEvent_eq unitDraw (itemPt : Answer → Item I E C → FavPoint Mn I E C)
-    (fun r j j' h => congrArg Prod.snd (itemPt_injective (a₁ := (r, j)) (a₂ := (r, j')) h))
-    (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    (readsOff_vaultOf segwitLen (enc segwitTag) (dec segwitTag)
-      (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck))
-    fun v => ¬ v.made
-  rw [idealGen_seed] at k1
-  rw [idealGen_root] at k2
-  -- The sampler: some scalar accepts no try.
-  have hfail : Pr{let z ← draw (Fin E × Fin (C + 1)) Answer}[
-      samples (keyTry (keyBits Lw E) (freeWidth Lw E)) z = none] ≤
-      (E : ℝ≥0∞) * (((2 ^ keyBits Lw E - freeWidth Lw E : ℕ) : ℝ≥0∞) /
-        2 ^ keyBits Lw E) ^ (C + 1) := by
-    refine (fail_le (C := C) (keyTry (keyBits Lw E) (freeWidth Lw E))).trans (le_of_eq ?_)
-    rw [keyTry_reject (keyBits_le Lw E) (freeWidth_lt_keyBits Lw E).le]
-  -- Not `ok`: the co-signature key or the sampler.
-  have hok :
-      Pr{let H ← $ᵗ (FavPoint Mn I E C → Answer);
-          let v ← idealGen (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
-            (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck)) H}[¬ v.ok] ≤
-      (2 ^ 127)⁻¹ + (E : ℝ≥0∞) * (((2 ^ keyBits Lw E - freeWidth Lw E : ℕ) : ℝ≥0∞) /
-        2 ^ keyBits Lw E) ^ (C + 1) :=
-    CommitReveal.prEvent_bind_le _ _ fun H _ =>
-      (notOk_le (keyTry (keyBits Lw E) (freeWidth Lw E)) segwitLen (enc segwitTag)
-        (dec segwitTag) (keySec Lw cells) (ckeyOk ck) H _ (ckey_le ck)).trans
-        (add_le_add le_rfl hfail)
-  -- Equal commitments, given `ok`.
-  have hinj :
-      Pr{let H ← $ᵗ (FavPoint Mn I E C → Answer);
-          let v ← idealGen (vaultOf segwitLen (enc segwitTag) (dec segwitTag)
-            (keyTry (keyBits Lw E) (freeWidth Lw E)) (keySec Lw cells) (ckeyOk ck)) H}[
-        v.ok ∧ ¬ Function.Injective v.key.2] ≤
-      (2 ^ 147)⁻¹ := by
-    refine le_trans ?_ (offGen_not_injective (Mn := Mn) (C := C) hE Lw hm cells (ckeyOk ck))
-    refine CommitReveal.prEvent_bind_mono _ _ _ fun H _ => ?_
-    simp only [map_eq_bind_pure_comp, Function.comp_def]
-    refine (ideal_le (keyTry (keyBits Lw E) (freeWidth Lw E)) segwitLen (enc segwitTag)
-      (dec segwitTag) (keySec Lw cells) (ckeyOk ck)
-      (keyTry_symmetric (keyBits_le Lw E) (freeWidth_lt_keyBits Lw E).le) H _
-      fun v hv => ?_).trans ?_
-    · simp [hv]
-    · exact CommitReveal.prEvent_bind_mono _ _ _ fun v _ => prEvent_pure_mono And.right
-  have hnot :
-      Pr{let H ← $ᵗ (FavPoint Mn I E C → Answer);
-          let v ← (favillaKey Lw cells ck mnemonic allowed adm ht).keygen H}[¬ v.made] ≤
-      (E : ℝ≥0∞) * (((2 ^ keyBits Lw E - freeWidth Lw E : ℕ) : ℝ≥0∞) /
-        2 ^ keyBits Lw E) ^ (C + 1) + (2 ^ 127)⁻¹ + (2 ^ 147)⁻¹ := by
-    simp only [favillaKey, coreScheme_keygen, keyGen_eq]
-    rw [k1, k2, k3, prEvent_two]
-    refine (prEvent_mono _ _ (fun v => ¬ v.ok ∨ (v.ok ∧ ¬ Function.Injective v.key.2))
-      fun v h => ?_).trans ((prEvent_or_le _ _ _).trans ?_)
-    · by_cases hv : v.ok
-      exacts [Or.inr ⟨hv, fun hi => h ⟨hv, hi⟩⟩, Or.inl hv]
-    · rw [← prEvent_two, ← prEvent_two]
-      calc _ ≤ (2 ^ 127)⁻¹ + (E : ℝ≥0∞) * (((2 ^ keyBits Lw E - freeWidth Lw E : ℕ) : ℝ≥0∞) /
-            2 ^ keyBits Lw E) ^ (C + 1) + (2 ^ 147)⁻¹ := add_le_add hok hinj
-        _ = _ := by ring
   unfold madeProb
-  rw [prEvent_two] at hnot ⊢
-  have h := prEvent_not_eq_one_sub
-    ($ᵗ (FavPoint Mn I E C → Answer) >>= (favillaKey Lw cells ck mnemonic allowed adm ht).keygen)
-    fun v => ¬ v.made
-  simp only [not_not] at h
-  rw [h]
-  exact tsub_le_tsub_left hnot 1
+  rw [prEvent_two]
+  refine one_sub_le_prEvent _ _ _ ?_
+  refine (prEvent_mono _ _ (fun v => ¬ v.ok ∨ (v.ok ∧ ¬ Function.Injective v.key.2))
+    fun v h => ?_).trans ((prEvent_or_le _ _ _).trans ?_)
+  · by_cases hv : v.ok
+    exacts [Or.inr ⟨hv, fun hi => h ⟨hv, hi⟩⟩, Or.inl hv]
+  · rw [← prEvent_two, ← prEvent_two]
+    calc _ ≤ ((2 ^ 127)⁻¹ + (E : ℝ≥0∞) * (((2 ^ keyBits Lw E - freeWidth Lw E : ℕ) : ℝ≥0∞) /
+            2 ^ keyBits Lw E) ^ (C + 1)) + (2 ^ 147)⁻¹ :=
+          add_le_add (favillaGen_notOk_le Lw E cells (ckeyOk ck) mnemonic allowed adm ht _
+            (ckey_le ck))
+            (favillaGen_okNotInj_le Lw E cells (ckeyOk ck) mnemonic allowed adm ht _
+              (offGen_not_injective (Mn := Mn) (C := C) hE Lw hm cells (ckeyOk ck)))
+      _ = _ := by ring
 
 end main
 
@@ -338,16 +428,19 @@ theorem keyBits_key : keyBits (2 ^ 247 - 1) 79 = 248 := by
   rw [freeWidth_key]
   refine le_antisymm (Nat.size_le.mpr (by norm_num)) (Nat.lt_size.mpr (by norm_num))
 
+/-- The fraction of the tries that the KEY's sampler rejects is at most `157/400`. -/
+theorem key_rho :
+    (((2 ^ keyBits (2 ^ 247 - 1) 79 - freeWidth (2 ^ 247 - 1) 79 : ℕ) : ℝ≥0∞) /
+        2 ^ keyBits (2 ^ 247 - 1) 79) ≤ 157 / 400 := by
+  rw [keyBits_key, freeWidth_key]
+  norm_num
+  toReal_le
+
 /-- With 66 tries per scalar, the KEY returns an error with probability at most `2^-82`. -/
 theorem key_num :
     (79 : ℝ≥0∞) * (((2 ^ keyBits (2 ^ 247 - 1) 79 - freeWidth (2 ^ 247 - 1) 79 : ℕ) : ℝ≥0∞) /
         2 ^ keyBits (2 ^ 247 - 1) 79) ^ (65 + 1) + (2 ^ 127)⁻¹ + (2 ^ 147)⁻¹ ≤ (2 ^ 82)⁻¹ := by
-  rw [keyBits_key, freeWidth_key]
-  have hρ : (((2 ^ 248 -
-      274822996607554261290121008723151680028758378880060454797115019851724401705 : ℕ) :
-        ℝ≥0∞) / 2 ^ 248) ≤ 157 / 400 := by
-    norm_num
-    toReal_le
+  have hρ := key_rho
   calc _ ≤ (79 : ℝ≥0∞) * (157 / 400) ^ (65 + 1) + (2 ^ 127)⁻¹ + (2 ^ 147)⁻¹ := by gcongr
     _ ≤ _ := by toReal_le
 
