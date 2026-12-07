@@ -859,29 +859,29 @@ class WalletTests(unittest.TestCase):
         self.assertEqual((s['problem'], s['lock_kind'], [v['lock'] for v in s['vaults']]), ('', 'tags', ['tags']))
         self.assertFalse(app.earlier_open())
         self.assertEqual(s['vbytes']['spend'], lock.spend_vsize(bytes(22)))
-        app.STATE['hardware'] = 'm3-gpu'
-        self.assertAlmostEqual(app.state()['estimate']['seconds'], p2wsh_tags.TagLock.level(64).owner_tries() / app.estimates.P2WSH_M3)
+        app.STATE['hardware'] = 'm3'
+        self.assertAlmostEqual(app.state()['estimate']['seconds'], p2wsh_tags.TagLock.level(64).owner_tries() / app.estimates.P2WSH_M3_HYBRID)
 
     def test_a_vault_of_the_earlier_lock_is_sound_and_keeps_its_own_figures(self):
         from qsb2 import p2wsh_pins, p2wsh_tags, tx as txm
         lock = self.earlier_vault(self.a, network='main')
-        app.STATE['hardware'] = 'm3-gpu'
+        app.STATE['hardware'] = 'm3'
         s = app.state()
         self.assertEqual((s['problem'], s['folder_kind'], s['lock_kind']), ('', ('segwit', '80'), 'pins'))
         self.assertEqual(s['address'], txm.p2wsh_address('main', lock.script))             # paid as before
         self.assertEqual([(v['status'], v['lock']) for v in s['vaults']], [('secrets set up', 'pins')])
         self.assertTrue(app.earlier_open())
         old, new = p2wsh_pins.PinLock.level(80), p2wsh_tags.TagLock.level(80)
-        self.assertAlmostEqual(s['estimate']['seconds'], old.owner_tries() / app.estimates.P2WSH_M3)   # the earlier lock's tries
-        self.assertGreater(s['estimate']['seconds'], 10 * new.owner_tries() / app.estimates.P2WSH_M3)
+        self.assertAlmostEqual(s['estimate']['seconds'], old.owner_tries() / app.estimates.P2WSH_M3_HYBRID)   # the earlier lock's tries
+        self.assertGreater(s['estimate']['seconds'], 10 * new.owner_tries() / app.estimates.P2WSH_M3_HYBRID)
         self.assertEqual(s['vbytes']['spend'], old.spend_vsize(bytes(22)))                 # and its size: 1,061 vB, not 1,180
         self.assertNotEqual(old.spend_vsize(bytes(22)), new.spend_vsize(bytes(22)))
         row = next(r for r in s['table']['rows'] if r['level'] == '80')
         self.assertAlmostEqual(row['log2_tries'], round(math.log2(old.owner_tries()), 2))
         self.assertEqual([r['level'] for r in s['table']['rows']], app.EARLIER_LEVELS)
-        app.api_settings(dict(mode='segwit', network='main', level='80', hardware='m3-gpu'))   # its settings are taken as they are
+        app.api_settings(dict(mode='segwit', network='main', level='80', hardware='m3'))   # its settings are taken as they are
         with self.assertRaisesRegex(ValueError, 'settings are fixed'):
-            app.api_settings(dict(mode='segwit', network='main', level='88', hardware='m3-gpu'))
+            app.api_settings(dict(mode='segwit', network='main', level='88', hardware='m3'))
         self.funding(self.a, txm.script_of_address(s['address'], 'main'), 70_000)
         (self.a / app.FILES['outpoint']).write_text(f"{'11' * 32}:0 70000\n".replace('11' * 32, txm.parse_tx(bytes.fromhex((self.a / app.FILES['funding']).read_text().strip())).txid()))
         s = app.state()
@@ -917,7 +917,7 @@ class WalletTests(unittest.TestCase):
         (self.a / app.FILES['lock']).write_text(json.dumps(p2wsh.to_json(lock, 'regtest')))
         (self.a / app.FILES['kind']).write_text('segwit 80 regtest\n')
         (self.a / app.FILES['address']).write_text(txm.p2wsh_address('regtest', lock.script) + '\n')
-        app.STATE.update(folder=str(self.a), mode='segwit', level='80', network='regtest', hardware='m3-gpu')
+        app.STATE.update(folder=str(self.a), mode='segwit', level='80', network='regtest', hardware='m3')
         spk = b'\x00\x14' + bytes(20)
         spend = txm.Tx(2, 0); spend.inputs.append(txm.Input('ab' * 32, 0)); spend.outputs.append((1, spk))
         items = [bytes(73)]                                                # a spend of this lock with every item at its longest
@@ -933,7 +933,7 @@ class WalletTests(unittest.TestCase):
         self.assertEqual([r['level'] for r in s['table']['rows']], ['80'])
         self.assertEqual(s['table']['rows'][0]['log2_tries'], round(math.log2(lock.owner_tries()), 2))
         self.assertGreater(s['table']['rows'][0]['log2_tries'], math.log2(pinned.owner_tries()) + 5)
-        self.assertAlmostEqual(s['estimate']['seconds'], lock.owner_tries() / estimates.P2WSH_M3, delta=1)
+        self.assertAlmostEqual(s['estimate']['seconds'], lock.owner_tries() / estimates.P2WSH_M3_HYBRID, delta=1)
         self.assertGreaterEqual(math.ceil(1 * s['vbytes']['spend']), spend.vsize())   # 1 sat/vB quotes a fee the signer writes
 
     def test_the_two_kinds_of_segwit_vault_are_listed_side_by_side(self):
