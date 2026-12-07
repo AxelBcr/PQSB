@@ -30,6 +30,11 @@ the level's security. The legacy lock with four components is searched by the so
 without the SHA-256 instructions (search_cpu) is not used on a CPU that has them: Python's hashlib uses them, and the
 Python search is faster there.
 
+Without --solver, the SegWit commands search with the GPU build if one is built, else with a CPU build. Where a GPU
+build and a CPU build with the SHA-256 instructions are both built, a search expected to take 2^30 tries or more first
+runs each for about half a second and takes the faster (solver.segwit_solver), and so does p2wsh rate: on a MacBook
+M3 that is search_armsha_cpu, not search_metal. The legacy commands are not changed by this.
+
 `p2wsh new` makes the lock with tags (qsb2/p2wsh_tags.py). `p2wsh spend` also spends a LOCK.json of the earlier locks,
 with pins or with none, that was funded before: those are no longer made.
 
@@ -340,7 +345,7 @@ def p2wsh_build_spend(lock, network, outpoint, amount, to, fee, how=None, log=pr
         sol, tries = lock.search(tx, amount)
         log(f'  found by Python after {tries:,} tries')
     else:
-        path = how or solver.default_solver()
+        path = how or solver.segwit_solver(lock, log=log)
         if not path: raise SystemExit('no solver: run solver/build.sh, or --python for test limits')
         sol, tries, secs = solver.search(lock, tx, amount, path, log=log)
         log(f'  found by {os.path.basename(path)}: {tries:,} tries in {secs:,.0f} s')
@@ -694,7 +699,7 @@ def cmd_p2wsh_rate(a):
             t = p2wsh_pins.PinLock.level(b).owner_tries()
             print(f'  pins {b:<5} 2^{math.log2(t):.2f} tries: {estimates.when(t / rate)}')
         return
-    path = a.solver or solver.default_solver()
+    path = a.solver or solver.segwit_solver(p2wsh_tags.TagLock.level(80), log=print, always=True)
     if not path or not os.path.exists(path): sys.exit('no solver: run solver/build.sh, or name one with --solver')
     n, sec = solver.rate(p2wsh_tags.TagLock.level(80), path, a.seconds or 4.0)
     print(f'{os.path.basename(path)}: the search of SegWit PQSB on this machine [measured, on the lock of level 80]')

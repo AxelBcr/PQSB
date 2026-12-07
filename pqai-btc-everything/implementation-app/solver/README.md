@@ -199,9 +199,14 @@ makes 69.1 million tries a second on mode 4 (the lock with pins) and 52.7 millio
 and 1.98 times what it made before the two headers were written out; `-O3` adds 2.5 to 5% there, and `build.sh` keeps
 `-O2` [measured: `benchmarks/macbook-m3-hybrid.md`]. Not measured: any other ARM core, and Apple clang 21, where the
 old header was reported 5.5 times slower at `-O3`. `tests/run.py` checks every width of a CPU build against Python on
-the machine it runs on. On Apple silicon `default_solver` takes `search_metal` first in any case, though on that M3
-`search_armsha_cpu` is now the faster of the two on SegWit (`--solver solver/search_armsha_cpu`, or `--hybrid` for
-both at once).
+the machine it runs on. On Apple silicon `default_solver` takes `search_metal` first, and the legacy commands search
+with it. On that M3 `search_armsha_cpu` is now the faster of the two on SegWit, so the SegWit commands do not take
+`default_solver` blindly: where a GPU build and a CPU build with the SHA-256 instructions are both built,
+`solver.segwit_solver` runs each on the lock for about half a second and takes the faster one, for a search expected
+to take 2^30 tries or more (a shorter one is over in seconds on either, and takes `default_solver`). `p2wsh rate`
+measures the build chosen that way and prints the two rates it compared. `--solver` names a build as before, and
+`--hybrid` runs both at once. The choice is checked by `tests/run.py` with scripted rates and with two copies of a CPU
+build; on a Mac it has not been run.
 
 ## The Metal build, Apple silicon
 
@@ -212,5 +217,5 @@ the kernel of the same name in `search.metal`, whose kernels are `search.cu`'s w
 Before a kernel's first launch the GPU's layout of its job is compared with the host's. `shared.h` holds what the two
 sources share: the job layouts, the round constants and the SHA-256 round. Without Xcode the kernels are compiled when
 the program starts; with Xcode, `build.sh` compiles them ahead into `search.metallib`. Without `--run`, a thread of modes
-6 and 8 tries 64 consecutive ranks, the best on an M3. `default_solver` picks `search_metal` where it is built. Rates
+6 and 8 tries 64 consecutive ranks, the best on an M3. `default_solver` picks `search_metal` where it is built (the SegWit commands may take `search_armsha_cpu`: above). Rates
 and spends on an M3: [`../docs/bench-macbook-metal.md`](../docs/bench-macbook-metal.md).

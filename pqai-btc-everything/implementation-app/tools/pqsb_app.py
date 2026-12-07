@@ -258,6 +258,12 @@ def estimate_now():
 
 RATE_LINE = re.compile(r'^\s+(nonce|subset [123])\s+([\d,]+) tries a second(?: on one process,\s+([\d,]+) on \d+)?')
 P2WSH_RATE_LINE = re.compile(r'^\s+([\d,]+) tries a second \(')
+P2WSH_BUILD_LINE = re.compile(r'^(\S+): the search of SegWit PQSB')     # the build p2wsh rate measured: the faster of two
+
+
+def measured_build(out, default):
+    """The build `p2wsh rate` says it measured (solver.segwit_solver takes the faster of a GPU and a CPU build), else `default`."""
+    return next((m.group(1) for m in map(P2WSH_BUILD_LINE.match, out) if m), default)
 
 
 def measure_args(mode):
@@ -281,7 +287,7 @@ def api_measure(b):
         if code != 0: return
         if mode == 'segwit':
             got = [float(m.group(1).replace(',', '')) for m in map(P2WSH_RATE_LINE.match, out) if m]
-            if got: MEASURED[mode] = dict(rates=got[0], build=build)
+            if got: MEASURED[mode] = dict(rates=got[0], build=measured_build(out, build))
         else:
             got = {m.group(1): float((m.group(3) or m.group(2)).replace(',', '')) for m in map(RATE_LINE.match, out) if m}
             if len(got) == 4: MEASURED[mode] = dict(rates=[got[k] for k in ('nonce', 'subset 1', 'subset 2', 'subset 3')], build=build)

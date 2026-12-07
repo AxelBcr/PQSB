@@ -123,7 +123,7 @@ def measure(mode):
     if mode == 'segwit':
         code, out = run(args)
         got = [float(m.group(1).replace(',', '')) for m in map(A.P2WSH_RATE_LINE.match, out) if m]
-        if code == 0 and got: A.MEASURED[mode] = dict(rates=got[0], build=os.path.basename(s))
+        if code == 0 and got: A.MEASURED[mode] = dict(rates=got[0], build=A.measured_build(out, os.path.basename(s)))
     else:
         code, out = run(args)
         got = {m.group(1): float((m.group(3) or m.group(2)).replace(',', '')) for m in map(A.RATE_LINE.match, out) if m}

@@ -343,6 +343,68 @@ def legacy_default_solver():
         f4.default_solver, f4.cpu_has_sha = saved
 
 
+def segwit_default_solver():
+    """The SegWit commands' default search (solver.segwit_solver): with a GPU build and a CPU build with the SHA-256
+    instructions both built, the faster of the two as measured on the lock, for a search long enough to be worth the
+    two runs; default_solver otherwise."""
+    print('SegWit: the search the commands choose')
+    import shutil, tempfile
+    saved = solver.SOLVER_DIR, solver.rate
+    long, short = p2wsh_tags.TagLock.level(88), p2wsh_tags.TagLock.level(80)      # 2^35.46 and 2^27.46 expected tries
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            solver.SOLVER_DIR = d
+            def have(*names):
+                for f in os.listdir(d): os.unlink(os.path.join(d, f))
+                for n in names:
+                    with open(os.path.join(d, n), 'w') as f: f.write('#!/bin/sh\n')
+                    os.chmod(os.path.join(d, n), 0o755)
+            def pick(rates, lock=long, **kw):
+                runs, log = [], []
+                solver.rate = lambda lk, path, seconds: (runs.append((os.path.basename(path), seconds)) or
+                                                         (int(rates[os.path.basename(path)] * seconds), seconds))
+                got = solver.segwit_solver(lock, log=log.append, **kw)
+                return got and os.path.basename(got), runs, log
+            both = [('search_metal', solver.PICK_SECONDS), ('search_armsha_cpu', solver.PICK_SECONDS)]
+            have('search_metal', 'search_armsha_cpu', 'search_cpu')
+            got, runs, log = pick({'search_metal': 57e6, 'search_armsha_cpu': 85e6})
+            test('a GPU build and a faster CPU build, a long search: both timed on the lock, the CPU build taken, one line logged',
+                 got == 'search_armsha_cpu' and runs == both and len(log) == 1 and 'search_armsha_cpu searches' in log[0], f'{got}; {log}')
+            got, runs, log = pick({'search_metal': 300e6, 'search_armsha_cpu': 85e6})
+            test('the GPU build faster: the GPU build taken', got == 'search_metal' and runs == both and 'search_metal searches' in log[0], str(got))
+            got, runs, log = pick({'search_metal': 50e6, 'search_armsha_cpu': 50e6})
+            test('the two level: the GPU build, as before', got == 'search_metal' and runs == both, str(got))
+            got, runs, log = pick({'search_metal': 57e6, 'search_armsha_cpu': 85e6}, lock=short)
+            test('a search expected under PICK_TRIES tries: nothing timed, the build default_solver names',
+                 short.owner_tries() < solver.PICK_TRIES <= long.owner_tries() and got == 'search_metal' and not runs and not log, f'{got}, {runs}')
+            got, runs, log = pick({'search_metal': 57e6, 'search_armsha_cpu': 85e6}, lock=short, always=True)
+            test('the same with always, as p2wsh rate asks: both timed, the faster taken', got == 'search_armsha_cpu' and runs == both, str(got))
+            for names, want in ((('search_metal', 'search_cpu'), 'search_metal'), (('search_armsha_cpu', 'search_cpu'), 'search_armsha_cpu'),
+                                (('search', 'search_shani_cpu'), None), (('search_cpu',), 'search_cpu'), ((), None)):
+                have(*names)
+                got, runs, log = pick({'search': 9e9, 'search_shani_cpu': 2e7})
+                if want is None and names:
+                    test('search with search_shani_cpu: both timed, search taken', got == 'search' and len(runs) == 2, str(got))
+                else:
+                    test(f'only {" and ".join(names) or "no build"}: nothing timed, {want or "none"}', got == want and not runs and not log, str(got))
+            solver.rate = saved[1]
+            real = next((n for n in ('search_armsha_cpu', 'search_shani_cpu') if check.binary_in(saved[0], n)), None)
+            if not real: return skip('two real builds timed', 'no CPU build with the SHA-256 instructions in solver/')
+            have()
+            for n in ('search', real): shutil.copy(os.path.join(saved[0], real), os.path.join(d, n))     # a copy stands in for the GPU build
+            log = []
+            got = solver.segwit_solver(short, log=log.append, always=True)
+            test(f'two copies of {real}, one named search: each is run on the lock and one of them is taken',
+                 got in (os.path.join(d, 'search'), os.path.join(d, real)) and len(log) == 1 and ' tries a second on this lock' in log[0], log[0] if log else str(got))
+            from qsb2 import cli
+            tx = cli.p2wsh_build_spend(p2wsh_tags.TagLock.level(64), 'regtest', 'cd' * 32 + ':0', 100_000, segwit_address('regtest', 0, bytes(20)),
+                                       2_000, log=log.append)
+            test('p2wsh_build_spend with no solver named searches with the build chosen (a short search: nothing timed)',
+                 'found by search:' in log[-1] and sum(' tries a second on this lock' in x for x in log) == 1 and len(tx.inputs[0].witness) > 1, log[-1])
+    finally:
+        solver.SOLVER_DIR, solver.rate = saved
+
+
 def legacy_four_solver_spend():
     """A spend at D = 58 found by the solver, for the sizes of level 124 and of level 140."""
     print('legacy, four components: spends at D = 58 found by the solver')
@@ -610,7 +672,7 @@ def regtest():
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--regtest', action='store_true'); a = ap.parse_args()
-    basics(); curve(); figures(); mainnet(); p2wsh_spends(); p2wsh_solver_hits(); legacy_fundtx_key(); legacy_four_solver_hits(); legacy_default_solver(); legacy_four_solver_spend(); p2wsh_levels(); legacy_four_spends(); legacy_mainnet()
+    basics(); curve(); figures(); mainnet(); p2wsh_spends(); p2wsh_solver_hits(); legacy_fundtx_key(); legacy_four_solver_hits(); legacy_default_solver(); segwit_default_solver(); legacy_four_solver_spend(); p2wsh_levels(); legacy_four_spends(); legacy_mainnet()
     if a.regtest: regtest()
     print(f'\n{len(failed)} failed, {len(skipped)} skipped')
     return 1 if failed else 0
