@@ -9,3 +9,7 @@ rev = "341b29d92a73002b3593a9ef34f0ad1cbd6126d1"
 
 [[lean_lib]]
 name = "Introspection"
+
+[[require]]
+name = "pqsb"
+path = "../../pqsb-lean"

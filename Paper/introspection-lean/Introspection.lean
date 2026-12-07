@@ -52,3 +52,4 @@ import Introspection.PQSB.FavillaKeyViewLock
 import Introspection.PQSB.FavillaKeyMultiPerVault
 import Introspection.Compose.FavillaAbort
 import Introspection.Compose.Real
+import Introspection.PQSB.Secp256k1Prime

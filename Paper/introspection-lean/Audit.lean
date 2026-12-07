@@ -252,3 +252,10 @@ import Introspection
 #print axioms Introspection.Script.Construction.flightAdvantageOpt_untilOk_le
 #print axioms Introspection.Script.Construction.flightAdvantageOpt_redrawFuel_le
 #print axioms Introspection.Script.Construction.simulatable_of_congr
+#check @Introspection.PQSB.secp256k1_order_prime
+#print axioms Introspection.PQSB.secp256k1_order_prime
+#print axioms Introspection.PQSB.curveOrder_prime
+#print axioms Introspection.PQSB.curveOrder_eq_secpQ
+#print axioms Introspection.PQSB.fact_prime_secpQ
+#check @Introspection.PQSB.secp256k1_field_prime
+#print axioms Introspection.PQSB.secp256k1_field_prime
