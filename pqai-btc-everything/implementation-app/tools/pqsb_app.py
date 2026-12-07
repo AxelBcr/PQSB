@@ -57,7 +57,7 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from qsb2 import check, cli as wallet_cli, ecc, estimates, legacy_four, p2wsh_pins, p2wsh_tags, solver  # noqa: E402
+from qsb2 import check, cli as wallet_cli, ecc, estimates, legacy_four, p2wsh, p2wsh_pins, p2wsh_tags, solver  # noqa: E402
 from qsb2 import tx as txm  # noqa: E402
 from qsb2.script import hash160  # noqa: E402
 
@@ -139,9 +139,13 @@ def write_file(name, text, mode=0o644, new=False, *, folder=None):
     with os.fdopen(fd, 'w') as f: f.write(text.strip() + '\n')
 
 
-def lock_of(mode, level, earlier=False):
+def lock_of(mode, level, earlier=False, plain=None):
     """A lock of this level with fresh secrets, for its figures only: they depend on the level, not on the secrets.
-    earlier: SegWit PQSB's earlier lock, with pins, at its own level of that name."""
+    earlier: SegWit PQSB's earlier lock, with pins, at its own level of that name. plain: (limits, entries) of the first
+    SegWit lock, with no pins, which is of no level's table: a lock of that shape, whatever the level."""
+    if plain and mode == 'segwit':
+        if ('plain', plain) not in _LOCKS: _LOCKS[('plain', plain)] = p2wsh.Lock.generate(*plain)
+        return _LOCKS[('plain', plain)]
     earlier = bool(earlier and mode == 'segwit')
     if (mode, level, earlier) not in _LOCKS:
         _LOCKS[(mode, level, earlier)] = EARLIER.PinLock.level(int(level)) if earlier else LOCKS[mode].level(int(level))
@@ -158,6 +162,15 @@ def lock_kind(folder=None):
 def earlier_open():
     """Whether the open vault holds an earlier SegWit lock: its figures are then the earlier lock's, at its level."""
     return STATE['mode'] == 'segwit' and lock_kind() in ('pins', 'plain') and STATE['level'] in EARLIER_LEVELS
+
+
+def plain_open():
+    """(limits, entries) of the open vault's lock when it is the first SegWit lock, with no pins; else None. That lock
+    is of no table, so its size, tries and time are those of its own shape: with the figures of the lock with pins at
+    the level of that name, a fee came out under what the spend needs, and the signer refused it."""
+    if STATE['mode'] != 'segwit': return None
+    got = vault_checked()
+    return got.get('lock_shape') if got and got.get('lock_kind') == 'plain' else None
 
 
 def funding_vbytes(level):
@@ -183,9 +196,10 @@ def spend_vbytes(mode, level, to=None):
     a few bytes (Legacy) above the spend itself, so a fee rate times this never falls under that rate. The size depends
     on the address paid: without one yet, a P2WPKH address (22 bytes of script); a P2WSH or Taproot address is 12 more.
     SegWit: about 1,180 vB with 8 positions and 1,065 with 9, to P2WPKH (the earlier lock, with pins: 1,061 with 9
-    positions, 1,077 or 1,125 with 8). Legacy: 1,748 to 1,754."""
+    positions, 1,077 or 1,125 with 8; the first lock, with no pins: 1,130 with 10 positions over 90 entries). Legacy:
+    1,748 to 1,754."""
     spk = payout_script(to) if to else bytes(22)
-    lk = lock_of(mode, level, earlier_open())
+    lk = lock_of(mode, level, earlier_open(), plain_open())
     return lk.spend_vsize(spk) if mode == 'segwit' else lk.spend_size(spk)
 
 
@@ -215,12 +229,14 @@ def rates_of(key, mode):
 
 def estimates_table(mode):
     """Every level of the mode: its forger's bound, the signer's expected tries, and the time on each hardware. For an
-    open vault of the earlier SegWit lock, that lock's levels and figures."""
+    open vault of the earlier SegWit lock, that lock's levels and figures; for one of the first lock, with no pins, the
+    one row of that lock, under the level its record names."""
     cols = [(k, lbl) for k, lbl in hardware_choices()]
     rows = []
     earlier = mode == STATE['mode'] and earlier_open()
-    for b in (EARLIER_LEVELS if earlier else LEVELS[mode]):
-        lk = lock_of(mode, b, earlier)
+    plain = plain_open() if mode == STATE['mode'] else None
+    for b in ([STATE['level']] if plain else EARLIER_LEVELS if earlier else LEVELS[mode]):
+        lk = lock_of(mode, b, earlier, plain)
         tries = lk.owner_tries() if mode == 'segwit' else sum(lk.figures()['tries'])
         cells = {}
         for k, _ in cols:
@@ -235,7 +251,7 @@ def estimates_table(mode):
 def estimate_now():
     r, src = rates_of(STATE['hardware'], STATE['mode'])
     if r is None: return dict(text=src, seconds=None)
-    s = estimates.seconds(STATE['mode'], lock_of(STATE['mode'], STATE['level'], earlier_open()), r)
+    s = estimates.seconds(STATE['mode'], lock_of(STATE['mode'], STATE['level'], earlier_open(), plain_open()), r)
     return dict(seconds=s, when=estimates.when(s), source=src,
                 text=(f'Under a second' if s < 1 else f'About {estimates.when(s)}') + f' expected at level {STATE["level"]}, {src}.')
 
@@ -453,7 +469,7 @@ def kind_at(folder):
 VAULT_SEEN = {}                                  # a vault's folder: (what its files look like from outside, the check)
 VAULT_NOW = {}                                   # a vault's folder: (a digest of its files' contents, the check)
 CHECKED = ('lock', 'address', 'funding', 'outpoint', 'unsigned', 'spend', 'mined')      # the files the check reads
-NO_CHECK = dict(fault=None, spk=None, address='', coin=None, spent_by='', spend_hex='', lock_kind=None)
+NO_CHECK = dict(fault=None, spk=None, address='', coin=None, spent_by='', spend_hex='', lock_kind=None, lock_shape=None)
 BUSY = 'cannot be opened just now'
 
 
@@ -505,7 +521,9 @@ def _vault_check(k, f):
         script = lock.script
     except Exception:                                                              # noqa: BLE001
         return bad('lock', f'does not hold the secrets of a {mode} PQSB lock')
-    if mode == 'segwit': out.update(lock_kind=p2wsh_tags.kind_of(lock))
+    if mode == 'segwit':
+        out.update(lock_kind=p2wsh_tags.kind_of(lock))
+        if out['lock_kind'] == 'plain': out.update(lock_shape=(tuple(lock.D), lock.n))      # of no table: its own figures
     levels = _levels(mode, lock)
     if levels is not None and level not in levels:
         return bad('kind', f'says {level} bits, and the lock in the folder is ' + (f'one of {levels[0]} bits' if levels else 'of no level of this version'))

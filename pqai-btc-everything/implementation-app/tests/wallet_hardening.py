@@ -910,6 +910,32 @@ class WalletTests(unittest.TestCase):
         s = app.state()
         self.assertEqual((s['problem'], s['lock_kind'], s['address']), ('', 'plain', txm.p2wsh_address('regtest', lock.script)))
 
+    def test_a_vault_of_the_first_lock_is_quoted_its_own_size_and_time_not_the_pinned_locks(self):
+        from qsb2 import estimates, p2wsh, p2wsh_pins, tx as txm
+        lock = p2wsh.Lock.generate()                                       # the first lock's level 80: 10 positions over 90 entries
+        self.a.mkdir(exist_ok=True)
+        (self.a / app.FILES['lock']).write_text(json.dumps(p2wsh.to_json(lock, 'regtest')))
+        (self.a / app.FILES['kind']).write_text('segwit 80 regtest\n')
+        (self.a / app.FILES['address']).write_text(txm.p2wsh_address('regtest', lock.script) + '\n')
+        app.STATE.update(folder=str(self.a), mode='segwit', level='80', network='regtest', hardware='m3-gpu')
+        spk = b'\x00\x14' + bytes(20)
+        spend = txm.Tx(2, 0); spend.inputs.append(txm.Input('ab' * 32, 0)); spend.outputs.append((1, spk))
+        items = [bytes(73)]                                                # a spend of this lock with every item at its longest
+        for i in reversed(range(lock.h)): items += [bytes(lock.D[i]), bytes(33), lock.openings[0], bytes(33), b'\x59']
+        spend.inputs[0].witness = items + [lock.script]
+        pinned = p2wsh_pins.PinLock.level(80)
+        self.assertGreater(spend.vsize(), pinned.spend_vsize(spk))         # 1,130 vB against 1,061: the quote that was refused
+        s = app.state()
+        self.assertEqual((s['problem'], s['lock_kind']), ('', 'plain'))
+        self.assertEqual(s['vbytes']['spend'], spend.vsize())
+        to = txm.p2wsh_address('regtest', bytes(40))                       # a P2WSH address: 12 bytes of script more
+        self.assertEqual(app.api_spend_size(dict(to=to))['vbytes'], spend.vsize() + 12)
+        self.assertEqual([r['level'] for r in s['table']['rows']], ['80'])
+        self.assertEqual(s['table']['rows'][0]['log2_tries'], round(math.log2(lock.owner_tries()), 2))
+        self.assertGreater(s['table']['rows'][0]['log2_tries'], math.log2(pinned.owner_tries()) + 5)
+        self.assertAlmostEqual(s['estimate']['seconds'], lock.owner_tries() / estimates.P2WSH_M3, delta=1)
+        self.assertGreaterEqual(math.ceil(1 * s['vbytes']['spend']), spend.vsize())   # 1 sat/vB quotes a fee the signer writes
+
     def test_the_two_kinds_of_segwit_vault_are_listed_side_by_side(self):
         self.earlier_vault(self.a, level='88')
         self.vault(self.b)
