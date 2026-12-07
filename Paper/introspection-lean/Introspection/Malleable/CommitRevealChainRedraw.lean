@@ -35,13 +35,19 @@ import Introspection.Malleable.Chain.RedrawMarginal
     cell shuffles, `R` the product of the free parts of the cells and 256-bit
     strings, and `f` the DER encoding of the scalar in its cell or the 32 bytes of
     `x_e`, so `c0 = 2^-200`. `Dset` is the 20-byte strings that pass the strict
-    DER check. With `T + 1 = 4` the bound is `(Q+1)·2^-150.5 + 2^-176.8`.
+    DER check. With `T + 1 = 4`, `E = 356`, `t = 16` and the exact count
+    `|Dset| = 15465535393190684359103762965463040` (about `2^113.57`, counted outside Lean
+    from `script.is_strict_der`), the bound is `(Q+1)·2^-150.5 + 2^-176.8`. Lean proves
+    only `|Dset| ≤ 256^17` (`PQSB.card_Dset_le`); for that count `T + 1 = 4` gives no
+    useful bound, and `PQSB/AtRest.lean` uses `T + 1 = 8`.
 
     The real builder has no cap on the draws of a secret. It agrees with this one
     unless some secret is refused `T + 1` times, which has probability at most
     `∑ i, ρ_i^(T+1) + (E·(T+1))²·c0 + (T+1)²·E''·E'/M`, below `2^-176.8` for
-    PQSB-legacy; `Redraw.advantage_redraw_cap_le_paper`
-    (`CommitRevealChainRedrawCap.lean`) proves the bound for every cap `N ≥ T`.
+    PQSB-legacy with the exact count of `Dset` (`2^-176.87` at 356 entries);
+    `Redraw.advantage_redraw_cap_le_paper` (`CommitRevealChainRedrawCap.lean`) proves the
+    bound for every cap `N ≥ T`. The step to the builder without a cap is a limit that is
+    not in Lean.
 
     Proof. `Redraw.advantage_deployed_eq` moves the game to the ideal game of all
     `E·(T+1)` candidates, with uniform links for every candidate. A win there falls

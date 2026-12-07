@@ -69,3 +69,11 @@ import Introspection
 #check @Introspection.PQSB.favilla_at_rest
 #print axioms Introspection.PQSB.favilla_at_rest
 #print axioms Introspection.PQSB.favilla_at_rest_distinct
+#check @Introspection.PQSB.legacy_at_rest_script
+#print axioms Introspection.PQSB.legacy_at_rest_script
+#print axioms Introspection.PQSB.legacy_at_rest_of_script
+#print axioms Introspection.Malleable.Chain.advantage_distinctA_le
+#print axioms Introspection.Malleable.Chain.advantage_distinctA_le_paper
+#print axioms Introspection.Malleable.Chain.Redraw.advantage_redrawA_le
+#print axioms Introspection.Malleable.Chain.Redraw.advantage_redrawA_le_paper
+#print axioms Introspection.Malleable.Chain.Redraw.advantage_redraw_capA_le_paper

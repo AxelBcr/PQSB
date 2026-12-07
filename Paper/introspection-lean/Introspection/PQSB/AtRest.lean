@@ -20,9 +20,14 @@ import Introspection.Malleable.CommitRevealChainRerun
       again while two commitments are equal, at most `N + 1 ≥ 2` runs: advantage at
       most `(Q + 1)·2^-152`.
 
-    The deployed levels are covered: PQSB-legacy has 356 entries (levels 92 to 124),
-    349 (132) and 345 (140); PQSB-segwit has 79 or 88 commitments (90 for the older
-    files without pins).
+    Counts. The theorems cover `S + K ≤ 400` entries (PQSB-legacy) and at most 110
+    commitments (PQSB-segwit). These limits are hypotheses, not checks of the builders:
+    the library builders accept at least 440 and 126. The levels of the app are covered:
+    PQSB-legacy has 356 entries (levels 92 to 124), 349 or 350 (132; the paper has two
+    132-bit rows) and 345 (140), and 237 and 164 in the paper's two smaller 124-bit rows.
+    PQSB-segwit has
+    79 or 88 (builder levels), 90 (old files without pins), 110 (the paper's 91-bit lock).
+    The old no-pin layouts with 121 commitments are above `E ≤ 110` and are not covered.
 
     Proof. `Redraw.advantage_redraw_cap_le_paper` at the cap `T = 7` and
     `RerunMul.advantage_rerun_le_mul_paper` at `T = 1`, with the facts of `Layout.lean`,
@@ -42,12 +47,26 @@ import Introspection.Malleable.CommitRevealChainRerun
 
     Not modelled. Queries are classical only; a quantum forger is not covered. The
     hash functions are random oracles, told apart by their tags; SHA1 is broken for
-    collisions, but at rest only preimages of honestly drawn commitments matter. The
+    collisions. The model gives SHA1 and RIPEMD160 only the preimage hardness of a
+    random oracle and says nothing about attacks on the real functions. At rest only
+    preimages of honestly drawn commitments matter. The
     fixed `r` of the openings is the constant of `predicate.py` (`rFix`), not
     recomputed from the curve. `Q` counts the adversary's own queries, not those of
-    the verification of its output, which the bound counts apart (`t·L`). That a
-    valid spend must open committed entries is the selection argument of the paper,
-    which is not formalized.
+    the verification of its output, which the bound counts apart (`t·L`).
+
+    Selection argument. That an accepting spend contains a valid opening is the
+    selection argument of the paper, which is not formalized; it is written for the
+    79-commitment SegWit lock and the PQSB-legacy parameter sets only. One opening is
+    enough: the bound holds for `t = 1`.
+
+    Cross-kind openings. `PQSB.legacy_at_rest_script` (AtRestScript.lean) is the
+    statement about the PQSB-legacy script, and `legacy_at_rest` is its special case: it
+    proves the same bound for a game in which a list commitment can also be opened, in
+    any component of the output (the script uses it in the scalar slots of repetitions 1
+    to 3), by any `Σ` with `SHA1(Σ) = C_e`. Not in Lean: the reverse pair (a list opening
+    checked against a scalar commitment) and the reach claim (that a scalar check reaches
+    only list commitments, dummies, the floor and scalar commitments: Lemma impl of the
+    paper), and with them the selection argument above.
 
     The uncapped builders. A run of a builder with no cap on the redraws (or reruns)
     in which every secret is accepted within `N + 1` draws (or a run succeeds within
@@ -124,14 +143,16 @@ theorem segwit_rho_le {E : ℕ} (hE : E ≤ 110) :
     The builder (`legacy_four.Lock.generate`) draws the secret of each entry again
     while its commitment repeats the commitment kept for an earlier entry or reads as
     a strict DER signature (`Dset`). `Redraw.deployed (T := N)` is that builder with
-    at most `N + 1` draws per secret. The bound holds for every cap `N ≥ 7`, hence for
-    the builder without a cap (see the module docstring).
+    at most `N + 1` draws per secret. The bound holds for every cap `N ≥ 7`. For the
+    builder without a cap, the passage over every `N` is a limit argued on paper, not
+    in Lean (see the module docstring).
 
     For `S` scalar entries and `K` list entries with `9 ≤ S + K ≤ 400` (`9 = L²` for
     chains of at most `L = 3` links), any cells (`aux`, `cell`) whose free parts hold
     at least `2^200` scalars, signatures of `t ≤ 2^10` openings, any `allowed` and
     `adm`, and every adversary that makes at most `Q` queries, the advantage is at
-    most `(Q + 1)·2^-150`. -/
+    most `(Q + 1)·2^-150`. The game is that of `Valid`, in which one valid opening
+    wins (`t = 1` is allowed). -/
 theorem legacy_at_rest {A : Type} {S K t N : ℕ} (hSK : S + K ≤ 400) (hSK9 : 9 ≤ S + K)
     (Lw : ℕ) (n : Fin S → ℕ) [∀ j, NeZero (freeWidth Lw (n j))]
     (hm : ∀ j, 2 ^ 200 ≤ freeWidth Lw (n j)) (aux : ProbComp A)
@@ -201,7 +222,8 @@ theorem legacy_at_rest {A : Type} {S K t N : ℕ} (hSK : S + K ≤ 400) (hSK9 : 
     The builder (`p2wsh.Lock.generate`) refuses a key with two equal commitments, and
     the user runs it again under the same hash functions: `withRetry` with at most
     `N + 1` runs, the last key kept even if it is refused. The bound holds for any
-    number `N + 1 ≥ 2` of runs, hence for the builder rerun until it succeeds.
+    number `N + 1 ≥ 2` of runs. For the builder rerun until it succeeds, the passage over
+    every `N` is a limit argued on paper, not in Lean (see the module docstring).
 
     For `4 ≤ E ≤ 110` entries (`4 = L²` for chains of `L = 2` links), any cell order
     `aux`, cells whose free parts hold at least `2^200` scalars, signatures of

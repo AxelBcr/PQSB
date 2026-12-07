@@ -12,7 +12,8 @@ import Introspection.Malleable.Chain.Rerun
     from its recovery words, while a phone holds the top bits of every scalar (issue #7 of
     PQSB).
 
-    Key derivation (`favilla`, `Chain/FavBasic.lean`). One uniform oracle on tagged points
+    Key derivation (`favilla` below; `favKeygen` and `favSecrets` in `Chain/FavBasic.lean`).
+    One uniform oracle on tagged points
     (`FavPoint`): the chain points of PQSB-segwit and the three levels of the key derivation,
     each with a tag of its own. The recovery words `m ← mnemonic` take each value with
     probability at most `κ`; the seed is `k₁ = H (seedPt m)` (PBKDF2 as one call, which only
@@ -29,7 +30,10 @@ import Introspection.Malleable.Chain.Rerun
 
     * `favilla_at_rest_distinct`: for every cap `C`, `E ≤ 110` and every adversary that
       makes at most `Q` queries,
-      `advantageLeakDistinct ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152`.
+      `advantageLeakDistinct ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152`. This is the probability
+      of the joint event that the adversary wins and the commitments are pairwise
+      distinct. It covers a KEY that refuses a key with two equal commitments and stops;
+      a KEY that derives again after a refusal is not covered.
     * `favilla_at_rest`: `advantageLeak ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152 + 2^-147`; the
       last term bounds two equal commitments, which the Favilla builder is not known to
       refuse.
@@ -41,7 +45,8 @@ import Introspection.Malleable.Chain.Rerun
     integer and the cell whose free part holds it. The point mass of the scalars is the same
     on vectors with the same blocks (`Fav.scalars_const`), so the secrets are the law of the
     blocks followed by independent uniform scalars in the blocks (`Fav.favSecrets_eq_mix`).
-    Given its block, the guessing probability is `epsBlock` (`Fav.guessBound_blockSecrets`),
+    Given its block, the guessing probability is at most `epsBlock`, a sum over the entries
+    of one over the size of their block (`Fav.guessBound_blockSecrets`),
     and the leak game is at most the average of the bound of `advantage_distinct_le`
     (`Fav.leak_avg_le`), which is affine in `ε`. The average of `epsBlock` is at most
     `E·(nIn/m + nAll/2^256) ≤ 2^-190` (`Fav.sum_epsBlock_le`): at most `m/2^204 + 2`
@@ -55,11 +60,17 @@ import Introspection.Malleable.Chain.Rerun
     HMAC keyed by the root as a PRF covers only the last level, while the root step (public
     key, secret message) and PBKDF2 (low-entropy key) would need other assumptions in the
     standard model. The model follows the derivation as described in issue #7, not the
-    source of the KEY: the sampler takes a value's 32 bytes as the scalar when they fall in
-    the free part. The adversary is not given the co-signature key, other vaults made from
-    the same words, or anything else the KEY may send; `κ` must cover the words and the
-    passphrase. That a valid spend must open committed entries is the selection argument of
-    the paper, which is not formalized. -/
+    source of the KEY (`pqv.c`, not checked). The sampler tries the counters
+    `0, 1, ..., C`, reads the 32 bytes of a try as a big-endian integer, and keeps the
+    first one that lies in the free part, else the value at counter `C`; a KEY that masks
+    the bytes, adds an offset or maps them to an offset in the cell is not covered. The
+    adversary gets the commitments and the top bits. It is not given the co-signature
+    key, other vaults made from the same words, or the KEY's answers to the phone beyond
+    what the commitments and the top bits decide; whether the real answers are such
+    functions is a property of the KEY's code, which Lean does not check. `κ` must cover
+    the words and the passphrase. That an accepting spend contains a valid opening is the
+    selection argument of the paper, which is not formalized. One opening is enough: the
+    bounds hold for `t = 1`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav
@@ -449,7 +460,8 @@ variable {Mn I : Type} [Fintype Mn] [DecidableEq Mn] [Fintype I] [DecidableEq I]
     free parts of at least `2^200` scalars, any cap `C` on the counters, recovery words that
     take each value with probability at most `κ`, any `allowed` and `adm`, and every
     adversary that makes at most `Q` queries:
-    `advantageLeakDistinct ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152`. -/
+    `advantageLeakDistinct ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152`. The event is joint: the
+    adversary wins and the commitments are pairwise distinct. -/
 theorem favilla_at_rest_distinct (hE : E ≤ 110) (Lw : ℕ) (hm : 2 ^ 200 ≤ freeWidth Lw E)
     (cells : (I → Answer) → Fin E → Fin E) (C : ℕ) (mnemonic : ProbComp Mn) (κ : ℝ≥0∞)
     (hκ : ∀ m₀, Pr{let m ← mnemonic}[m = m₀] ≤ κ)
@@ -529,7 +541,8 @@ theorem favilla_at_rest_distinct (hE : E ≤ 110) (Lw : ℕ) (hm : 2 ^ 200 ≤ f
         exact favilla_num hE Q
 
 /-- Favilla on PQSB-segwit at rest, with the top bits of every scalar on the phone: the
-    bound of `favilla_at_rest_distinct` plus `2^-147` for a key with two equal
+    bound of `favilla_at_rest_distinct` (the joint event: win and distinct commitments)
+    plus `2^-147` for a key with two equal
     commitments, which the Favilla builder is not known to refuse.
 
     `advantageLeak ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152 + 2^-147`. -/

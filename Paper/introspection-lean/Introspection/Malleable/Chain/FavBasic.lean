@@ -3,7 +3,8 @@ import Introspection.Malleable.Chain.KdfBasic
 /-! Favilla (issue #7 of PQSB): a hardware key derives the secrets of a lock from its recovery
     words through three levels of a keyed hash, draws each scalar by rejection sampling within
     its cell, and gives a phone the top bits of every scalar. Definitions and the facts shared
-    by the proof files.
+    by the proof files. The model follows the description of issue #7, not the source of
+    the KEY (`pqv.c`, not checked).
 
     Oracle. One uniform oracle `H : Pt D Mn Y J → Y` on tagged points (`Pt`): the chain points
     `D` (`chainPt enc`, the hash functions of the links) and the inputs of the three levels of
@@ -349,7 +350,8 @@ end favilla
 section sampler
 variable {Y Γ I : Type} [DecidableEq Y] {E C : ℕ}
 
-/-- The capped rejection sampler: the first value `w c` (`c ≤ C`) in `F`, else `w C`. -/
+/-- The capped rejection sampler: the first value `w c` (`c ≤ C`) in `F`, else `w C`. The
+    value itself is the scalar, with no mask and no offset. -/
 def pick (F : Finset Y) (w : Fin (C + 1) → Y) : Y :=
   match (List.finRange (C + 1)).find? fun c => decide (w c ∈ F) with
   | some c => w c

@@ -47,19 +47,22 @@ import Introspection.Malleable.Chain.Coincide
     `Σ = (r, s)` has at least 29, and `x_e` has 32. `advantage_distinct_le_paper`
     is then the bound printed in the paper, with the `E` entries in place of the
     `E'` links and with no limit on `χ` from the hash width, plus
-    `(Q+1)·E''·(E'+2)·2^-256`, below `2^-237·(Q+1)` for both layouts.
+    `(Q+1)·E''·(E'+2)·2^-256`, below `2^-237·(Q+1)` at the deployed counts
+    (`E''·(E'+2) ≤ 371220 < 2^19` for PQSB-legacy, `≤ 24420` for PQSB-segwit).
 
     Deployed keys. The PQSB-legacy builder draws a secret again, under the same
     hash functions, when its commitment repeats an earlier one or parses as a
     strict DER signature; the PQSB-segwit builder refuses a key with two equal
     commitments, and the user may run it again.
     `Chain.RerunMul.advantage_rerun_le_mul_paper` (`CommitRevealChainRerun.lean`)
-    covers PQSB-segwit for every number of runs, with a factor `(1 - ρ)⁻¹`,
+    covers PQSB-segwit for every cap `N ≥ T` on the runs, with a factor `(1 - ρ)⁻¹`,
     `ρ = (E·(E-1)/2)·F/M`. `Chain.Redraw.advantage_redraw_cap_le_paper`
-    (`CommitRevealChainRedrawCap.lean`) covers PQSB-legacy for every number of
-    draws. `PQSB.legacy_at_rest` and `PQSB.segwit_at_rest` (`PQSB/AtRest.lean`)
-    instantiate both with the builders' byte strings and samplers:
-    `(Q+1)·2^-150` and `(Q+1)·2^-152`.
+    (`CommitRevealChainRedrawCap.lean`) covers PQSB-legacy for every cap `N ≥ T` on the
+    draws (`T = 7` in `PQSB.legacy_at_rest`, `T = 1` in `PQSB.segwit_at_rest`).
+    `PQSB.legacy_at_rest` and `PQSB.segwit_at_rest` (`PQSB/AtRest.lean`)
+    instantiate both with the builders' byte strings and samplers, per key and for
+    classical queries: `(Q+1)·2^-150` for at most 400 commitments and `(Q+1)·2^-152` for
+    at most 110. The step to the builders without a cap is a limit that is not in Lean.
 
     Proof. `Chain.experiment_eq_ideal` replaces the oracle by uniform links
     programmed into a uniform background table. If the chain values are

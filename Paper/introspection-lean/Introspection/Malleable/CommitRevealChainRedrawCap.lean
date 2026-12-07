@@ -215,8 +215,10 @@ theorem exhausted_real_le (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e)
 
 /-- `advantage_redraw_le_paper` for every cap `N ≥ T` on the draws of a secret: the bound
     with the numbers of the cap `T`, plus the probability of exhaustion of the first
-    `T + 1` candidates (`exhausted_real_le`). The real builder, whose loop stops after
-    finitely many draws, is the builder with some cap `N`. -/
+    `T + 1` candidates (`exhausted_real_le`). A run of the real builder, whose loop stops
+    after finitely many draws, is a run of the cap-`N` builder for `N` large enough. The
+    step from every cap `N ≥ T` to the real builder is the limit of the module docstring,
+    which is not in Lean. -/
 theorem advantage_redraw_cap_le_paper [Fintype B] (hTN : T ≤ N) (hL : ∀ e, len e ≤ L)
     (hlen : ∀ e, 1 ≤ len e) (hLE : L ≤ E) (hL2 : L * L ≤ E)
     (hcoh : ∀ e k b e' k' b', enc e k b = enc e' k' b' → b = b' ∧ dec e k = dec e' k')

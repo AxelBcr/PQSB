@@ -16,3 +16,6 @@ import Introspection.Malleable.CommitRevealChainRerun
 import Introspection.Malleable.CommitRevealChainKdf
 import Introspection.PQSB.AtRest
 import Introspection.PQSB.Favilla
+import Introspection.Malleable.CommitRevealChainAlias
+import Introspection.Malleable.CommitRevealChainRedrawAlias
+import Introspection.PQSB.AtRestScript

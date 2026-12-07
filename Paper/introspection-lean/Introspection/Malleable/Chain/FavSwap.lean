@@ -9,21 +9,21 @@ import Introspection.Malleable.Chain.FavBasic
       generations (no adversary, no `SwapHit`).
 
     Proof plan (follow `Chain/KdfSwap.lean`, with the items `J` in place of `Fin E`).
-    1. A table over `J`: `swapTable pt s u H` is `H` with `u j` written at `pt s j` (for
+    1. A table over `J`: `swapTable (pt s) u H` is `H` with `u j` written at `pt s j` (for
        instance `Program.overlay` of `Finset.univ.toList.map fun j => (pt s j, u j)`, or
        `fun y => if h : ∃ j, pt s j = y then u h.choose else H y`). Prove, as
-       `Kdf.prEvent_kdfTable`, that a uniform oracle is `swapTable pt s u H` for independent
+       `Kdf.prEvent_kdfTable`, that a uniform oracle is `swapTable (pt s) u H` for independent
        uniform `u ← draw J Y` and `H`: induction over a list of the items without repeats with
        `CommitReveal.prEvent_resample` (general index type; `Program.resample_fin` is its
        `Fin` case), and `prEvent_uniformSample_bind_congr` (`Chain/Basic.lean`) to change
-       the instance of `$ᵗ (J → Y)` if needed. Then `swapTable pt s u H (pt s j) = u j`
+       the instance of `$ᵗ (J → Y)` if needed. Then `swapTable (pt s) u H (pt s j) = u j`
        (injectivity of `pt s`) and `swapTable` agrees with `H` off the points of `s`, so
-       `K u (swapTable pt s u H) = K u H` (`hK`).
+       `K u (swapTable (pt s) u H) = K u H` (`hK`).
     2. `keyEvent_eq`: unfold; draw `s` first (`prEvent_bind_bind_swap`), step 1, the key is
        `K u H`, drop `s` (`OracleComp.prEvent_bind_const`), swap `u` and `H`.
     3. `swap_le`: as `Kdf.swap_le`. Wins do not read key generation
        (`wins_keyScheme`); after step 1 the game is `swapGame` with the oracle
-       `swapTable pt s u H` in the win event; pointwise, without `SwapHit`, the oracles agree
+       `swapTable (pt s) u H` in the win event; pointwise, without `SwapHit`, the oracles agree
        on the queries of the run (`Fresh.run_queries_congr`) and signing, `Valid` and
        `Follows` read only walks, which never read a point `pt s j` (`hsep`, `walk_congr`).
        `prEvent_mono_of_support`, `prEvent_or_le`; the first event is the ideal leak game
