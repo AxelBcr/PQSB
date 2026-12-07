@@ -181,13 +181,13 @@ tries. 96 bits is a row of the paper and not a level of the tools. Levels 77, 79
 
 ## SegWit, the P2WSH lock with pins
 
-| forgery bits | lengths | trials | paper, as an earlier lock [paper] | RTX 5090 at 3.83 billion a second | M3 GPU, Metal, the faster build, 51.6 million a second |
+| forgery bits | lengths | trials | paper [paper] | RTX 5090 at 3.83 billion a second | M3 GPU, Metal, the faster build, 51.6 million a second |
 |---|---|---|---|---|---|
 | 64.09 | 58, 8 × 59 | 2^15.79 | no longer in the paper | under a second [estimate]; **regtest, 4 x86 cores: in the tests [measured]** | under a second [estimate] |
 | 72.09 | 57, 8 × 59 | 2^23.79 | no longer in the paper | under a second [estimate] | under a second [estimate] |
-| **80.09** | 56, 8 × 59 | 2^31.79 | 0.30 s mean of 5, about 0.9 s expected at 4.05 billion; 72 s on the M3 | 1.0 s [estimate]; **regtest: 10 spends, 0.09 to 2.21 s [measured]** | 72 s [estimate]; **regtest: 77.9 and 75.4 s, and 5 on the build before [measured]** |
+| **80.09** | 56, 8 × 59 | 2^31.79 | no longer in the paper | 1.0 s [estimate]; **regtest: 10 spends, 0.09 to 2.21 s [measured]** | 72 s [estimate]; **regtest: 77.9 and 75.4 s, and 5 on the build before [measured]** |
 | 87.00 | 55, 7 × 59; 8 positions, 88 commitments, 6 pins | 2^37.79 | not in the paper | 62 s [estimate]; **regtest at test lengths: in the tests [measured]** | 77 min [estimate] |
-| 88.09 | 55, 8 × 59 | 2^39.79 | 168.0 s and 147 s, the two spends here; about 3.9 min expected at 4.05 billion | 4.1 min [estimate]; **regtest: 168.0 s; mainnet: block 978,542, 147 s [measured]** | 5.1 hours [estimate] |
+| 88.09 | 55, 8 × 59 | 2^39.79 | no longer in the paper | 4.1 min [estimate]; **regtest: 168.0 s; mainnet: block 978,542, 147 s [measured]** | 5.1 hours [estimate] |
 | 95.00 | 55, 58, 6 × 59; 8 positions, 88 commitments, 6 pins | 2^45.79 | not in the paper | 4.4 hours [estimate] | 14 days [estimate] |
 | 96.09 | 55, 58, 7 × 59 | 2^47.79 | no longer in the paper | 17.7 hours [estimate] | 55 days [estimate] |
 

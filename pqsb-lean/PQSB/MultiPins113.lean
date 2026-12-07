@@ -1,10 +1,10 @@
 /-
 Practical Quantum Safe Bitcoin: Lean 4 formalization.
 
-PQSB-segwit with tags over groups: the 113-commitment lock that the implementation builds
-(`pqai-btc-everything/implementation-app/qsb2/p2wsh_tags.py`, schedule `AllBlCllllf`, joins
-`422`, levels 64, 72, 80 and 88; `docs/tags.md`). This file states for that lock what
-`MultiPins.lean` states for the paper's 105-commitment lock, which no code implements.
+PQSB-segwit with tags over groups: the 113-commitment lock of the paper (Section 7, Appendix D)
+and the implementation (`qsb2/p2wsh_tags.py`, schedule `AllBlCllllf`, joins `422`, levels 64,
+72, 80 and 88; `docs/tags.md`). This file states for that lock what `MultiPins.lean` states for
+an earlier 105-commitment layout, which no code implements.
 
 The lock uses `N = 113` commitments, `h = 8` positions and `c = 3` pins. The script pushes
 `C_113, …, C_1`, so `C_1` is at pool depth 0. The witness, bottom to top, has 44 items:
@@ -39,7 +39,7 @@ This file formalizes:
    probability form, and the secp256k1 rows at 64, 72, 80, 88, 95 (`μ = 2`) and 96 bits.
 4. The packing condition, `(113)_8`, raw nonce counts, operation and byte counts, sizes and
    fees, and a symbolic run of the script's 19 fixed depths.
-5. Agreement with `run`, `solve_tags` and `arrangements` of `p2wsh_tags.py` on 20 vectors.
+5. Agreement with `run`, `solve_tags` and `arrangements` of `p2wsh_tags.py` on 21 vectors.
 -/
 module
 
