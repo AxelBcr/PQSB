@@ -83,8 +83,10 @@ earlier lock's, and one with 9 positions is 60 vB smaller.
 ## Times
 
 **[estimated]** The signer's tries over the rates of `qsb2/estimates.py`, **[measured]** on this lock at level 80:
-5.46 billion tries a second on an RTX 5090 (one figure, 5,458,778,973, reported from one run of `p2wsh rate --solver
-solver/search --seconds 20`; its output is not kept here), and on a MacBook M3 57.1 million on the GPU
+5.40 billion tries a second on an RTX 5090 (the average of five runs in a row of `p2wsh rate --solver solver/search
+--seconds 20`, 5.31 to 5.49 billion;
+[`../../benchmarks/rtx5090-segwit-tags.md`](../../benchmarks/rtx5090-segwit-tags.md)), and on a MacBook M3 57.1
+million on the GPU
 (`search_metal`) and 85.0 million on the 8 CPU cores (`search_armsha_cpu`), two rounds of 20 s each
 ([`../../benchmarks/macbook-m3-hybrid.md`](../../benchmarks/macbook-m3-hybrid.md), section 6). `python3 -m qsb2 count`
 prints the first two columns.
@@ -126,6 +128,14 @@ groups"):
 * **[tested]** `tests/tags.py` builds that test lock of every level with `p2wsh_tags.script_of` and finds its bytes
   in the level's Lean file; `script_of` gives the bytes of `research/tagfirst/ilock.py`'s builder on every layout. A
   real lock differs from the test lock in its commitments and its key.
+* **[proved]** In the paper's Lean project, `pqsb-lean/PQSB/MultiPins113.lean`, for the layout of levels 64, 72, 80
+  and 88 (`AllBlCllllf 422`, 113 commitments) with entries as indices: the picks as a check on openings and tags and
+  as a function of the eight witness numbers, and that the two agree; the arrangements as pairs of an order and an
+  aim, and that the orders are no more than the pairs; one spend with a single arrangement; the bound with the pairs
+  in the place of h!; the bounds 2^-64.00 to 2^-96.00 on secp256k1; operations, bytes, sizes and fees; and a run of
+  the 19 fixed depths on named items. Hashes, tags and the Script interpreter are not modelled there, and a variable
+  `OP_ROLL` that points outside the pool is left to `gate-proof`. **[tested]** Its model gives what `run`,
+  `solve_tags` and `arrangements` give on 21 draws (`pqsb-lean/scripts/tag113_vectors.py`).
 * **[assumed]** The assumptions of `gate-argument.md` named there, and contracts 1 to 3 and 5 to 8; contracts 7
   (numbers of four bytes, signed) and 8 (digests of 20 bytes) are new with this lock and were checked on a node.
 * **Not proved:** the part of the signer's solutions kept **[simulated]**, the signer's tries **[computed]**, the
@@ -161,8 +171,9 @@ first position at 56 or 57 bytes, where a spend takes about 30 seconds on 4 core
   each accepted by the mempool under the default relay rules and mined
   ([`../../benchmarks/macbook-m3-hybrid.md`](../../benchmarks/macbook-m3-hybrid.md), section 6). The consensus library
   was not built on that machine.
-* **[open]** On the GPU builds, rates only at level 80: about 20 s on an RTX 5090 and two rounds of 20 s on the M3.
-  No whole spend has run on the CUDA build.
+* **[open]** On the GPU builds, rates only at level 80: seven runs of about 20 s on an RTX 5090
+  ([`../../benchmarks/rtx5090-segwit-tags.md`](../../benchmarks/rtx5090-segwit-tags.md)) and two rounds of 20 s on
+  the M3. No whole spend has run on the CUDA build.
 * **[open]** No spend at the real lengths of levels 85 to 95.
 * Nothing has been funded on mainnet.
 

@@ -8,10 +8,10 @@ docs/opt-cpu.md, docs/bench-macbook-metal.md, "A faster search_metal"); the spen
 and docs/bench-macbook-metal.md ran on the builds before.
 
 RTX 5090, the CUDA build of solver/search.cu:
-  P2WSH      5.46 billion tries a second: 5,458,778,973, one figure reported from one run of `p2wsh rate --solver
-             solver/search --seconds 20`, on the lock with tags at level 80. The run's output is not kept in this
-             repository. Before, on the lock without pins: 4.05 billion over a fixed 2^35 tries at level 80's lengths
-             (docs/opt-cuda.md)
+  P2WSH      5.40 billion tries a second: the average of five runs in a row of `p2wsh rate --solver solver/search
+             --seconds 20` on the lock with tags at level 80, which gave 5.31 to 5.49 billion; an earlier run gave
+             5.46 billion, and the first launch of the build 4.92 billion (benchmarks/rtx5090-segwit-tags.md). Before,
+             on the lock without pins: 4.05 billion over a fixed 2^35 tries at level 80's lengths (docs/opt-cuda.md)
   legacy     modes 7 and 8 at level 124's sizes: 4.34 billion nonce tries a second, and 624, 580 and 582 million subset
              tries a second for components 1, 2 and 3 in launches of 2^21, the size the search asks at that level.
              Taken here for every level (docs/opt-cuda.md)
@@ -37,7 +37,7 @@ Four cores of an Intel Xeon at 2.1 GHz with the SHA extensions and AVX-512, sear
              tags
   legacy     33.4 million nonce tries a second, and 7.19, 6.61 and 6.59 million subset tries a second, at level 124
 """
-P2WSH_GPU, P2WSH_M3 = 5.46e9, 57.1e6
+P2WSH_GPU, P2WSH_M3 = 5.40e9, 57.1e6
 P2WSH_M3_CPU = 85.0e6
 P2WSH_X86_CPU = 42.1e6
 FOUR_GPU = (4.34e9, 624e6, 580e6, 582e6)

@@ -77,6 +77,9 @@ As run 2 printed it, at 5.46 billion tries a second; levels 80 and 88 for every 
 two figures are not like for like: the 4.05 billion was measured over a fixed 2^35 tries on an earlier SegWit lock,
 on another day.
 
+Since this was written `qsb2/estimates.py` takes 5.40 billion, the average of runs 3 to 7, and the tables of
+`docs/tags.md` and the READMEs are at that rate.
+
 ## Caveats
 
 * The runs were in WSL 2, not native Linux or Windows.

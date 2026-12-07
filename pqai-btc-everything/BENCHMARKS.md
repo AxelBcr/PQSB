@@ -12,6 +12,7 @@ rates; **[paper]** is the paper's own figure, a projection from assumed rates.
 | `benchmarks/rtx5090.md` | the RTX 5090 rates and 36 spends, from `implementation-cuda/docs/legacy.md` |
 | `benchmarks/macbook-m3-metal.md` | the M3 Python rates, and the M3 GPU rates and 8 spends of the earlier Metal build (`implementation-metal/`), as the MacBook session wrote it |
 | `benchmarks/macbook-m3-metal-main.md` | the M3 GPU figures of the Metal builds in `implementation-app/`: legacy rates, 5 spends at level 124 and 1 at 132, 10 SegWit spends at levels 64 and 68 of the lock without pins, and 7 at level 80 of the lock with pins; the earlier spends rescaled to the faster build. These are the M3 GPU figures used below and in the paper |
+| `benchmarks/rtx5090-segwit-tags.md` | the RTX 5090 on the SegWit lock with tags: seven runs of `p2wsh rate` at level 80, rates only |
 | `benchmarks/macbook-m3-hybrid.md` | the M3 with the ARM build's SHA-256 rounds written out, the GPU and CPU builds at once (`--hybrid`), and the SegWit lock with tags: rates, and 6 spends of that lock at level 80 on regtest |
 | `benchmarks/extrapolation.txt` | every setting of the paper built here, with its time at each machine's measured rates |
 
@@ -67,12 +68,13 @@ The M3's subset rate is unchanged, but a subset search now stops sooner after it
 
 | machine, build | lock with pins | lock with tags |
 |---|---|---|
-| RTX 5090, CUDA (`search`) | 3.83 billion, on the build before the optimisations | 5.46 billion: 5,458,778,973, one reported run of about 20 s, its output not kept in this archive |
+| RTX 5090, CUDA (`search`) | 3.83 billion, on the build before the optimisations | 5.40 billion: the average of five runs of about 20 s in a row, 5.31 to 5.49 billion (`benchmarks/rtx5090-segwit-tags.md`) |
 | M3 GPU, Metal (`search_metal`) | 54.4 million | 57.1 million |
 | M3, 8 CPU cores, the ARM build with the SHA-256 instructions (`search_armsha_cpu`) | 69.5 million | 85.0 million |
 | M3, both builds at once (`--hybrid`) | 120.3 million | 141.4 million |
 
-The M3 rows are from `benchmarks/macbook-m3-hybrid.md` (sections 3 and 6). The ARM build did 16 to 18 million on the
+The M3 rows are from `benchmarks/macbook-m3-hybrid.md` (sections 3 and 6). The RTX 5090 runs were rates only, in
+WSL 2: no spend of the lock with tags has run on that card. The ARM build did 16 to 18 million on the
 lock without pins before the CPU builds were optimised and its rounds written out. The four x86 cores have not been
 measured on the lock with tags.
 

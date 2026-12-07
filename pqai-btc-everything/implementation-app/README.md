@@ -72,8 +72,9 @@ tries within half a bit of the bound, from a search over 2 to 4 groups, 7 to 10 
 | 95 | 8 | 113 | 2 | 54, 7 × 59 | 2,686 | 2^42.99 | 27 min | 43 hours | 29 hours |
 
 Every script has 201 operations and three groups, and the bound of level L is 2^-L.00. The times are the tries over
-rates measured on this lock at level 80: 5.46 billion tries a second on the RTX 5090 (one run of about 20 s), and on
-the M3 57.1 million on its GPU and 85.0 million on its 8 CPU cores with the SHA-256 instructions
+rates measured on this lock at level 80: 5.40 billion tries a second on the RTX 5090, the average of five runs of
+about 20 s ([`../benchmarks/rtx5090-segwit-tags.md`](../benchmarks/rtx5090-segwit-tags.md)), and on the M3 57.1
+million on its GPU and 85.0 million on its 8 CPU cores with the SHA-256 instructions
 ([`../benchmarks/macbook-m3-hybrid.md`](../benchmarks/macbook-m3-hybrid.md)). With both of the M3's builds at once
 (`--hybrid`) the rate was 141.4 million, 0.6 of the CPU build's time. They are estimates: no spend above level 80 has
 run at its real lengths. [`docs/tags.md`](docs/tags.md) has what is proved, simulated, measured and not yet run.

@@ -157,9 +157,10 @@ tries within half a bit of the bound, from a search over 2 to 4 groups, 7 to 10 
 | 95 | 8 | 113 | 2 | 54, 7 × 59 | 2,686 | 2^42.99 | 27 min | 43 hours | 29 hours | 58 hours |
 
 Every script has 201 operations and three groups, and the bound of level L is 2^-L.00. A spend is about 1,180 vB with
-8 positions and about 1,065 vB with 9. The first three time columns take rates measured on this lock at level 80: 5.46
-billion tries a second on the RTX 5090 (one run of about 20 s), and on the M3 57.1 million on its GPU and 85.0 million
-on its 8 CPU cores with the SHA-256 instructions
+8 positions and about 1,065 vB with 9. The first three time columns take rates measured on this lock at level 80: 5.40
+billion tries a second on the RTX 5090, the average of five runs of about 20 s
+([`benchmarks/rtx5090-segwit-tags.md`](pqai-btc-everything/benchmarks/rtx5090-segwit-tags.md)), and on the M3 57.1
+million on its GPU and 85.0 million on its 8 CPU cores with the SHA-256 instructions
 ([`benchmarks/macbook-m3-hybrid.md`](pqai-btc-everything/benchmarks/macbook-m3-hybrid.md)); with both of the M3's
 builds at once the rate was 141.4 million. The last column takes 42.1 million on four cores of an Intel Xeon with the
 SHA extensions and AVX-512, measured on an earlier lock (`docs/opt-cpu.md` in `implementation-app/`). No spend above
