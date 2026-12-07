@@ -259,18 +259,23 @@ class _Side:
 def search_p2wsh(lock, tx, amount, gpu, cpu, log=None, cpu_threads=None, trace=None):
     """The signer's search of solver.search on two solvers at once: the GPU build over the sequence numbers 1, 3, 5,
     ..., the CPU build over 2, 4, 6, ..., a job each over 2^29 locktimes, in runs sized as solver.search sizes them
-    for each build. Every hit is checked in Python; the first that passes ends the search and the other solver is
-    stopped. Sets the sequence number and locktime on tx; returns (solution, figures).
+    for each build. Every hit is checked in Python, as it comes; the first that passes ends the search and both
+    solvers are stopped. A report that does not pass ends nothing: its solver goes on to the locktimes after it, in
+    the same run. With --max-hits 1 that solver ended at each such report and was started again on its next sequence
+    numbers, a start of the GPU build for every report refused. Sets the sequence number and locktime on tx; returns
+    (solution, figures).
 
-    figures: `tries`, the tries of the runs that printed DONE, exact, by solver in `tries_by`; `stopped`, the run cut
-    short, with what is known of its tries (_unreported); `winner`; `seconds`, of the whole search."""
+    figures: `tries`, exact, by solver in `tries_by`: the tries of the runs that printed DONE, and of the run with
+    the solution every launch up to the one that holds it, as its solver would have counted had it stopped there;
+    `stopped`, the runs cut short, with what is known of their tries beyond those (_unreported); `winner`; `seconds`,
+    of the whole search."""
     expected = lock.owner_tries()
     t0 = time.time()
     sides = [_Side(gpu, 0), _Side(cpu, 1)]
     for s in sides:
         s.group = 1 if s.cpu else max(1, min(sv.JOBS_A_RUN, math.ceil(4 * expected / sv.LOCKTIME_COUNT)))
         s.batch = sv.launch_tries(expected, s.solver, sv.CPU_FULL_BATCH if s.cpu else sv.FULL_LOAD_BATCH)
-        s.args = ['--max-hits', 1] + ([] if s.cpu else ['--batch', s.batch])
+        s.args = ['--max-hits', ALL_HITS] + ([] if s.cpu else ['--batch', s.batch])
         s.k = s.tries = s.runs = 0; s.seconds = 0.0
     stopped = []
 
@@ -283,15 +288,20 @@ def search_p2wsh(lock, tx, amount, gpu, cpu, log=None, cpu_threads=None, trace=N
         if trace is not None: trace.append(dict(stage='p2wsh', solver=s.name, sequences=list(s.seqs)))
         s.run = runs.start(s.solver, jobs, s.args, s.batch); s.runs += 1
 
-    def end(runs, s, grace=0.0):
-        run = runs.retire(s.run, grace); s.run = None
+    def end(runs, s, counted=0, at=None):
+        """Ends the run of s. counted: the tries of it that are known without its DONE, up to the launch with the
+        solution read at time `at`."""
+        run = runs.retire(s.run); s.run = None
         if run.done: s.tries += run.done[0]; s.seconds += run.done[1]
-        else: stopped.append(_unreported(run, 'p2wsh', rate=s.tries / s.seconds if s.seconds > 0.05 else None))
+        else:
+            stopped.append(_unreported(run, 'p2wsh', counted, rate=s.tries / s.seconds if s.seconds > 0.05 else None))
+            s.tries += counted
+            if counted and run.loop_at is not None: s.seconds += max(0.0, at - run.loop_at)
 
     with _threads(cpu_threads), _solvers() as runs:
         for s in sides: start(runs, s)
         while True:
-            run, hit, _ = runs.next()
+            run, hit, at = runs.next()
             s = next(x for x in sides if x.run is run)
             if hit is None:                                  # the run ended with no hit that passes: the next one
                 end(runs, s); start(runs, s)
@@ -301,9 +311,10 @@ def search_p2wsh(lock, tx, amount, gpu, cpu, log=None, cpu_threads=None, trace=N
             sol = lock.try_tx(tx, amount)
             if sol and lock.items_ok(tx, amount, sol): break
             if log: log(f'  {s.name}: a report at sequence {seq}, locktime {lt} that does not pass in Python: skipped')
-        for x in sides:                                      # the other at once; the winner ends by itself after its hit
-            if x is not s: end(runs, x)
-        end(runs, s, grace=STOP_WAIT)
+        won = run.job * sv.LOCKTIME_COUNT + min(sv.LOCKTIME_COUNT, -(-(lt - sv.LOCKTIME_START + 1) // s.batch) * s.batch)
+        for x in sides:                                      # both at once: the jobs before the solution's whole, and its
+            if x is not s: end(runs, x)                      # own launches up to the one that holds it
+        end(runs, s, won, at)
     fig = dict(hybrid=True, solvers=[gpu, cpu], winner=s.name, sequence=seq, tries=sum(x.tries for x in sides),
                tries_by={x.name: x.tries for x in sides}, solver_seconds={x.name: x.seconds for x in sides},
                runs={x.name: x.runs for x in sides}, seconds=time.time() - t0, stopped=stopped)

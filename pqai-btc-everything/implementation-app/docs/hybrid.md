@@ -55,7 +55,12 @@ skipped. The spend is built from the solution as before, and `spend` and `demo` 
 
 **SegWit PQSB, mode 4.** A job is one sequence number over all 2^29 locktimes. The GPU build takes the sequence numbers
 1, 3, 5, ..., the CPU build 2, 4, 6, ..., each in runs sized as `solver.search` sizes them for that build. The first
-report that passes ends the search. No two jobs share a try, and nothing is ever said to be exhausted.
+report that passes ends the search. A report that does not pass ends nothing: each solver reports every hit
+(`--max-hits 2^30`) and goes on to the locktimes after it in the same run. Stopped at its first report, as the single
+search of this branch still is, a solver was started again for every report the lock refused: about 0.9 times a
+spend of the lock with pins **[measured: 20 spends at level 72 with `search_shani_cpu`, 1.85 starts a spend]**, and
+each start of `search_metal` without Xcode compiles its kernels. No two jobs share a try, and nothing is ever said
+to be exhausted.
 
 **Legacy PQSB, the nonce, mode 7.** A job is a range of sequence numbers at one locktime. Each solver has its own
 locktimes, the GPU build the start (500,000,000) and every second one after it, the CPU build those between, and its
@@ -100,8 +105,9 @@ first leaves its solver idle until the other part ends.
 
 ## Stopping and what is left behind
 
-The loser is sent SIGTERM, waited for up to 5 s, then killed. The winner has stopped at its hit and ends by itself; it
-gets the same 5 s before the same treatment. The job files hold the lock's secrets and are removed when their run
+A solver that is stopped is sent SIGTERM, waited for up to 5 s, then killed. For the P2WSH lock both are stopped at
+the solution. In a first-hit round of the legacy lock the winner has stopped at its hit and ends by itself; it gets
+the same 5 s before the same treatment. The job files hold the lock's secrets and are removed when their run
 ends, on every path: a normal end, an exception, KeyboardInterrupt, and SIGTERM or SIGHUP sent to the Python process,
 which `solver._stop_as_exit` turns into an exit as in the single search. No solver is left running on any of them.
 The warning of `qsb2/solver.py` holds here too: those signal handlers must not be set while the Python search forks
@@ -114,8 +120,9 @@ A solver says what it did in two places only: the place of a hit, and the `DONE`
 solver that is stopped prints no `DONE`.
 
 * **Counted, exact.** `tries` (P2WSH) and `nonce_tries`, `subset_tries` (legacy), by solver in `tries_by`. For the
-  P2WSH lock: the runs that printed `DONE`. For the legacy lock: each part up to its hit or its end, as the single
-  search counts.
+  P2WSH lock: the runs that printed `DONE`, and of the run with the solution every launch up to the one that holds it,
+  which is what its solver would have counted had it stopped there. For the legacy lock: each part up to its hit or
+  its end, as the single search counts.
 * **Not counted.** The tries of a run that was stopped before its `DONE`, beyond its last hit. They are in no counted
   figure. `stopped` lists each such run with `at_least`, a lower bound from its last progress line (the solver writes
   one every 5 s, so often 0), and `estimate`, a rate times the time its search ran, or None when no rate is known.

@@ -280,11 +280,33 @@ def segwit(gpu, cpu, what):
              and seq in seqs[fig['winner']] and fig['sequence'] == seq and [len(x['jobs']) for x in spy.calls] == [len(e['sequences']) for e in trace],
              f'{seqs}, found at {seq}')
         n, least, est = hybrid.not_counted(fig)
-        test(f'{name}: the tries counted are those of runs that printed DONE; the stopped run is listed apart',
-             fig['tries'] == sum(fig['tries_by'].values()) == sum(x['run'].done[0] for x in spy.calls if x['run'].done) and fig['tries'] > 0
-             and n == len([x for x in spy.calls if not x['run'].done]) == len(fig['stopped']) and least >= 0,
+        wpath = gpu if fig['winner'] == g else cpu
+        batch = solver.launch_tries(lock.owner_tries(), wpath, solver.CPU_FULL_BATCH if solver.is_cpu(wpath) else solver.FULL_LOAD_BATCH)
+        k = [e for e in trace if e['solver'] == fig['winner']][-1]['sequences'].index(seq)
+        won = k * solver.LOCKTIME_COUNT + min(solver.LOCKTIME_COUNT, -(-(tx.locktime - solver.LOCKTIME_START + 1) // batch) * batch)
+        last = [x for x in spy.calls if x['run'].name == fig['winner']][-1]['run']
+        test(f'{name}: the tries counted are those of runs that printed DONE and the launches up to the solution; the stopped runs are listed apart',
+             fig['tries'] == sum(fig['tries_by'].values()) == sum(x['run'].done[0] for x in spy.calls if x['run'].done) + (0 if last.done else won)
+             and fig['tries'] > 0 and n == len([x for x in spy.calls if not x['run'].done]) == len(fig['stopped']) and least >= 0,
              f'{fig["tries"]:,} counted; {n} stopped, at least {least:,}, estimate {est}')
         test(f'{name}: no solver process and no job file is left', spy.all_gone() and not job_files(), f'{len(spy.calls)} starts')
+    lock = fixed_pins(2, 64)                                 # reports refused on the way must not start a solver again
+    tx = Tx(2, 0); tx.inputs.append(Input('bc' * 32, 1)); tx.outputs.append((90_000, b'\x00\x14' + bytes(20)))
+    real, turned, log = lock.items_ok, [], []
+
+    def items_ok(t, a, sol):                                 # the first three solutions are refused, as a lock refuses
+        if len(turned) < 3: turned.append((t.inputs[0].sequence, t.locktime)); return False
+        return real(t, a, sol)
+    lock.items_ok = items_ok
+    try:
+        with Spy() as spy:
+            sol, fig = hybrid.search_p2wsh(lock, tx, amount, gpu, cpu, log=log.append)
+    finally:
+        del lock.items_ok
+    test('three reports refused on the way: each solver is started once all the same, and the solution is a later report',
+         len(turned) == 3 and sum('does not pass' in x for x in log) >= 3 and fig['runs'] == {g: 1, c: 1} and len(spy.calls) == 2
+         and (tx.inputs[0].sequence, tx.locktime) not in turned and lock.items_ok(tx, amount, sol) and spy.all_gone() and not job_files(),
+         f'{fig["runs"]}; {sum("does not pass" in x for x in log)} reports refused')
 
 
 # ---------------------------------------------------------------- 3
