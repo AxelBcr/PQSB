@@ -83,6 +83,9 @@ import Introspection
 #print axioms Introspection.PQSB.segwit_at_rest_real
 #print axioms Introspection.Malleable.Chain.Unbounded.advantageOpt_redraw_eq
 #print axioms Introspection.Malleable.Chain.Unbounded.advantageOpt_rerun_eq
+#print axioms Introspection.Malleable.Chain.Unbounded.advantageReal_redraw_le
+#print axioms Introspection.Malleable.Chain.Unbounded.advantageReal_redrawA_le
+#print axioms Introspection.Malleable.Chain.Unbounded.advantageReal_rerun_le
 #print axioms Introspection.Malleable.Chain.Unbounded.tendsto_advantageReal
 #check @Introspection.PQSB.segwit_lock_at_rest
 #print axioms Introspection.PQSB.segwit_lock_at_rest
@@ -104,3 +107,5 @@ import Introspection
 #check @Introspection.PQSB.favilla_key_lock_at_rest
 #print axioms Introspection.PQSB.favilla_key_lock_at_rest
 #print axioms Introspection.PQSB.favilla_key_lock_at_rest_joint
+#print axioms Introspection.PQSB.legacy_aliasOpen
+#print axioms Introspection.PQSB.legacy_aliasOK
