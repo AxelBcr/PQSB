@@ -4,8 +4,8 @@ import Introspection.Malleable.Chain.RedrawCoincide
 import Introspection.Malleable.Chain.RedrawExhaust
 import Introspection.Malleable.Chain.RedrawHidden
 import Introspection.Malleable.Chain.RedrawRestrict
-import Introspection.Malleable.Chain.RedrawProduct
 import Introspection.Malleable.Chain.RedrawMarginal
+import Introspection.Script.Prob
 
 /-! Proposition 1 for hash chains with secrets drawn again (the paper's lemma
     `lem:redraw`, appendix `app:redraw`, for PQSB-legacy).
@@ -250,15 +250,6 @@ theorem advantage_redraw_le (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e
 
 /-! ## The bound in the form of the paper -/
 
-/-- A bound by a constant multiple of another continuation survives a common draw. -/
-private theorem prEvent_bind_le_const_mul {α : Type} (mx : ProbComp α)
-    (g h : α → ProbComp Prop) (C : ℝ≥0∞) (hgh : ∀ a, prEvent (g a) ≤ C * prEvent (h a)) :
-    prEvent (mx >>= g) ≤ C * prEvent (mx >>= h) := by
-  let : MeasurableSpace α := ⊤
-  rw [prEvent_bind_of_discrete, prEvent_bind_of_discrete,
-    ← MeasureTheory.lintegral_const_mul C Measurable.of_discrete]
-  exact MeasureTheory.lintegral_mono hgh
-
 omit [DecidableEq B] in
 /-- A secret of a key drawn once equals a given value with probability at most `c0`
     given the others: for fixed auxiliary choices its seed is independent of the others. -/
@@ -267,7 +258,7 @@ theorem guessBound_oneShot [Fintype B] (c0 : ℝ≥0∞)
     CommitReveal.GuessBound (oneShot aux f) c0 := by
   intro e g
   simp only [oneShot, prEvent_norm]
-  refine prEvent_bind_le_const_mul _ _ _ _ fun a => ?_
+  refine Script.prEvent_bind_le_const_mul _ _ _ _ fun a _ => ?_
   rw [← bind_pure_comp, Program.resample_fin e]
   have hiff : ∀ u (r : Fin E → R), ((fun i => f a i (Function.update r e u i)) = g) ↔
       (f a e u = g e ∧ ∀ e', e' ≠ e → f a e' (r e') = g e') := by

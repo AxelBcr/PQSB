@@ -1,6 +1,7 @@
 import Introspection.Malleable.CommitRevealChainAlias
 import Introspection.Malleable.Chain.AliasHidden
 import Introspection.Malleable.Chain.AliasRestrict
+import Introspection.Malleable.Chain.Lemmas
 
 /-! Proposition 1 for hash chains with secrets drawn again and alias openings.
 
@@ -323,16 +324,6 @@ theorem advantage_deployedA_form (adv : Adversary D Y (Fin E → B) (Sel E) B t)
       (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).pk k = k.2 := fun _ => rfl
   simp only [advantage, experiment, hk, hpk, wins_deployedA, prEvent_norm]
 
-omit [Fintype D] [DecidableEq D] [Fintype Y] [SampleableType Y] [SampleableType R] in
-/-- A bound by a sum of two continuations survives a common draw. -/
-private theorem prEvent_bind_le_addA {α : Type} (mx : ProbComp α) (g h k : α → ProbComp Prop)
-    (hle : ∀ a, prEvent (g a) ≤ prEvent (h a) + prEvent (k a)) :
-    prEvent (mx >>= g) ≤ prEvent (mx >>= h) + prEvent (mx >>= k) := by
-  let : MeasurableSpace α := ⊤
-  rw [prEvent_bind_of_discrete, prEvent_bind_of_discrete, prEvent_bind_of_discrete,
-    ← MeasureTheory.lintegral_add_left Measurable.of_discrete]
-  exact MeasureTheory.lintegral_mono hle
-
 omit [Fintype Y] in
 /-- The advantage against the builder with alias openings and `N + 1` draws per secret is at
     most the advantage against the builder with `T + 1` draws, plus the probability that the
@@ -344,7 +335,7 @@ theorem advantage_capA_le (hTN : T ≤ N) (adv : Adversary D Y (Fin E → B) (Se
           Exhausted Dset (comOf len enc dec H x)] := by
   rw [advantage_deployedA_form len enc dec al Dset aux f allowed adm ht (T := N),
     advantage_deployedA_form len enc dec al Dset aux f allowed adm ht (T := T)]
-  refine prEvent_bind_le_addA _ _ _ _ fun H => ?_
+  refine Lemmas.prEvent_bind_le_add _ _ _ _ fun H => ?_
   exact prEvent_key_cap_le len enc dec Dset aux f hTN H fun k =>
     (fun a => wins (schemeA len enc dec al (oneShot aux f) allowed adm ht) H k a) <$> adv k.2
 

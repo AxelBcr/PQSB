@@ -1,4 +1,5 @@
 import Introspection.Malleable.CommitRevealChainRedraw
+import Introspection.Malleable.Chain.Lemmas
 
 /-! Secrets drawn again, for every cap on the draws.
 
@@ -45,15 +46,6 @@ variable {A R B D Y : Type} {E T N t L : ℕ}
   (aux : ProbComp A) (f : A → Fin E → R → B)
   (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
   (adm : (Fin t → Sel E) → Bool) (ht : 0 < t)
-
-/-- A bound by a sum of two continuations survives a common draw. -/
-private theorem prEvent_bind_le_add {α : Type} (mx : ProbComp α) (g h k : α → ProbComp Prop)
-    (hle : ∀ a, prEvent (g a) ≤ prEvent (h a) + prEvent (k a)) :
-    prEvent (mx >>= g) ≤ prEvent (mx >>= h) + prEvent (mx >>= k) := by
-  let : MeasurableSpace α := ⊤
-  rw [prEvent_bind_of_discrete, prEvent_bind_of_discrete, prEvent_bind_of_discrete,
-    ← MeasureTheory.lintegral_add_left Measurable.of_discrete]
-  exact MeasureTheory.lintegral_mono hle
 
 omit [Fintype D] [DecidableEq D] [Fintype Y] [SampleableType Y] [SampleableType R] in
 /-- If the first `T + 1` of `N + 1` candidates of each entry do not exhaust it, the
@@ -151,10 +143,10 @@ theorem prEvent_key_cap_le (hTN : T ≤ N) (H : D → Y)
       simp only [pick, sel_cap Dset hTN _ _ hc hX i, hι_idx, ent_idx]
     simp only [deployedKey, hp]
   simp only [bigSecrets, prEvent_norm]
-  refine prEvent_bind_le_add aux _ _ _ fun a => ?_
+  refine Lemmas.prEvent_bind_le_add aux _ _ _ fun a => ?_
   rw [← bind_pure_comp, ← prEvent_uniform_comp (V := R) hι,
     ← prEvent_uniform_comp (V := R) hι]
-  refine prEvent_bind_le_add _ _ _ _ fun r => ?_
+  refine Lemmas.prEvent_bind_le_add _ _ _ _ fun r => ?_
   dsimp only [Function.comp_apply]
   by_cases hX : Exhausted Dset (comOf len enc dec H fun k => f a (ent k) (r (ι k)))
   · exact (prEvent_le_one _).trans (le_add_left (by simp [hX]))
@@ -172,7 +164,7 @@ theorem advantage_cap_le (hTN : T ≤ N) (adv : Adversary D Y (Fin E → B) (Sel
           Exhausted Dset (comOf len enc dec H x)] := by
   rw [advantage_deployed_form len enc dec Dset aux f allowed adm ht (T := N),
     advantage_deployed_form len enc dec Dset aux f allowed adm ht (T := T)]
-  refine prEvent_bind_le_add _ _ _ _ fun H => ?_
+  refine Lemmas.prEvent_bind_le_add _ _ _ _ fun H => ?_
   exact prEvent_key_cap_le len enc dec Dset aux f hTN H fun k =>
     (fun a => wins (scheme len enc dec (oneShot aux f) allowed adm ht) H k a) <$> adv k.2
 

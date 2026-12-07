@@ -20,9 +20,9 @@ import Introspection.Malleable.Chain.RerunMulBasic
     `dec i (len i - 1)` (`topsB_eq`): round `j` is refused by an event of its block of
     rows `ℓ (idx · j)` alone. `P`, the input `inpSel (fun _ => k)` and the tree read
     `pick x (fun _ => k)`, `pick ℓ (fun _ => k)` and `g` only, never the rows of a
-    round `j ≠ k`. Fix the secrets (`prEvent_bind_le_mul` of `Chain/RedrawProduct.lean`,
-    private there: copied here). Induction over the set of refused rounds
-    (`prEvent_blocks_le`), as `prEvent_rows_le` of `Chain/RedrawProduct.lean` but with
+    round `j ≠ k`. Fix the secrets (`prEvent_bind_le_mul`, a private copy here of
+    `Script.prEvent_bind_le_const_mul`). Induction over the set of refused rounds
+    (`prEvent_blocks_le`), as `Lemmas.prEvent_rows_le` of `Chain/Lemmas.lean` but with
     blocks of rows: draw the block of round `j` again as a fresh uniform
     `u : Fin E → Fin L → Y` (`Redraw.prEvent_spread` with `ι = fun i => idx i j`,
     injective by `idx_inj`; `Redraw.spread_apply` gives the block, and the rows outside

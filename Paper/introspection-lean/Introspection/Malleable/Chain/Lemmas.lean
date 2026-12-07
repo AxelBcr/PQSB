@@ -11,8 +11,10 @@ import Introspection.Script.Prob
     they mention), never as private copies in the file that needs them.
 
     * `prEvent_rows_le`: rows of a uniform table that each land in a set read from the other
-      rows (was private in `RedrawExhaust.lean` and `RedrawProduct.lean`).
+      rows (was private in `RedrawExhaust.lean` and in the file merged into it).
     * `prEvent_last_le`: a row read at its last link lands in a small set (same two files).
+    * `prEvent_bind_le_add`: a sum bound survives a common draw (was private in
+      `CommitRevealChainRedrawCap.lean` and `CommitRevealChainRedrawAlias.lean`).
     * `queries_length`: a run queries at most as many points as its tree allows (was private
       in `KdfHit`, `FavHit`, `RedrawHidden`, `RerunMulHidden`; public in `FavKeyHit`).
     * `late_hit`: a guess at a value drawn after a short list of points (was private in
@@ -31,7 +33,7 @@ namespace Introspection.Malleable.Chain.Lemmas
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## Rows of a uniform table (from `RedrawExhaust.lean:44-97`, `RedrawProduct.lean:44-97`) -/
+/-! ## Rows of a uniform table (from `RedrawExhaust.lean:44-97`) -/
 
 /-- The rows `k ∈ K` of a uniform table `w` each land in a set `A k w` read from the rows
     outside `K`, with probability at most `c k` each; the continuation `f` reads only the rows
@@ -93,7 +95,7 @@ variable {B Y : Type} {E L : ℕ} [Fintype Y] [SampleableType Y] [DecidableEq B]
   (len : Fin E → ℕ) (dec : Fin E → ℕ → Y → B)
 
 /-- A row read at its last link `len e - 1` lands in a set of at most `N` values with
-    probability at most `N·F/M`. (From `RedrawExhaust.lean:99-116`, `RedrawProduct.lean:99-116`.) -/
+    probability at most `N·F/M`. (From `RedrawExhaust.lean:99-116`.) -/
 theorem prEvent_last_le (hlen : ∀ e, 1 ≤ len e) (F : ℕ)
     (hfib : ∀ e k c, k < len e → (Finset.univ.filter fun y => dec e k y = c).card ≤ F)
     (e : Fin E) (hm : len e - 1 < L) (S : Finset B) (N : ℕ) (hS : S.card ≤ N) :
@@ -222,5 +224,18 @@ theorem prEvent_overlay_items [Fintype D] [DecidableEq D] [SampleableType Y] [Fi
       prEvent_overlay_items js hnd.2 fun G => f (Function.update G (p i) v)
 
 end overlay
+
+/-! ## Sums of two continuations -/
+
+/-- A bound by a sum of two continuations survives a common draw (was private in
+    `CommitRevealChainRedrawCap.lean` and `CommitRevealChainRedrawAlias.lean`; the case `Γ = 1`,
+    `ε = 0` of `Script.prEvent_bind_le_combo`). -/
+theorem prEvent_bind_le_add {α : Type} (mx : ProbComp α) (g h k : α → ProbComp Prop)
+    (hle : ∀ a, prEvent (g a) ≤ prEvent (h a) + prEvent (k a)) :
+    prEvent (mx >>= g) ≤ prEvent (mx >>= h) + prEvent (mx >>= k) := by
+  have := Script.prEvent_bind_le_combo mx g h k 1 0 fun a _ => by
+    rw [one_mul, add_zero]
+    exact hle a
+  rwa [one_mul, add_zero] at this
 
 end Introspection.Malleable.Chain.Lemmas
