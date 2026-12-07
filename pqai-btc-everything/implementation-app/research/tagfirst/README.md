@@ -1,9 +1,10 @@
 # A candidate: tags checked first, groups interleaved
 
 **Since then:** `gate-proof/`, the Lean development and checks this research cites, was removed from this repository
-on 7 December 2026. It came from `post-quantum-bitcoin-multisig`, branch `gate-proof-pins` at `c1dc050`, and the
-levels scripts (`levels.py`, `levels_run.py`, `levels_near.py`, `levels_report.py`) need its `check/` folder at
-`../../../../gate-proof/check` to run. The records below are as they were written.
+on 7 December 2026 (it came from `post-quantum-bitcoin-multisig`, branch `gate-proof-pins` at `c1dc050`), and with it
+the four scripts that needed its `check/` folder: `levels.py`, `levels_run.py`, `levels_near.py` and
+`levels_report.py`. What they wrote stays in `levels/` and `runs/`; the records there and below are as they were
+written and still name those scripts and gate-proof's files.
 
 A candidate layout for SegWit PQSB. It is not one of the locks of `qsb2/`, and it has no proof. Its figures come
 from a count and from spends checked by Bitcoin Core's consensus library.

@@ -60,7 +60,7 @@ bytes: within the standard P2WSH relay limits.
 
 * **The levels have the names of the lock with pins'.** For each level of that lock, this is the layout with the
   fewest signer's tries whose bound is within half a bit of that level's, from a search over 2 to 4 groups, 7 to 10
-  positions and caps 1 to 6 (`research/tagfirst/levels/near.md`, `levels_near.py`).
+  positions and caps 1 to 6 (`research/tagfirst/levels/near.md`).
 * **Forger's bound.** `A prod p_i + sum_l (h)_l (prod_{j<l} p_j) delta_l` for a spend that leaves `A` arrangements,
   `A` at the cap (`TagLock.forgery_bound`). The first part is `relaxed_alpha_tagged` **[proved]** for the layout of
   levels 64 to 88; the numbers are **[computed]**. The second part is 17 bits or more under the first. See "What is proved".
