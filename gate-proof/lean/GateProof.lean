@@ -76,6 +76,13 @@ import GateProof.TagFirstLevel95
 import GateProof.TagFirstLevel96
 import GateProof.TagFirstLevel100
 import GateProof.TagFirstLevel104
+import GateProof.TagFirstNear64
+import GateProof.TagFirstNear72
+import GateProof.TagFirstNear77
+import GateProof.TagFirstNear79
+import GateProof.TagFirstNear85
+import GateProof.TagFirstNear87
+import GateProof.TagFirstNear93
 import GateProof.Hints
 import GateProof.ChainNoClamp64
 import GateProof.ChainNoClamp68

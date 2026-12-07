@@ -110,6 +110,14 @@ def level_rows():
     return list(out.values())
 
 
+def near_rows():
+    """The rows of research/tagfirst/levels/near.json (levels_near.py) whose lock is not a row of levels.json:
+    [(name, row)], the name the shipped level it is near (near77, ...)."""
+    import json
+    path = os.path.join(tree(), 'research', 'tagfirst', 'levels', 'near.json')
+    return [(d['target'], d) for d in json.load(open(path))['near'] if not d.get('same_as')]
+
+
 def level_lock(row, test=False, label=LABEL):
     """The lock of a row of levels.json; test=True puts every position at 59 bytes."""
     limits = tuple(row['lengths'])

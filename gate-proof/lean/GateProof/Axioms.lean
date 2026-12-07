@@ -72,6 +72,13 @@ import GateProof.TagFirstLevel95
 import GateProof.TagFirstLevel96
 import GateProof.TagFirstLevel100
 import GateProof.TagFirstLevel104
+import GateProof.TagFirstNear64
+import GateProof.TagFirstNear72
+import GateProof.TagFirstNear77
+import GateProof.TagFirstNear79
+import GateProof.TagFirstNear85
+import GateProof.TagFirstNear87
+import GateProof.TagFirstNear93
 import GateProof.Hints
 
 open Gate
@@ -814,6 +821,69 @@ open Gate
 #print axioms TagFirstLevel104.chain
 #print axioms TagFirstLevel104.shape
 #print axioms TagFirstLevel104.sound
+#print axioms TagFirstNear64.bytes_eq
+#print axioms TagFirstNear64.parse_eq
+#print axioms TagFirstNear64.ok
+#print axioms TagFirstNear64.cover
+#print axioms TagFirstNear64.nodup
+#print axioms TagFirstNear64.len20
+#print axioms TagFirstNear64.chain
+#print axioms TagFirstNear64.shape
+#print axioms TagFirstNear64.sound
+#print axioms TagFirstNear72.bytes_eq
+#print axioms TagFirstNear72.parse_eq
+#print axioms TagFirstNear72.ok
+#print axioms TagFirstNear72.cover
+#print axioms TagFirstNear72.nodup
+#print axioms TagFirstNear72.len20
+#print axioms TagFirstNear72.chain
+#print axioms TagFirstNear72.shape
+#print axioms TagFirstNear72.sound
+#print axioms TagFirstNear77.bytes_eq
+#print axioms TagFirstNear77.parse_eq
+#print axioms TagFirstNear77.ok
+#print axioms TagFirstNear77.cover
+#print axioms TagFirstNear77.nodup
+#print axioms TagFirstNear77.len20
+#print axioms TagFirstNear77.chain
+#print axioms TagFirstNear77.shape
+#print axioms TagFirstNear77.sound
+#print axioms TagFirstNear79.bytes_eq
+#print axioms TagFirstNear79.parse_eq
+#print axioms TagFirstNear79.ok
+#print axioms TagFirstNear79.cover
+#print axioms TagFirstNear79.nodup
+#print axioms TagFirstNear79.len20
+#print axioms TagFirstNear79.chain
+#print axioms TagFirstNear79.shape
+#print axioms TagFirstNear79.sound
+#print axioms TagFirstNear85.bytes_eq
+#print axioms TagFirstNear85.parse_eq
+#print axioms TagFirstNear85.ok
+#print axioms TagFirstNear85.cover
+#print axioms TagFirstNear85.nodup
+#print axioms TagFirstNear85.len20
+#print axioms TagFirstNear85.chain
+#print axioms TagFirstNear85.shape
+#print axioms TagFirstNear85.sound
+#print axioms TagFirstNear87.bytes_eq
+#print axioms TagFirstNear87.parse_eq
+#print axioms TagFirstNear87.ok
+#print axioms TagFirstNear87.cover
+#print axioms TagFirstNear87.nodup
+#print axioms TagFirstNear87.len20
+#print axioms TagFirstNear87.chain
+#print axioms TagFirstNear87.shape
+#print axioms TagFirstNear87.sound
+#print axioms TagFirstNear93.bytes_eq
+#print axioms TagFirstNear93.parse_eq
+#print axioms TagFirstNear93.ok
+#print axioms TagFirstNear93.cover
+#print axioms TagFirstNear93.nodup
+#print axioms TagFirstNear93.len20
+#print axioms TagFirstNear93.chain
+#print axioms TagFirstNear93.shape
+#print axioms TagFirstNear93.sound
 -- search hints: the setup rule from the high parts, the search's test over a hint's range
 #print axioms apart_of_hints
 #print axioms hints_apart

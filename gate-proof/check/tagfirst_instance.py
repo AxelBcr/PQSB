@@ -11,6 +11,7 @@ script. `sound` is tag_bytes_chain for them.
 
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_instance.py [--check]
     python3 tagfirst_instance.py --levels [--check]     # TagFirstLevel*.lean, one for each lock of levels.json
+    python3 tagfirst_instance.py --near [--check]       # TagFirstNear*.lean, one for each new lock of near.json
 """
 import os
 import sys
@@ -129,6 +130,18 @@ def files():
                       f"veilgets/test-pqsb-stuff, with the published spend leaving at most {row['cap']} arrangement"
                       f"{'s' if row['cap'] > 1 else ''}.{also}\nBuilt by `ilock.script_of` through `irun.ILock` "
                       f"({note}) from the public test label {T.LABEL!r}.\nIts secrets follow from that label: a test lock, never to be funded.")
+            path = os.path.join(HERE, '..', 'lean', 'GateProof', f'{name}.lean')
+            out.append((path, lean_file(name, lock, origin)))
+        return out
+    if '--near' in sys.argv:
+        for tname, row in T.near_rows():
+            lock = T.level_lock(row)
+            name = f"TagFirstNear{row['shipped']}"
+            origin = (f"The row {tname} of `research/tagfirst/levels/near.json` on the branch `tagfirst-levels` of\n"
+                      f"veilgets/test-pqsb-stuff (the lock nearest the shipped level {row['shipped']}), with the published "
+                      f"spend leaving at most {row['cap']} arrangement{'s' if row['cap'] > 1 else ''}.\nBuilt by "
+                      f"`ilock.script_of` through `irun.ILock` ({note}) from the public test label {T.LABEL!r}.\n"
+                      f"Its secrets follow from that label: a test lock, never to be funded.")
             path = os.path.join(HERE, '..', 'lean', 'GateProof', f'{name}.lean')
             out.append((path, lean_file(name, lock, origin)))
         return out

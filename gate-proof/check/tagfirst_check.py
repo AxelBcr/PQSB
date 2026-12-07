@@ -19,6 +19,7 @@ QSB2_TAGFIRST_TREE (tagfirst_levels.py). Test locks from a public label; nothing
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_check.py --bytes   # part 1 alone, seconds
     python3 tagfirst_check.py --bytes --levels       # part 1 for the README's layouts and every lock of levels.json
     python3 tagfirst_check.py --quick --levels       # and part 2 for their schedules too
+    python3 tagfirst_check.py --bytes --near         # part 1 for the new locks of near.json too
 """
 import os
 import subprocess
@@ -121,6 +122,12 @@ def main():
             for test in (False, True):
                 lk = T.level_lock(row, test=test)
                 names.append(f"level {'/'.join(tnames)}, {row['sched']} {row['sizes']}" + (', every gate at 59' if test else ''))
+                locks.append(lk)
+    if '--near' in sys.argv:
+        for tname, row in T.near_rows():
+            for test in (False, True):
+                lk = T.level_lock(row, test=test)
+                names.append(f"level {tname}, {row['sched']} {row['sizes']}" + (', every gate at 59' if test else ''))
                 locks.append(lk)
     res = lean_run([T.spec(lk) for lk in locks])
     print(f"   {'lock':52} {'bytes':>6} {'ops':>4} {'same bytes':>10} {'ok':>3} {'parser':>6}")

@@ -108,6 +108,7 @@ statements" maps the paper's statements to theorems.
 | `lean/GateProof/ChainFirst.lean` | The second part of the bound in the quoted form, for a chain, the lock's gates, pins and `q` tries. See "The second part in the quoted form" |
 | `lean/GateProof/TagFirst.lean`, `TagFirstBytes.lean`, `TagFirstCases.lean`, `TagFirstChance.lean`, `TagLevel8.lean`, `TagLevel9.lean` | The candidate with tags over groups of `research/tagfirst/`: its script from any witness, as bytes, the walk and the count of arrangements, a party with one spend, the chance, and its two layouts as bytes. See "Tags over groups, checked first, interleaved" |
 | `lean/GateProof/TagFirstLevel64.lean` to `TagFirstLevel104.lean` | The thirteen locks of the levels of tags over groups (veilgets/test-pqsb-stuff, branch `tagfirst-levels`), as bytes. See "The levels of tags over groups" |
+| `lean/GateProof/TagFirstNear64.lean` to `TagFirstNear93.lean` | The seven further locks nearest the shipped levels, as bytes. See "The levels of tags over groups" |
 | `lean/GateProof/Hints.lean` | Search hints: the setup rule from the high parts, the search's test over a hint's range. See "Search hints" |
 | `lean/GateProof/Axioms.lean` | Prints the axioms of 580 theorems during the build |
 | `check/script_model_check.py` | The script model against an unmodified Bitcoin Core, on random witnesses |
@@ -2438,6 +2439,12 @@ statement was changed.
   `TagLevel8.lean`; `lake build` passes with them, and `Axioms.lean`
   prints their axioms: none for the first six, `propext` and `Quot.sound`
   for `ok`, the three for `cover` and `sound`.
+* `TagFirstNear64.lean`, `72`, `77`, `79`, `85`, `87` and `93`: the seven
+  locks of `research/tagfirst/levels/near.json` (the lock with the fewest
+  signer's tries within half a bit of each shipped level) that are not
+  already level locks, written by `check/tagfirst_instance.py --near`.
+  **[machine-checked]** The same nine theorems, with the same axioms;
+  `check/tagfirst_check.py --bytes --near` puts their bytes through part 1.
 * `check/tagfirst_levels.py` reads that tree by default and checks the
   builder's files by their git blob ids on `tagfirst-import`, in place of
   a worktree at 33dbd7b. `check/tagfirst_check.py --levels` adds the

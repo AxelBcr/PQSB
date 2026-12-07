@@ -62,6 +62,38 @@ Where it stands against the lock with pins:
 * **New levels.** 96 and 104 come from the same 8-position lock (cap 1) and 100 from the 9-position lock (cap 6).
   The lock with pins does not reach them.
 
+## Near each shipped level
+
+The table above holds each row to a bound at least as strong as the shipped one, and the bounds come in steps (8 bits
+a byte of `T`, up to 2.6 bits from the cap), so at 64, 72, 80 and 88 the first lock that clears the shipped bound is
+4.3 bits stronger and needs more tries. `levels_near.py` asks the other question: within half a bit of each shipped
+bound, either side, which lock needs the fewest tries? The answer is in [`near.md`](near.md); in short:
+
+| shipped (pins) | lock, lengths, cap | bound (vs pins) | tries (pins) | fewer | at equal strength | RTX 5090 / M3 [estimated] |
+|---|---|---|---|---|---|---|
+| 2^-64.09 | `AllBlCllllf 422`, 58, cap 1 | 2^-64.000 (−0.09) | 2^11.46 (2^15.79) | 20× | 19× | under a second / under a second |
+| 2^-72.09 | `AllBlCllllf 422`, 57, cap 1 | 2^-72.000 (−0.09) | 2^19.46 (2^23.79) | 20× | 19× | under a second / under a second |
+| 2^-77.42 | `AllBlClllllf 424`, 57, cap 4 | 2^-77.000 (−0.42) | 2^24.90 (2^28.11) | 9.2× | 6.9× | under a second / under a second |
+| 2^-79.00 | `AlBllCllllf 224`, 56, cap 2 | 2^-79.000 (±0.00) | 2^26.99 (2^29.79) | 7.0× | 7.0× | under a second / 2.3 s |
+| 2^-80.09 | `AllBlCllllf 422`, 56, cap 1 (row 79) | 2^-80.000 (−0.09) | 2^27.46 (2^31.79) | 20× | 19× | under a second / 3.1 s |
+| 2^-85.42 | `AllBlClllllf 424`, 56, cap 4 | 2^-85.000 (−0.42) | 2^32.90 (2^36.11) | 9.2× | 6.9× | 2.0 s / 2.5 min |
+| 2^-87.00 | `AlBllCllllf 224`, 55, cap 2 | 2^-87.000 (±0.00) | 2^34.99 (2^37.79) | 7.0× | 7.0× | 7.7 s / 9.5 min |
+| 2^-88.09 | `AllBlCllllf 422`, 55, cap 1 (row 87) | 2^-88.000 (−0.09) | 2^35.46 (2^39.79) | 20× | 19× | 11 s / 13 min |
+| 2^-93.42 | `AllBlClllllf 424`, 55, cap 4 | 2^-93.000 (−0.42) | 2^40.90 (2^44.11) | 9.2× | 6.9× | 8.7 min / 11 hours |
+| 2^-95.00 | `AlBllCllllf 224`, 54, cap 2 (row 95) | 2^-95.000 (±0.00) | 2^42.99 (2^45.79) | 7.0× | 7.0× | 32 min / 40 hours |
+
+Lengths: the first position; the others are at 59. "At equal strength" credits each bit of difference as a factor 2
+of tries. Near every shipped level, within half a bit, the candidate needs 7 to 20 times fewer tries [computed].
+
+The seven locks that are not rows of the table above have their own Lean files, `TagFirstNear{64,72,77,79,85,87,93}.lean`
+(`tagfirst_instance.py --near`), with the same theorems as the others; `lake build` passes with them **[proved]**,
+and their bytes, real and every gate at 59, pass `check/TagEmitCheck.lean` (`tagfirst_check.py --bytes --near`).
+Each had 10 spends (`levels_run.py run NAME --near`, `runs/near*.md`), at the shortest lengths of at most 30 s a
+spend here, as for the table above: all 70 accepted by the consensus library, refused with one satoshi less, at most
+the cap of arrangements left, relay limits held **[measured]**. Near 64 and 72 the searches are too short for the
+solver's clock and its batches: the tries counted are a launch's (2^13.96 mean against 2^11.46 expected near 64)
+and the rate is of wall time with Python; nothing is extrapolated from them, and the times there are under a second.
+
 ## The search
 
 **[simulated]** `screen.py`: every schedule with 2 to 4 groups over 7 to 10 positions, joins `2`, `3` and `4`, 118,139

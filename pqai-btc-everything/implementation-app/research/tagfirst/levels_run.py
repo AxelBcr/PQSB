@@ -3,6 +3,8 @@ where a spend takes about 30 seconds or less here, then extrapolated to the leve
 
     python3 levels_run.py rate                    # the CPU rates of the lock with pins (level 80) and of each row's layout
     python3 levels_run.py run TARGET [RUNS]       # RUNS spends (10) of the row of levels/levels.json for TARGET
+    python3 levels_run.py rate --near             # the CPU rates of the layouts of levels/near.json not yet measured
+    python3 levels_run.py run NAME --near         # spends of the row NAME (near77, ...) of levels/near.json
 
 Each spend is one lock from a public label ('tagfirst-levels run TARGET K', as gate-proof/check/tagfirst_levels.py
 draws a test lock from its label: a test lock, never funded), the search of qsb2.solver on the CPU build, the hits
@@ -21,7 +23,8 @@ from qsb2 import solver, model, predicate as pr, p2wsh, p2wsh_pins   # noqa: E40
 from levels import RATES                                  # noqa: E402
 BUDGET_S = 30
 BINARY = next(b for b in (os.path.join(APP, 'solver', n) for n in ('search_shani_cpu', 'search_cpu')) if os.path.exists(b))
-LEVELS = os.path.join(HERE, 'levels', 'levels.json')
+NEAR = '--near' in sys.argv
+LEVELS = os.path.join(HERE, 'levels', 'near.json' if NEAR else 'levels.json')
 RUNS = os.path.join(HERE, 'runs')
 
 
@@ -47,10 +50,16 @@ def expected(row, limits):
 
 
 def rows():
+    if NEAR: return {d['target']: d for d in json.load(open(LEVELS))['near'] if not d.get('same_as')}
     return {d['target']: d for d in json.load(open(LEVELS))['levels'] if not d.get('none')}
 
 
+def out_name(target):
+    return target if NEAR else f'level-{target}'
+
+
 def rate_cmd():
+    if NEAR: return rate_missing()
     out = {}
     s, key = label_scalars('tagfirst-levels rate pins 80', p2wsh_pins.LEVELS[80][0], 79)
     pins = p2wsh_pins.PinLock(s, key, p2wsh_pins.LEVELS[80][0], 4)
@@ -70,6 +79,21 @@ def rate_cmd():
     json.dump(out, open(os.path.join(HERE, 'levels', 'cpu_ratio.json'), 'w'), indent=1)
 
 
+def rate_missing():
+    """As rate_cmd for the layouts of levels/near.json that cpu_ratio.json does not have; the others are kept."""
+    path = os.path.join(HERE, 'levels', 'cpu_ratio.json')
+    out = json.load(open(path))
+    for name, row in rows().items():
+        key_ = f"{row['sched']} {row['sizes']} {row['n']} {row['lengths']}"
+        if key_ in out: continue
+        lk = ilock_of(row, row['lengths'], 'tagfirst-levels rate')
+        t, sec = solver.rate(lk, BINARY, seconds=20)
+        out[key_] = dict(tries=t, seconds=sec, rate=t / sec)
+        print(f"{key_}: {t:,} tries in {sec:.1f} s, {t / sec / 1e6:.1f} million a second, "
+              f"{t / sec / out['pins80']['rate']:.3f} of the lock with pins'", flush=True)
+    json.dump(out, open(path, 'w'), indent=1)
+
+
 def run_lengths(row, cpu_rate):
     """The target's lengths with the first position longer, until the expected tries take BUDGET_S at cpu_rate."""
     L = list(row['lengths'])
@@ -83,7 +107,7 @@ def run_cmd(target, runs):
     cpu = ratio[f"{row['sched']} {row['sizes']} {row['n']} {row['lengths']}"]['rate']
     L = run_lengths(row, cpu)
     exp = expected(row, L)
-    print(f"level {target}: {row['sched']} {row['sizes']}, {row['n']} commitments, cap {row['cap']}; run at {L} "
+    print(f"{'' if NEAR else 'level '}{target}: {row['sched']} {row['sizes']}, {row['n']} commitments, cap {row['cap']}; run at {L} "
           f"(target {row['lengths']}); expected 2^{math.log2(exp):.2f} tries, about {exp / cpu:.0f} s here", flush=True)
     spends = []
     for k in range(runs):
@@ -119,8 +143,8 @@ def run_cmd(target, runs):
                m3_s_target=target_tries / (RATES['m3'] * row['cpu_ratio']), vsize_target=vb_target,
                binary=os.path.basename(BINARY), threads=os.cpu_count(), builder=NOTE)
     os.makedirs(RUNS, exist_ok=True)
-    json.dump(out, open(os.path.join(RUNS, f'level-{target}.json'), 'w'), indent=1)
-    md = [f"# Level {target}: `{row['sched']} {row['sizes']}`, {row['n']} commitments, cap {row['cap']}", '',
+    json.dump(out, open(os.path.join(RUNS, f'{out_name(target)}.json'), 'w'), indent=1)
+    md = [f"# {'Near ' + str(row['shipped']) if NEAR else 'Level ' + target}: `{row['sched']} {row['sizes']}`, {row['n']} commitments, cap {row['cap']}", '',
           f"Run at lengths {L}; the level's lengths are {row['lengths']}. CPU solver `{out['binary']}`, "
           f"{out['threads']} threads. Test locks from the public labels 'tagfirst-levels run {target} K': never funded.", '',
           '| spend | tries | in the solver | arrangements left | library | one satoshi less | relay | items | vB |',
@@ -137,9 +161,10 @@ def run_cmd(target, runs):
            f"{out['rtx5090_s_target']:,.1f} s and on a MacBook M3's GPU {out['m3_s_target']:,.0f} s at the "
            f"estimated rates [estimated] of levels/README.md. Size at the level's lengths: about {vb_target:,} vB "
            f"[computed from these spends]."]
-    open(os.path.join(RUNS, f'level-{target}.md'), 'w').write('\n'.join(md) + '\n')
+    open(os.path.join(RUNS, f'{out_name(target)}.md'), 'w').write('\n'.join(md) + '\n')
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'rate': rate_cmd()
-    else: run_cmd(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 10)
+    args = [a for a in sys.argv[1:] if a != '--near']
+    if args[0] == 'rate': rate_cmd()
+    else: run_cmd(args[1], int(args[2]) if len(args) > 2 else 10)
