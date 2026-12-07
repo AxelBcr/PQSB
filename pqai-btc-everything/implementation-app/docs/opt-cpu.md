@@ -274,9 +274,12 @@ Tries a CPU second, in millions, of the same runs:
 
 ### Not measured, not verified
 
-* No AMD core and no ARM core. Nothing here says what `-O3` does on either.
+* No AMD core. Nothing here says what `-O3` does on one.
 * The arm64 builds read `cpu_wide.h`: change 3 is on the path of `search_armsha_cpu`, change 4 on the path of
-  `search_cpu` with 4 lanes of NEON. Neither was compiled for ARM or run. `sha256_armv8.h` was not touched.
+  `search_cpu` with 4 lanes of NEON. Neither was compiled for ARM or run here. On an Apple M3 afterwards, the changes
+  to `cpu_wide.h` alone made `search_armsha_cpu` 1.43 times as fast on mode 4 and 1.42 times on the nonce, and with
+  `sha256_armv8.h` written out too 2.11 and 1.98 times; `-O3` over `-O2` gives 2.5 to 5% there **[measured:**
+  [`benchmarks/macbook-m3-hybrid.md`](../../benchmarks/macbook-m3-hybrid.md)**]**. `search_cpu` with NEON was not timed.
 * clang: the two x86-64 builds compile with clang 18 and pass `tests/run.py`; their rates were not measured.
 * A CPU with AVX2 or SSE2 only, or with the SHA extensions and no AVX-512: the widths were forced with `--lanes` on
   a CPU that has more.

@@ -6,10 +6,21 @@ command searches as before, in the same order, with the same output and figures.
 nothing in `solver/` is changed, and the two builds read the usual job files of modes 4, 7 and 8. Marks:
 **[measured]** ran on the machine named; **[estimate]** is computed from measured rates.
 
-**Nothing here is measured on a Mac.** The code was written and tested on a Linux machine with 4 x86 cores and no GPU,
-where a copy of a CPU build under another name stood in for the GPU build. That shows that the search is right and
-that the bookkeeping holds; it says nothing of whether hybrid is faster. The last section has the commands that
-measure it.
+The code was written and tested on a Linux machine with 4 x86 cores and no GPU, where a copy of a CPU build under
+another name stood in for the GPU build. That shows that the search is right and that the bookkeeping holds. Whether
+hybrid is faster was then measured on a MacBook M3, `search_metal` with `search_armsha_cpu`, in
+[`benchmarks/macbook-m3-hybrid.md`](../../benchmarks/macbook-m3-hybrid.md) **[measured there]**:
+
+* **SegWit: faster.** On the lock with tags at level 80, 141 million tries a second with both at once, 2.48 times
+  `search_metal` alone (57.1 million) and 1.66 times `search_armsha_cpu` alone (85.0 million); each build keeps 98 to
+  101% of its rate alone. On the lock with pins 120 million, 2.2 times the GPU build alone, the same over 180 s. The
+  default 8 CPU threads did better than 7 or 4.
+* **Legacy: the rates say faster, the spends at level 124 do not show it.** Both at once make 1.8 to 2.0 times the
+  GPU build's rate on the nonce and the subsets. Five spends at level 124 with `--hybrid` took a median of 14.1 s
+  against 14.4 s without it, with the GPU build started 5 to 16 times a search: the short rounds named in "What may go
+  wrong on a Mac" below. Level 132 and up, where the rounds are long, were not run.
+
+No other machine and no CUDA build has been measured with `--hybrid`.
 
 ## Why
 
@@ -20,7 +31,9 @@ and 2.7 times on the subsets **[measured there]**; on other machines the two are
 each other, both at once would do the sum of their rates: 1 + 1/x times the GPU build alone when the GPU build is x
 times the CPU build, so 1.29 times at x = 3.5, 1.37 times at 2.7, 1.63 times at 1.6 **[estimate: an upper bound]**.
 They do share one machine (memory, power, heat, and the cores the Metal host thread needs), so the true figure is
-lower, and it has to be measured: `rate --hybrid` does that.
+lower, and it has to be measured: `rate --hybrid` does that. Since `sha256_armv8.h` was written out, the CPU build on
+that M3 is ahead of `search_metal` on SegWit (85.0 against 57.1 million on the lock with tags) and level with it on
+the nonce, so the sum is about twice either one **[measured: the benchmark above]**.
 
 ## The commands
 

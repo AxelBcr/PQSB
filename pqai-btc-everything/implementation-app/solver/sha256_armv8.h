@@ -105,7 +105,7 @@ __device__ void sha256_compress_kw(uint32_t s[8], const uint32_t *kw) {
 
 /* sha256_compress_kw for n blocks in a row on four states at once: s[k] takes kw[0], .., kw[n - 1]. One state alone
  * leaves the instructions' units idle most of the time, since a round waits for the round before it; four states
- * take turns. The mirror of sha256_x86.h's function: not run and not timed on an ARM core yet. */
+ * take turns. The mirror of sha256_x86.h's function; run and timed on an Apple M3 (benchmarks/macbook-m3-hybrid.md). */
 #define QSB_SHA_KW_X4 1
 #define QSB_SHA_KW4(q) do {                                                                 \
         const uint32x4_t wk4_ = vld1q_u32(k + 4 * (q));                                     \

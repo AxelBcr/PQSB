@@ -193,10 +193,15 @@ million subset tries a second, over runs of a tenth of a second, and 43 to 45 s 
 expected tries at these rates] where it gave 4 min. A spend at level 124 at its real lengths with `search_shani_cpu`:
 2^29.0 tries, 54 s in the solver, accepted by the model (79 s for 2^28.4 tries before). [measured]
 
-Not measured: any ARM core. `search_armsha_cpu` now takes the path of `--lanes 1`, with the mirror of
-`sha256_compress_kw_x4` in `sha256_armv8.h`; that code compiles for aarch64 (a compiler's front end only) and was
-not run. `tests/run.py` checks every width of a CPU build against Python on the machine it runs on. On Apple silicon
-`default_solver` takes `search_metal` first in any case.
+`search_armsha_cpu` takes the path of `--lanes 1`, with the mirror of `sha256_compress_kw_x4` in `sha256_armv8.h`,
+whose rounds are written out as those of `sha256_x86.h` are. On an Apple M3 with Apple clang 14 its tests pass and it
+makes 69.1 million tries a second on mode 4 (the lock with pins) and 52.7 million on the nonce with 8 threads, 2.11
+and 1.98 times what it made before the two headers were written out; `-O3` adds 2.5 to 5% there, and `build.sh` keeps
+`-O2` [measured: `benchmarks/macbook-m3-hybrid.md`]. Not measured: any other ARM core, and Apple clang 21, where the
+old header was reported 5.5 times slower at `-O3`. `tests/run.py` checks every width of a CPU build against Python on
+the machine it runs on. On Apple silicon `default_solver` takes `search_metal` first in any case, though on that M3
+`search_armsha_cpu` is now the faster of the two on SegWit (`--solver solver/search_armsha_cpu`, or `--hybrid` for
+both at once).
 
 ## The Metal build, Apple silicon
 
