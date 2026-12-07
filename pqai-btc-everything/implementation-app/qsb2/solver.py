@@ -30,6 +30,8 @@ MIN_LAUNCH = 256                   # the fewest tries of a launch: the solver ke
 GPU_LAUNCH_WORTH = 1 << 16         # tries that the fixed cost of two launches is taken to be worth on a GPU [estimate]
 CPU_LAUNCH_WORTH = 1 << 14         # the same for a CPU build: a launch starts its workers again, about 2.5 ms on 4 cores,
                                    # 4,000 tries of mode 8 and 14,000 of modes 4 and 7 [measured]
+PICK_TRIES = 1 << 30               # a SegWit search expected to take fewer tries does not time two builds first (segwit_solver)
+PICK_SECONDS = 0.5                 # about the time each of two builds is run for when they are compared
 JOBS_A_RUN = 32                    # the most job files, one a sequence number, in one run on a GPU
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOLVER_DIR = os.path.join(os.path.dirname(HERE), 'solver')
@@ -106,6 +108,27 @@ def default_solver():
         path = check.binary_in(SOLVER_DIR, name)
         if path: return path
     return None
+
+
+def segwit_solver(lock, log=None, always=False):
+    """The solver a SegWit search uses when none is named: default_solver, except where a GPU build and a CPU build with
+    the SHA-256 instructions are both built. Which of the two is faster depends on the machine: on a MacBook M3
+    search_armsha_cpu makes 85 million tries a second on the lock with tags and search_metal 57 million
+    (benchmarks/macbook-m3-hybrid.md), and a large GPU is far ahead of any CPU. So each is run on this lock for about
+    PICK_SECONDS (rate) and the faster one is taken. A search expected to take under PICK_TRIES tries is over in
+    seconds on either build and is not worth the two runs: it takes default_solver, unless `always`."""
+    gpu, cpu = (next(filter(None, (check.binary_in(SOLVER_DIR, n) for n in names)), None)
+                for names in (('search_metal', 'search'), ('search_armsha_cpu', 'search_shani_cpu')))
+    if not (gpu and cpu) or not always and lock.owner_tries() < PICK_TRIES: return default_solver()
+    got = {}
+    for path in (gpu, cpu):
+        tries, secs = rate(lock, path, PICK_SECONDS)
+        got[path] = tries / secs if secs > 0 else 0.0
+    best = max((gpu, cpu), key=got.get)                                 # level: the GPU build, as default_solver has it
+    if log:
+        log(f'  {os.path.basename(gpu)} {got[gpu]:,.0f} and {os.path.basename(cpu)} {got[cpu]:,.0f} tries a second on this '
+            f'lock, each run for about {PICK_SECONDS} s: {os.path.basename(best)} searches')
+    return best
 
 
 def cpu_has_sha():
@@ -187,6 +210,17 @@ def _stop_as_exit():
         for sig, before in held.items(): signal.signal(sig, before)
 
 
+_cpu_threads = ContextVar('solver_cpu_threads', default=None)     # set by hybrid.py only (--cpu-threads); None: every core
+
+
+def _command(solver, names, args, cpu_batch):
+    """The solver's command line over these job files: a CPU build also takes its threads, one a core unless
+    hybrid.py set another number, and the tries of a launch."""
+    cmd = [solver] + names + [str(a) for a in args]
+    if is_cpu(solver): cmd += ['--threads', str(_cpu_threads.get() or os.cpu_count() or 1), '--batch', str(cpu_batch)]
+    return cmd
+
+
 def _run(solver, jobs, args, cpu_batch=1024):
     with _stop_as_exit():
         return _run_jobs(solver, jobs, args, cpu_batch)
@@ -199,8 +233,7 @@ def _run_jobs(solver, jobs, args, cpu_batch):
             with tempfile.NamedTemporaryFile(dir=_job_dir.get(), suffix='.qsbjob', delete=False) as f:
                 names.append(f.name)
                 f.write(b)
-        cmd = [solver] + names + [str(a) for a in args]
-        if is_cpu(solver): cmd += ['--threads', str(os.cpu_count() or 1), '--batch', str(cpu_batch)]
+        cmd = _command(solver, names, args, cpu_batch)
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode != 0: raise RuntimeError(f'solver failed ({p.returncode}): {p.stderr.strip()}')
         return [line.split() for line in p.stdout.splitlines()]
@@ -230,8 +263,7 @@ def _run_until(solver, jobs, args, cpu_batch, accept):
                 with tempfile.NamedTemporaryFile(dir=_job_dir.get(), suffix='.qsbjob', delete=False) as f:
                     names.append(f.name)
                     f.write(b)
-            cmd = [solver] + names + [str(a) for a in args]
-            if is_cpu(solver): cmd += ['--threads', str(os.cpu_count() or 1), '--batch', str(cpu_batch)]
+            cmd = _command(solver, names, args, cpu_batch)
             t0 = time.monotonic()
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
             reader = threading.Thread(target=drain, daemon=True); reader.start()
