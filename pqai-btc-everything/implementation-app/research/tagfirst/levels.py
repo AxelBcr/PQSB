@@ -122,6 +122,14 @@ def pick(layouts, target):
     return best
 
 
+def cpu_ratio(cpu, r, L):
+    """The candidate's CPU rate at these lengths over the lock with pins' at level 80, both measured here by
+    levels_run.py rate; 1 before they are measured."""
+    if not cpu: return 1.0
+    v = cpu.get(f"{r['sched']} {r['sizes']} {r['n']} {list(L)}")
+    return v['rate'] / cpu['pins80']['rate'] if v else 1.0
+
+
 def fmt_time(sec):
     if sec < 1: return 'under a second'
     for unit, k in (('s', 1), ('min', 60), ('hours', 3600), ('days', 86400)):
@@ -141,12 +149,11 @@ def main():
         path = os.path.join(HERE, 'levels', 'screen.tsv')
         if not os.path.exists(path): path += '.gz'
     
-    ratio = 1.0
     rp = os.path.join(HERE, 'levels', 'cpu_ratio.json')
-    if os.path.exists(rp): ratio = json.load(open(rp))['ratio']
+    cpu = json.load(open(rp)) if os.path.exists(rp) else None
     rows = read(path)
     ranked, layouts = kept_layouts(rows)
-    out = {'dozen': [], 'levels': [], 'ratio': ratio}
+    out = {'dozen': [], 'levels': []}
     for r in ranked[:12] + [r for r in layouts if r not in ranked[:12]]:
         hs = {c: head(r, c) for c in CAPS}
         out['dozen'].append(dict(sched=r['sched'], sizes=r['sizes'], h=r['h'], G=r['G'], n=r['n'], draws=r['draws'],
@@ -158,10 +165,11 @@ def main():
         if not got: out['levels'].append(dict(target=name, none=True)); continue
         t, r, L, A, f, s = got
         size, ops = script_size(r, L)
+        ratio = cpu_ratio(cpu, r, L)
         row = dict(target=name, target_bits=bits, target_exact=-lg(tv), sched=r['sched'], sizes=r['sizes'], h=r['h'], G=r['G'], n=r['n'],
                    lengths=list(L), cap=A, script_bytes=size, ops=ops, items=5 * r['h'] + r['G'] + 1,
                    first=lg(f), second=lg(s), bound=lg(f + s), share=share(r, A), draws=r['draws'], tries=lg(t),
-                   rtx5090_s=t / (RATES['rtx5090'] * ratio), m3_s=t / (RATES['m3'] * ratio))
+                   cpu_ratio=ratio, rtx5090_s=t / (RATES['rtx5090'] * ratio), m3_s=t / (RATES['m3'] * ratio))
         if shipped_tries is not None:
             row['shipped'] = name; row['fewer'] = 2 ** (shipped_tries - lg(t))
         out['levels'].append(row)
