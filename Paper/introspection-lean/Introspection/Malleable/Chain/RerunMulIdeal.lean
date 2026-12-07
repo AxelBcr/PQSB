@@ -16,7 +16,7 @@ import Introspection.Malleable.Chain.RerunMulBasic
     the draws of `H` and `xs` (`prEvent_bind_bind_swap`); for fixed `xs` apply
     `Program.key (lenB len) (encB enc) (decB dec) (fun k => hL (ent k)) (flat xs)
     (List.finRange _) (List.nodup_finRange _)` as in `Redraw.advantage_deployed_eq`
-    (`Chain/RedrawIdeal.lean`): the oracle becomes `tableB len enc dec (flat xs) ℓ g`
+    (`Legacy/RedrawPlain.lean`): the oracle becomes `tableB len enc dec (flat xs) ℓ g`
     by definition. Finally `allSecrets` is `flat <$> rounds secrets (T + 1)`
     (`map_eq_bind_pure_comp`, `bind_assoc`). -/
 namespace Introspection.Malleable.Chain

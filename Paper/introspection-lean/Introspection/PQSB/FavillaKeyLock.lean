@@ -34,6 +34,7 @@ import Introspection.PQSB.FavillaKey
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey
+  Introspection.Malleable.Chain.Derive
 open scoped ENNReal
 
 /-! ## The games -/

@@ -1,13 +1,14 @@
-import Introspection.Malleable.CommitRevealChainRedrawCap
+import Introspection.Malleable.Chain.Fresh
 
 /-! Hash chains with alias openings: definitions.
 
     The PQSB-legacy script accepts, for a list entry `e`, a second kind of opening:
     a value `Σ` with `SHA1(Σ) = C_e`, where `C_e` is the commitment of `e`
     (the scalar check of repetitions 1 to 3 can select a list commitment).
-    `Chain.Valid` does not contain this pair. This file adds it as an alias opening,
-    on a separate path that leaves `Chain.Valid`, `Chain.scheme` and every theorem
-    about them unchanged.
+    `Chain.Valid` does not contain this pair. This file adds it as an alias opening.
+    `Chain.Valid`, `Chain.scheme` and every theorem about them are unchanged: the plain
+    theorems of Proposition 1 and of the builder that draws the secrets again are the case
+    `Alias.none` (no entry has an alias) of the theorems with alias openings.
 
     * `Alias`: for each entry whether it has an alias (`has`), the point `enc e b`
       that the alias of `e` hashes for the value `b`, and how `dec e` reads the
@@ -29,25 +30,27 @@ import Introspection.Malleable.CommitRevealChainRedrawCap
     * `Fresh.decPA`, `Fresh.finVA`, `Fresh.decRobA`, `Fresh.badVA`: the robust
       decisive component, the verification program and the bad cells of
       `Chain/Fresh.lean`, for decisive components at depth `len e` too.
-    * `Redraw.deployedA`, `WinFullA`, `WinSelA`, `WinOneA`, `aliasPts`, `AliasHidT`:
-      the builder with secrets drawn again, for `schemeA`, and the event that the
-      alias point of the output is a chain point of a candidate that is not
-      selected (the alias analogue of `BadT`).
+    * `Alias.none`, `validA_none_iff`, `schemeA_none`, `aliasOK_none`: the trivial
+      instance, at which `ValidA` is `Valid`, `schemeA` is `scheme` and `AliasOK` holds.
+
+    The builder with secrets drawn again, for `schemeA` (`Redraw.deployedA`, `WinFullA`,
+    `WinSelA`, `WinOneA`, `aliasPts`, `AliasHidT`, `aliasHidT_none`), is defined in
+    `Chain/RedrawBasic.lean`.
 
     Files, in the order of the proof.
     * `AliasWins.lean`: `wins_impA`, a win is `AdvHit`, `VerHit`, `AliasVerHit` or
       `GuessHit`.
-    * `AliasFresh.lean`, `AliasFreshProb.lean`: the verification of the decisive opening,
-      alias included, reads at most `L` cells, and a redrawn cell is bad with probability
-      at most `L·F/|Y|`.
+    * `AliasFresh.lean`: the verification of the decisive opening, alias included, reads at
+      most `L` cells, and a redrawn cell is bad with probability at most `L·F/|Y|`.
     * `CommitRevealChainAlias.lean`: `verHitA_le`, `advantage_distinctA_le`,
       `advantage_distinctA_le_paper`, with the right sides of the plain theorems.
     * `AliasHidden.lean`, `AliasRestrict.lean`: the redraw machinery for the alias point
       (`aliasHidT_le`, `winSelA_of_winFullA`).
-    * `CommitRevealChainRedrawAlias.lean`: `advantage_redrawA_le`,
-      `advantage_redrawA_le_paper`, `advantage_redraw_capA_le_paper`.
-    * `PQSB/AliasLayout.lean`, `PQSB/AtRestScript.lean`: `legacyAlias`,
-      `legacy_aliasOK`, `PQSB.legacy_at_rest_script`.
+    * `CommitRevealChainRedraw.lean`, `CommitRevealChainRedrawCap.lean`:
+      `advantage_redrawA_le`, `advantage_redrawA_le_paper`,
+      `advantage_redraw_capA_le_paper`.
+    * `PQSB/AliasLayout.lean`, `PQSB/AtRest.lean`: `legacyAlias`, `legacy_aliasOK`,
+      `PQSB.legacy_at_rest_script`.
 
     Only the items of the script's reach that are 20 bytes long can be SHA1 digests: the
     list commitments `C_e` (this file), and the scalar commitments, whose openings are the
@@ -66,6 +69,14 @@ structure Alias (E : ℕ) (B D Y : Type) where
   enc : Fin E → B → D
   /-- How the alias of `e` reads the answer. -/
   dec : Fin E → Y → B
+
+/-- No entry has an alias: the trivial instance, at which the alias theorems are the plain
+    ones (`validA_none_iff`, `schemeA_none`, `aliasOK_none`). The maps are never read. -/
+def Alias.none {B D Y : Type} {E : ℕ} (enc : Fin E → ℕ → B → D) (dec : Fin E → ℕ → Y → B) :
+    Alias E B D Y where
+  has _ := false
+  enc e := enc e 0
+  dec e := dec e 0
 
 /-! ## The scheme with alias openings -/
 
@@ -93,6 +104,11 @@ instance [DecidableEq B] (H : D → Y) (p : Fin E → B) (n : Fin t → Sel E) (
 theorem valid_toA {H : D → Y} {p : Fin E → B} {n : Fin t → Sel E} {s : Fin t → B}
     (h : Valid len enc dec H p n s) : ValidA len enc dec al H p n s :=
   fun i => Or.inl (h i)
+
+/-- Without aliases, `ValidA` is `Valid`. -/
+theorem validA_none_iff {H : D → Y} {p : Fin E → B} {n : Fin t → Sel E} {s : Fin t → B} :
+    ValidA len enc dec (Alias.none enc dec) H p n s ↔ Valid len enc dec H p n s := by
+  simp [ValidA, AliasOpen, Alias.none, Valid]
 
 /-- `Chain.scheme` whose verification and variants also accept the alias openings. Keys,
     signing, the oracle and the allowed requests are those of `scheme`. -/
@@ -150,6 +166,15 @@ theorem wins_schemeA_of_wins {H : D → Y} {k : (Fin E → B) × (Fin E → B)}
     exact ⟨h1.1, valid_toA len enc dec al h1.2⟩
   · exact ⟨hver, hm.2⟩
 
+/-- Without aliases, `schemeA` is `scheme`. -/
+theorem schemeA_none :
+    schemeA len enc dec (Alias.none enc dec) secrets allowed adm ht =
+      scheme len enc dec secrets allowed adm ht := by
+  have hV : ∀ H p (n : Fin t → Sel E) s,
+      ValidA len enc dec (Alias.none enc dec) H p n s ↔ Valid len enc dec H p n s :=
+    fun _ _ _ _ => validA_none_iff len enc dec
+  simp only [schemeA, scheme, hV]
+
 end scheme
 
 /-! ## The events of the proof -/
@@ -172,6 +197,10 @@ structure AliasOK : Prop where
   dec_last : ∀ e, al.has e = true → al.dec e = dec e (len e - 1)
   prog : ∀ e, al.has e = true → ∀ b e' k b', k < len e' → al.enc e b = enc e' k b' →
     k = 0 ∧ dec e' k = al.dec e ∧ ¬ (e' = e ∧ k + 1 = len e)
+
+/-- Without aliases, `AliasOK` holds. -/
+theorem aliasOK_none : AliasOK len enc dec (Alias.none enc dec) :=
+  ⟨fun _ h => by simp [Alias.none] at h, fun _ h => by simp [Alias.none] at h⟩
 
 variable [DecidableEq B] [DecidableEq D] (secrets : ProbComp (Fin E → B))
   (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
@@ -245,156 +274,5 @@ abbrev badVA (a : Tree D Y (Sel E) B t) (y : D) (g : D → Y) : Prop :=
 end decisive
 
 end Fresh
-
-/-! ## Secrets drawn again, with alias openings -/
-
-namespace Redraw
-
-variable {A R B D Y : Type} {E T t L : ℕ} [SampleableType R]
-  (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D) (dec : Fin E → ℕ → Y → B)
-  (al : Alias E B D Y) (Dset : Finset B) [DecidableEq B]
-
-/-- `Redraw.deployed` with the alias openings: the builder that draws the secrets again,
-    with the verification and the variants of `schemeA`. -/
-noncomputable def deployedA (aux : ProbComp A) (f : A → Fin E → R → B)
-    (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
-    (adm : (Fin t → Sel E) → Bool) (ht : 0 < t) :
-    Scheme D Y ((Fin E → B) × (Fin E → B)) (Fin E → B) (Sel E) B t :=
-  { schemeA len enc dec al (oneShot aux f) allowed adm ht with
-    keygen := fun H => do
-      let x ← bigSecrets (T := T) aux f
-      return deployedKey len enc dec Dset H x }
-
-section events
-variable [DecidableEq D] (aux : ProbComp A) (f : A → Fin E → R → B)
-  (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
-  (adm : (Fin t → Sel E) → Bool) (ht : 0 < t)
-
-/-- The adversary wins against the deployed key in the ideal game, alias openings allowed. -/
-noncomputable def WinFullA (x : Fin (E * (T + 1)) → B) (ℓ : Fin (E * (T + 1)) → Fin L → Y)
-    (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
-  wins (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) (tableB len enc dec x ℓ g)
-    (deployedKey len enc dec Dset (tableB len enc dec x ℓ g) x) a
-
-/-- The adversary wins against the candidates selected by `J`, under `tableJ J`, alias
-    openings allowed. -/
-def WinSelA (J : Fin E → Fin (T + 1)) (x : Fin (E * (T + 1)) → B)
-    (ℓ : Fin (E * (T + 1)) → Fin L → Y) (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
-  wins (schemeA len enc dec al (oneShot aux f) allowed adm ht) (tableJ len enc dec J x ℓ g)
-    (pick x J, inpSel len enc dec J x ℓ g) a
-
-/-- The event of the ideal game of a key drawn once: a win with distinct commitments,
-    alias openings allowed. -/
-def WinOneA (x : Fin E → B) (ℓ : Fin E → Fin L → Y) (g : D → Y) (a : Tree D Y (Sel E) B t) :
-    Prop :=
-  wins (schemeA len enc dec al (oneShot aux f) allowed adm ht) (table len enc dec x ℓ g)
-      (x, pkOf len enc dec (table len enc dec x ℓ g) x) a ∧
-    Function.Injective (pkOf len enc dec (table len enc dec x ℓ g) x)
-
-/-- The points that the verification of the output `(n, s)` evaluates for its alias openings:
-    the alias point of each component at the depth of its commitment, for an entry that has an
-    alias. -/
-def aliasPts (n : Fin t → Sel E) (s : Fin t → B) : List D :=
-  (List.finRange t).filterMap fun c =>
-    if (n c).2 = len (n c).1 ∧ al.has (n c).1 = true then some (al.enc (n c).1 (s c)) else none
-
-/-- The run against `tableJ J` outputs an alias point that is a chain point, below the
-    commitment, of a candidate that `J` does not select. -/
-def AliasHidJ (J : Fin E → Fin (T + 1)) (x : Fin (E * (T + 1)) → B)
-    (ℓ : Fin (E * (T + 1)) → Fin L → Y) (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
-  ∃ n s τ, outcome len enc dec (oneShot aux f) allowed adm ht (pick x J) (pick ℓ J) g a =
-      some (n, s, τ) ∧ ∃ y ∈ aliasPts len al n s, Hidden len enc dec J x ℓ y
-
-/-- `AliasHidJ` for the selection made from the last chain values. -/
-noncomputable def AliasHidT (x : Fin (E * (T + 1)) → B) (ℓ : Fin (E * (T + 1)) → Fin L → Y)
-    (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
-  AliasHidJ len enc dec al aux f allowed adm ht (sel Dset (topsB len dec x ℓ)) x ℓ g a
-
-omit [DecidableEq D] [DecidableEq B] in
-theorem aliasPts_length (n : Fin t → Sel E) (s : Fin t → B) :
-    (aliasPts len al n s : List D).length ≤ t :=
-  (List.length_filterMap_le _ _).trans (by simp)
-
-omit [DecidableEq D] [DecidableEq B] in
-theorem mem_aliasPts {n : Fin t → Sel E} {s : Fin t → B} {y : D} :
-    y ∈ aliasPts len al n s ↔
-      ∃ c, (n c).2 = len (n c).1 ∧ al.has (n c).1 = true ∧ al.enc (n c).1 (s c) = y := by
-  unfold aliasPts
-  simp only [List.mem_filterMap, List.mem_finRange, true_and]
-  constructor
-  · rintro ⟨c, hc⟩
-    by_cases h : (n c).2 = len (n c).1 ∧ al.has (n c).1 = true
-    · simp only [h, and_self, ↓reduceIte, Option.some.injEq] at hc
-      exact ⟨c, h.1, h.2, hc⟩
-    · simp [h] at hc
-  · rintro ⟨c, h1, h2, h3⟩
-    exact ⟨c, by simp [h1, h2, h3]⟩
-
-omit [DecidableEq D] in
-/-- The deployed scheme with alias openings runs as the chain scheme. -/
-theorem run_deployedA (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t)
-    (τ : Requests (Sel E) B t) :
-    run (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) H k a τ =
-      run (scheme len enc dec (oneShot aux f) allowed adm ht) H k a τ := by
-  induction a generalizing τ with
-  | done n s => rfl
-  | query y next ih => simp only [run]; exact ih _ _
-  | request i n next ih =>
-    simp only [run]
-    rw [ih]
-    rfl
-
-omit [DecidableEq D] in
-/-- The deployed scheme with alias openings wins as `schemeA`. -/
-theorem wins_deployedA (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t) :
-    wins (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) H k a =
-      wins (schemeA len enc dec al (oneShot aux f) allowed adm ht) H k a := by
-  simp only [wins, run_deployedA, run_schemeA]
-  rfl
-
-variable [Fintype D] [SampleableType Y]
-
-/-- The alias openings only help the adversary: the advantage against `deployed` is at most
-    the advantage against `deployedA`. So the bounds for `deployedA` imply the plain ones. -/
-theorem advantage_deployed_le_deployedA (adv : Adversary D Y (Fin E → B) (Sel E) B t) :
-    advantage (deployed (T := T) len enc dec Dset aux f allowed adm ht) adv ≤
-      advantage (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) adv := by
-  have hk : ∀ H : D → Y, (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).keygen H =
-      (deployed (T := T) len enc dec Dset aux f allowed adm ht).keygen H := fun _ => rfl
-  have hpk : ∀ k : (Fin E → B) × (Fin E → B),
-      (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).pk k =
-        (deployed (T := T) len enc dec Dset aux f allowed adm ht).pk k := fun _ => rfl
-  simp only [advantage, experiment, hk, hpk]
-  refine prEvent_mono _ _ _ fun w hw => ?_
-  have hw' : wins (scheme len enc dec (oneShot aux f) allowed adm ht) w.1 w.2.1 w.2.2 := by
-    rw [← wins_deployed (T := T) len enc dec Dset aux f allowed adm ht]
-    exact hw
-  rw [wins_deployedA]
-  exact wins_schemeA_of_wins len enc dec al (oneShot aux f) allowed adm ht hw'
-
-/-- The game of Definition 4 against the deployed builder, alias openings allowed, is the
-    ideal game of all candidates. -/
-theorem advantage_deployedA_eq (hL : ∀ e, len e ≤ L)
-    (adv : Adversary D Y (Fin E → B) (Sel E) B t) :
-    advantage (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) adv =
-      Pr{let w ← bigGame (T := T) (L := L) aux f adv (inpDep len enc dec Dset)}[
-        WinFullA len enc dec al Dset aux f allowed adm ht w.1 w.2.1 w.2.2.1 w.2.2.2] := by
-  have hk : ∀ H : D → Y,
-      (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).keygen H =
-      (do let x ← bigSecrets (T := T) aux f; return deployedKey len enc dec Dset H x) :=
-    fun _ => rfl
-  have hpk : ∀ k : (Fin E → B) × (Fin E → B),
-      (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).pk k = k.2 := fun _ => rfl
-  simp only [advantage, experiment, bigGame, hk, hpk, prEvent_norm]
-  rw [prEvent_bind_bind_swap]
-  refine CommitReveal.prEvent_bind_congr' _ _ _ fun x => ?_
-  exact Program.key (lenB len) (encB enc) (decB dec) (fun k => hL (ent k)) x
-    (List.finRange _) (List.nodup_finRange _) (fun H =>
-      (fun a => wins (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) H
-        (deployedKey len enc dec Dset H x) a) <$> adv (deployedKey len enc dec Dset H x).2)
-
-end events
-
-end Redraw
 
 end Introspection.Malleable.Chain

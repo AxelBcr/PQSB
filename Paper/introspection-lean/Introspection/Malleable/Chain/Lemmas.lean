@@ -14,17 +14,17 @@ import Introspection.Script.Prob
       rows (was private in `RedrawExhaust.lean` and in the file merged into it).
     * `prEvent_last_le`: a row read at its last link lands in a small set (same two files).
     * `prEvent_bind_le_add`: a sum bound survives a common draw (was private in
-      `CommitRevealChainRedrawCap.lean` and `CommitRevealChainRedrawAlias.lean`).
+      `CommitRevealChainRedrawCap.lean` and `CommitRevealChainRedraw`).
     * `queries_length`: a run queries at most as many points as its tree allows (was private
-      in `KdfHit`, `FavHit`, `RedrawHidden`, `RerunMulHidden`; public in `FavKeyHit`).
+      in `KdfDerive`, `FavHit`, `RedrawHidden`, `RerunMulHidden`; public in `DeriveHit`).
     * `late_hit`: a guess at a value drawn after a short list of points (was private in
       `RedrawHidden`, `RerunMulHidden`, `AliasHidden`).
     * `map_update_of_not_mem`, `prEvent_overlay_items`: a uniform table is a uniform table with
       independent uniform values written at the points `p j` of the items `j` of a list (was
-      private in `FavSwap`; public in `FavKeySwap`; `KdfBasic` has the case `p = kdfPt s`).
+      private in `FavSwap`; public in `DeriveSwap`; `KdfBasic` has the case `p = kdfPt s`).
     * `prEvent_pt_le`, `prEvent_pt_mem_le`: a point (a list of points) meets the points of a
       seed with probability at most `κ` (`length * κ`) (was private in `FavHit`, public in
-      `FavKeyHit`; `KdfHit` has the case `pt = kdfPt`).
+      `DeriveHit`; `KdfDerive` has the case `pt = kdfPt`).
 
     The bodies are the former private ones, except that `prEvent_rows_le` uses
     `Script.prEvent_bind_le_const_mul` (of the authors' `Script/Prob.lean`) in place of the
@@ -115,7 +115,7 @@ theorem prEvent_last_le (hlen : ∀ e, 1 ≤ len e) (F : ℕ)
 
 end last
 
-/-! ## Runs and guesses (from `FavKeyHit.lean:26-43`, `RedrawHidden.lean:33-84`) -/
+/-! ## Runs and guesses (from `DeriveHit.lean:26-43`, `RedrawHidden.lean:33-84`) -/
 
 /-- A run queries at most as many points as the tree allows. -/
 theorem queries_length {X V K P N S : Type} {t : ℕ} (sch : Scheme X V K P N S t)
@@ -161,7 +161,7 @@ theorem late_hit {D U β : Type} (mu : ProbComp U) (A : U → ProbComp β) (A0 :
   · exact (CommitReveal.prEvent_bind_le _ _ fun u _ =>
       (prEvent_eq_zero_of_forall_not _ _ fun a h => hG (hP u a h).1).le).trans zero_le
 
-/-! ## Points of a seed (from `FavKeyHit.lean:45-68`) -/
+/-! ## Points of a seed (from `DeriveHit.lean:45-68`) -/
 
 section seed
 variable {S J D : Type} (seed : ProbComp S) (pt : S → J → D)
@@ -191,7 +191,7 @@ theorem prEvent_pt_mem_le (hpt : Function.Injective (Function.uncurry pt))
 
 end seed
 
-/-! ## Items written into a uniform table (from `FavKeySwap.lean:64-90`) -/
+/-! ## Items written into a uniform table (from `DeriveSwap.lean:64-90`) -/
 
 section overlay
 variable {J D Y : Type} (p : J → D)
@@ -228,7 +228,7 @@ end overlay
 /-! ## Sums of two continuations -/
 
 /-- A bound by a sum of two continuations survives a common draw (was private in
-    `CommitRevealChainRedrawCap.lean` and `CommitRevealChainRedrawAlias.lean`; the case `Γ = 1`,
+    `CommitRevealChainRedrawCap.lean` and `CommitRevealChainRedraw`; the case `Γ = 1`,
     `ε = 0` of `Script.prEvent_bind_le_combo`). -/
 theorem prEvent_bind_le_add {α : Type} (mx : ProbComp α) (g h k : α → ProbComp Prop)
     (hle : ∀ a, prEvent (g a) ≤ prEvent (h a) + prEvent (k a)) :

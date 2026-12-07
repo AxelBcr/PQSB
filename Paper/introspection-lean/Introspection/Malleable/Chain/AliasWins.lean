@@ -2,7 +2,7 @@ import Introspection.Malleable.Chain.AliasBasic
 
 /-! Hash chains with alias openings: a win is one of four events.
 
-    `wins_impA` is `wins_imp` (`CommitRevealChain.lean`) for `schemeA`. With distinct
+    `wins_impA` is `wins_imp` (`Chain/Wins.lean`) for `schemeA`. With distinct
     chain values, a win against `schemeA` is `AdvHit`, `VerHit`, `AliasVerHit` or
     `GuessHit`. The first component `i₀` of the output whose opening does not follow
     from the replies is valid, so it is a regular opening or an alias opening.

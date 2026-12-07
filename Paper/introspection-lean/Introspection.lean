@@ -14,13 +14,13 @@ import Introspection.Malleable.CommitRevealChainRedraw
 import Introspection.Malleable.CommitRevealChainRedrawCap
 import Introspection.Malleable.CommitRevealChainRerun
 import Introspection.Legacy.RerunAdditive
+import Introspection.Legacy.RedrawPlain
+import Introspection.Legacy.KdfTable
 import Introspection.Malleable.CommitRevealChainKdf
 import Introspection.PQSB.AtRest
 import Introspection.PQSB.Numeric
 import Introspection.Legacy.FavillaFirst.AtRest
 import Introspection.Malleable.CommitRevealChainAlias
-import Introspection.Malleable.CommitRevealChainRedrawAlias
-import Introspection.PQSB.AtRestScript
 import Introspection.PQSB.AtRestReal
 import Introspection.PQSB.ScriptBasic
 import Introspection.PQSB.ScriptLock

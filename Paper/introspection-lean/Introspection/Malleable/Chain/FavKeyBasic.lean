@@ -1,4 +1,5 @@
 import Introspection.Malleable.Chain.FavBasic
+import Introspection.Malleable.Chain.DeriveBasic
 
 /-! The Favilla KEY as its code derives a vault (`pqv_derive` in `g0/src/pqv.c` of
     favilla-key): definitions, and the facts shared by the proof files. The earlier model
@@ -22,27 +23,28 @@ import Introspection.Malleable.Chain.FavBasic
     when `ok` holds and the commitments are pairwise distinct (`Vault.made`), and an error
     otherwise; it never derives again.
 
-    Games. A vault is a key of `coreScheme`: the chain scheme on its chain key `Vault.key`. The
-    adversary receives the commitments and `leak v` of the vault (`experimentLeak`).
-    `advantageMade` is the probability that it wins and the KEY returns the vault (the joint
-    event; when the KEY returns an error the game is lost, whatever the adversary received);
-    `advantageGivenMade` divides it by the probability `madeProb` that the KEY returns the
-    vault: `Pr[win | made]`.
+    Games. A vault is a key of `Derive.coreScheme`: the chain scheme on its chain key
+    `Vault.key`. The adversary receives the commitments and `leak v` of the vault
+    (`experimentLeak`). `advantageMade` is the probability that it wins and the KEY returns the
+    vault (the joint event; when the KEY returns an error the game is lost, whatever the
+    adversary received); `advantageGivenMade` divides it by the probability `madeProb` that the
+    KEY returns the vault: `Pr[win | made]`.
 
-    KDF steps, generic in the key type `Kt`. `realGen seed pt K` draws `s ← seed` and returns
-    `K (fun j => H (pt s j)) H`; `idealGen K` returns `K u H` for independent uniform values `u`.
-    The two games differ only when the adversary queries a point `pt s j` of the drawn seed
-    (`SwapHit` in `swapGame`). The KEY is three such steps (`keyGen_eq`, `idealGen_seed`,
-    `idealGen_root`); the last ideal one draws uniform item values (`idealGen vaultOf`). A
-    uniform draw of the item values is a uniform draw of the other values and an independent
-    uniform draw of the scalar values (`prEvent_draw_item`).
+    KDF steps (`Chain/DeriveBasic.lean`, generic in the key type `Kt`). `Derive.realGen seed pt
+    K` draws `s ← seed` and returns `K (fun j => H (pt s j)) H`; `Derive.idealGen K` returns
+    `K u H` for independent uniform values `u`. The two games differ only when the adversary
+    queries a point `pt s j` of the drawn seed (`Derive.SwapHit` in `Derive.swapGame`). The KEY
+    is three such steps (`keyGen_eq`, `idealGen_seed`, `idealGen_root`); the last ideal one
+    draws uniform item values (`Derive.idealGen vaultOf`). A uniform draw of the item values is
+    a uniform draw of the other values and an independent uniform draw of the scalar values
+    (`prEvent_draw_item`).
 
     Offsets (`offGen`): uniform other values `w`, independent uniform offsets `o`, and
     `offVault w o`.
 
     Proof plan of the main theorems (`PQSB/FavillaKey.lean`).
-    * `FavKeySwap`: one KDF step (`swap_le`), and the same for an event of the key alone
-      (`keyEvent_eq`). `FavKeyHit`: `Pr[SwapHit] ≤ Q·κ` (`hit_le`).
+    * `DeriveSwap`: one KDF step (`Derive.swap_le`), and the same for an event of the key alone
+      (`Derive.keyEvent_eq`). `DeriveHit`: `Pr[SwapHit] ≤ Q·κ` (`Derive.hit_le`).
     * `FavKeySample`: when the decoding is `Symmetric` (a permutation of the tries exchanges any
       two decoded values), an event of the vault that implies `ok` has, under `idealGen vaultOf`,
       at most its probability under `offGen` (`ideal_le`): given that every entry has a value,
@@ -55,107 +57,7 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace FavKey
-open Fav
-
-/-! ## Keys with more than a chain key -/
-
-section core
-variable {Kt B D Y : Type} {E t : ℕ} (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D)
-  (dec : Fin E → ℕ → Y → B) [DecidableEq B] (secrets : ProbComp (Fin E → B))
-  (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
-  (adm : (Fin t → Sel E) → Bool) (ht : 0 < t)
-
-/-- The chain scheme for keys `k : Kt` that carry more than a chain key: the key generation is
-    `kg`, the commitments are those of the chain key `core k`, and signing, verification and the
-    variants are those of `Chain.scheme` on `core k`. Its distribution `secrets` is never
-    read. -/
-def coreScheme (core : Kt → (Fin E → B) × (Fin E → B)) (kg : (D → Y) → ProbComp Kt) :
-    Scheme D Y Kt (Fin E → B) (Sel E) B t where
-  keygen := kg
-  pk k := (core k).2
-  sign H k := (Chain.scheme len enc dec secrets allowed adm ht).sign H (core k)
-  allowed := allowed
-  verify := (Chain.scheme len enc dec secrets allowed adm ht).verify
-  mall := (Chain.scheme len enc dec secrets allowed adm ht).mall
-  mall_mono := (Chain.scheme len enc dec secrets allowed adm ht).mall_mono
-  mall_empty := (Chain.scheme len enc dec secrets allowed adm ht).mall_empty
-  mall_self H k n h := (Chain.scheme len enc dec secrets allowed adm ht).mall_self H (core k) n h
-
-@[simp] theorem coreScheme_keygen (core : Kt → (Fin E → B) × (Fin E → B))
-    (kg : (D → Y) → ProbComp Kt) :
-    (coreScheme len enc dec secrets allowed adm ht core kg).keygen = kg := rfl
-
-@[simp] theorem coreScheme_pk (core : Kt → (Fin E → B) × (Fin E → B))
-    (kg : (D → Y) → ProbComp Kt) (k : Kt) :
-    (coreScheme len enc dec secrets allowed adm ht core kg).pk k = (core k).2 := rfl
-
-/-- The scheme runs as the chain scheme on the chain key. -/
-theorem run_coreScheme (core : Kt → (Fin E → B) × (Fin E → B)) (kg : (D → Y) → ProbComp Kt)
-    (secrets' : ProbComp (Fin E → B)) (H : D → Y) (k : Kt) (a : Tree D Y (Sel E) B t)
-    (τ : Requests (Sel E) B t) :
-    run (coreScheme len enc dec secrets allowed adm ht core kg) H k a τ =
-      run (Chain.scheme len enc dec secrets' allowed adm ht) H (core k) a τ := by
-  induction a generalizing τ with
-  | done n s => rfl
-  | query y next ih => simp only [run]; exact ih _ _
-  | request i n next ih =>
-    simp only [run]
-    rw [ih]
-    rfl
-
-/-- A win against the scheme is a win against the chain scheme on the chain key. -/
-theorem wins_coreScheme (core : Kt → (Fin E → B) × (Fin E → B)) (kg : (D → Y) → ProbComp Kt)
-    (secrets' : ProbComp (Fin E → B)) (H : D → Y) (k : Kt) (a : Tree D Y (Sel E) B t) :
-    wins (coreScheme len enc dec secrets allowed adm ht core kg) H k a ↔
-      wins (Chain.scheme len enc dec secrets' allowed adm ht) H (core k) a := by
-  unfold wins
-  rw [run_coreScheme len enc dec secrets allowed adm ht core kg secrets']
-  rfl
-
-end core
-
-/-! ## KDF steps for keys of any type -/
-
-section keygen
-variable {S J Kt Λ B D Y : Type} {E t : ℕ}
-
-/-- Key generation that reads the oracle at the points `pt s j` of a seed `s ← seed`. -/
-def realGen (seed : ProbComp S) (pt : S → J → D) (K : (J → Y) → (D → Y) → Kt) (H : D → Y) :
-    ProbComp Kt := do
-  let s ← seed
-  return K (fun j => H (pt s j)) H
-
-/-- `realGen` with independent uniform values in place of the answers `H (pt s j)`. -/
-noncomputable def idealGen [Fintype J] [SampleableType Y] (K : (J → Y) → (D → Y) → Kt)
-    (H : D → Y) : ProbComp Kt := do
-  let u ← draw J Y
-  return K u H
-
-/-- The game after a KDF step: the seed, the oracle, uniform values `u`, and the tree that the
-    adversary draws from the commitments of the chain key `core (K u H)` and the leak of the key
-    `K u H`. Only `SwapHit` reads the seed. -/
-noncomputable def swapGame [Fintype D] [DecidableEq D] [Fintype J] [SampleableType Y]
-    (seed : ProbComp S) (K : (J → Y) → (D → Y) → Kt) (core : Kt → (Fin E → B) × (Fin E → B))
-    (leak : Kt → Λ) (adv : Adversary D Y ((Fin E → B) × Λ) (Sel E) B t) :
-    ProbComp (S × (D → Y) × (J → Y) × Tree D Y (Sel E) B t) := do
-  let s ← seed
-  let H ← $ᵗ (D → Y)
-  let u ← draw J Y
-  let a ← adv ((core (K u H)).2, leak (K u H))
-  return (s, H, u, a)
-
-/-- The adversary queries the point `pt s j` of some item under the seed `s`, in the run
-    against the oracle `H` and the chain key `core (K u H)`. -/
-def SwapHit [DecidableEq B] (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D)
-    (dec : Fin E → ℕ → Y → B) (secrets : ProbComp (Fin E → B))
-    (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
-    (adm : (Fin t → Sel E) → Bool) (ht : 0 < t) (core : Kt → (Fin E → B) × (Fin E → B))
-    (pt : S → J → D) (K : (J → Y) → (D → Y) → Kt) (s : S) (H : D → Y) (u : J → Y)
-    (a : Tree D Y (Sel E) B t) : Prop :=
-  ∃ j, pt s j ∈ queries (Chain.scheme len enc dec secrets allowed adm ht) H (core (K u H)) a
-    Requests.empty
-
-end keygen
+open Fav Derive
 
 /-! ## The vault and the games -/
 

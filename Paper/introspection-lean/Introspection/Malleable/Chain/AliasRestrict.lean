@@ -1,8 +1,8 @@
-import Introspection.Malleable.Chain.AliasBasic
+import Introspection.Malleable.Chain.RedrawRestrict
 
 /-! Secrets drawn again, with alias openings: from all candidates to the selected ones.
 
-    `winSelA_of_winFullA` is `winSel_of_winFull` (`Chain/RedrawRestrict.lean`) for
+    `winSelA_of_winFullA` is `winSel_of_winFull` (`Legacy/RedrawPlain.lean`) for
     `schemeA`: with distinct chain values of the candidates below the commitments, a win
     against the deployed key under `tableB` is a win against the selected candidates under
     `tableJ J`, unless the run against `tableJ J` or the verification of its output reads a

@@ -17,24 +17,26 @@ import Introspection.Malleable.Chain.Lemmas
     the variants are those of `Chain.scheme`.
 
     The KDF step replaces the derived secrets by `derive i (u i)` for independent uniform
-    answers `u` (`uSecrets`): `kdfTable s u H` is the oracle `H` with `u i` written at the
-    point `kdfPt s i`, a uniform table when `u` and `H` are (`prEvent_kdfTable`), and it
-    agrees with `H` on every chain point (`walk_kdfTable`). The two games differ only when
-    the adversary queries a KDF point of the drawn seed (`KdfHit`, in `kdfGame`).
+    answers `u` (`uSecrets`). The two games differ only when the adversary queries a KDF point
+    of the drawn seed (`KdfHit`, in `kdfGame`). This is seed derivation (`Chain/Derive*.lean`)
+    for the key type `(Fin E → B) × (Fin E → B)` and the items `Fin E`; the step is an instance
+    of `Derive.swap_le` and `Derive.hit_le` (`Chain/KdfDerive.lean`). The oracle table of the
+    first proof of the step (`kdfTable`, `prEvent_kdfTable`, `walk_kdfTable`, ...) is in
+    `Legacy/KdfTable.lean`.
 
     Leak step. The secrets after the KDF step are written as a mixture: a leak value
     `l ← Lam`, then secrets `x ← G l` with `lam x = l`. `splitSecrets join l` is the
     instance in which secret `i` is `join i (l i) (r i)` for an independent uniform
     remainder `r i`.
 
-    Facts shared by the proof files: `wins_kdfScheme` and `wins_scheme_secrets` (wins do
-    not depend on key generation), `kdfTable_kdfPt`, `kdfTable_of_ne`, `walk_kdfTable`,
-    `pkOf_kdfTable`, `prEvent_kdfTable`, `mem_support_splitSecrets`.
+    Facts shared by the proof files: `wins_scheme_secrets` (wins do not depend on the
+    distribution of the secrets), `mem_support_splitSecrets`.
 
     Proof plan of the main theorems (`CommitRevealChainKdf.lean`).
-    * `KdfSwap`: the game against `kdfScheme` is at most the leak game against
-      `Chain.scheme` with the secrets `uSecrets derive`, plus `Pr[KdfHit]` in `kdfGame`.
-    * `KdfHit`: `Pr[KdfHit] ≤ Q·κ`, since each query fixes at most one seed.
+    * `KdfDerive`: the game against `kdfScheme` is at most the leak game against
+      `Chain.scheme` with the secrets `uSecrets derive`, plus `Pr[KdfHit]` in `kdfGame`
+      (`Kdf.swap_le`), and `Pr[KdfHit] ≤ Q·κ`, since each query fixes at most one seed
+      (`Kdf.kdfHit_le`).
     * `KdfLeak`: a bound that holds for the secrets `G l` against the adversary
       `fun p => adv (p, l)`, for every leak value `l`, holds for the leak game.
     * `KdfSplit`: uniform answers split by an equivalence `Y ≃ A × R` are the mixture of
@@ -119,19 +121,6 @@ noncomputable def kdfScheme : Scheme D Y ((Fin E → B) × (Fin E → B)) (Fin E
       let x := secretsOf derive fun i => H (kdfPt s i)
       return (x, pkOf len enc dec H x) }
 
-/-- The scheme with derived secrets runs as the chain scheme. -/
-theorem run_kdfScheme (secrets : ProbComp (Fin E → B)) (H : D → Y)
-    (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t) (τ : Requests (Sel E) B t) :
-    run (kdfScheme len enc dec kdfPt seed derive allowed adm ht) H k a τ =
-      run (Chain.scheme len enc dec secrets allowed adm ht) H k a τ := by
-  induction a generalizing τ with
-  | done n s => rfl
-  | query y next ih => simp only [run]; exact ih _ _
-  | request i n next ih =>
-    simp only [run]
-    rw [ih]
-    rfl
-
 omit [SampleableType Y] in
 /-- The chain scheme runs in the same way for any distribution of the secrets. -/
 theorem run_scheme_secrets (secrets secrets' : ProbComp (Fin E → B)) (H : D → Y)
@@ -146,15 +135,6 @@ theorem run_scheme_secrets (secrets secrets' : ProbComp (Fin E → B)) (H : D �
     rw [ih]
     rfl
 
-/-- A win against the scheme with derived secrets is a win against the chain scheme. -/
-theorem wins_kdfScheme (secrets : ProbComp (Fin E → B)) (H : D → Y)
-    (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t) :
-    wins (kdfScheme len enc dec kdfPt seed derive allowed adm ht) H k a ↔
-      wins (Chain.scheme len enc dec secrets allowed adm ht) H k a := by
-  unfold wins
-  rw [run_kdfScheme len enc dec kdfPt seed derive allowed adm ht secrets]
-  rfl
-
 omit [SampleableType Y] in
 /-- Wins against the chain scheme do not depend on the distribution of the secrets. -/
 theorem wins_scheme_secrets (secrets secrets' : ProbComp (Fin E → B)) (H : D → Y)
@@ -166,84 +146,6 @@ theorem wins_scheme_secrets (secrets secrets' : ProbComp (Fin E → B)) (H : D �
   rfl
 
 end scheme
-
-/-! ## The oracle with the KDF answers written in -/
-
-section table
-variable [DecidableEq D] (kdfPt : S → Fin E → D)
-
-/-- The oracle `H` with the answer `u i` written at the KDF point `kdfPt s i` of each
-    entry `i`. -/
-def kdfTable (s : S) (u : Fin E → Y) (H : D → Y) : D → Y :=
-  Program.overlay ((List.finRange E).map fun i => (kdfPt s i, u i)) H
-
-/-- At a KDF point of the seed, `kdfTable` answers with its value. -/
-theorem kdfTable_kdfPt {s : S} (hs : Function.Injective (kdfPt s)) (u : Fin E → Y)
-    (H : D → Y) (i : Fin E) : kdfTable kdfPt s u H (kdfPt s i) = u i := by
-  have hl : ((List.finRange E).map fun j => (kdfPt s j, u j)).lookup (kdfPt s i) = some (u i) := by
-    refine lookup_eq_some_of_unique (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩) ?_
-    intro q hq hq1
-    obtain ⟨j, _, rfl⟩ := List.mem_map.mp hq
-    obtain rfl := hs hq1
-    rfl
-  simp [kdfTable, Program.overlay, hl]
-
-/-- Off the KDF points of the seed, `kdfTable` is the oracle. -/
-theorem kdfTable_of_ne {s : S} (u : Fin E → Y) (H : D → Y) {y : D}
-    (hy : ∀ i, kdfPt s i ≠ y) : kdfTable kdfPt s u H y = H y := by
-  have hl : ((List.finRange E).map fun i => (kdfPt s i, u i)).lookup y = none := by
-    rw [List.lookup_eq_none_iff]
-    intro p hp
-    obtain ⟨i, _, rfl⟩ := List.mem_map.mp hp
-    simp only [bne_iff_ne, ne_eq]
-    exact fun h => hy i h.symm
-  simp [kdfTable, Program.overlay, hl]
-
-variable {enc : Fin E → ℕ → B → D} (dec : Fin E → ℕ → Y → B)
-
-/-- A walk never reads a KDF point, so it is the same under `kdfTable`. -/
-theorem walk_kdfTable (hsep : ∀ s i e k b, kdfPt s i ≠ enc e k b) (s : S) (u : Fin E → Y)
-    (H : D → Y) (e : Fin E) (d j : ℕ) (b : B) :
-    walk enc dec (kdfTable kdfPt s u H) e d j b = walk enc dec H e d j b := by
-  induction j with
-  | zero => rfl
-  | succ j ih =>
-    rw [walk_succ, walk_succ, ih, kdfTable_of_ne kdfPt u H fun i => hsep s i _ _ _]
-
-/-- The commitments are the same under `kdfTable`. -/
-theorem pkOf_kdfTable (len : Fin E → ℕ) (hsep : ∀ s i e k b, kdfPt s i ≠ enc e k b) (s : S)
-    (u : Fin E → Y) (H : D → Y) (x : Fin E → B) :
-    pkOf len enc dec (kdfTable kdfPt s u H) x = pkOf len enc dec H x :=
-  funext fun e => walk_kdfTable kdfPt dec hsep s u H e 0 (len e) (x e)
-
-variable [Fintype D] [SampleableType Y]
-
-/-- A uniform table is a uniform table with independent uniform answers written at the
-    KDF points of the entries of `es` (no repeats). -/
-theorem prEvent_overlay_kdf (s : S) :
-    ∀ es : List (Fin E), es.Nodup → ∀ f : (D → Y) → ProbComp Prop,
-      prEvent ($ᵗ (D → Y) >>= f) =
-        prEvent ($ᵗ (Fin E → Y) >>= fun u => $ᵗ (D → Y) >>= fun H =>
-          f (Program.overlay (es.map fun i => (kdfPt s i, u i)) H))
-  | [], _, f => by
-    simp only [List.map_nil, Program.overlay_nil]
-    exact (OracleComp.prEvent_bind_const _ _).symm
-  | i :: es, hnd, f => by
-    rw [List.nodup_cons] at hnd
-    simp only [List.map_cons, Program.overlay_cons]
-    rw [Program.resample_fin i]
-    simp only [Function.update_self, Lemmas.map_update_of_not_mem (kdfPt s) hnd.1]
-    rw [CommitReveal.prEvent_resample (kdfPt s i) f]
-    exact CommitReveal.prEvent_bind_congr' _ _ _ fun v =>
-      prEvent_overlay_kdf s es hnd.2 fun G => f (Function.update G (kdfPt s i) v)
-
-/-- A uniform oracle is `kdfTable s u H` for independent uniform `u` and `H`. -/
-theorem prEvent_kdfTable (s : S) (f : (D → Y) → ProbComp Prop) :
-    prEvent ($ᵗ (D → Y) >>= f) =
-      prEvent ($ᵗ (Fin E → Y) >>= fun u => $ᵗ (D → Y) >>= fun H => f (kdfTable kdfPt s u H)) :=
-  prEvent_overlay_kdf kdfPt s (List.finRange E) (List.nodup_finRange E) f
-
-end table
 
 /-! ## The game after the KDF step -/
 

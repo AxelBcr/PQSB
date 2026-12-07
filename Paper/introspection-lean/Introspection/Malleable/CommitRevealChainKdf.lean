@@ -1,5 +1,4 @@
-import Introspection.Malleable.Chain.KdfSwap
-import Introspection.Malleable.Chain.KdfHit
+import Introspection.Malleable.Chain.KdfDerive
 import Introspection.Malleable.Chain.KdfLeak
 import Introspection.Malleable.Chain.KdfSplit
 
@@ -37,15 +36,15 @@ import Introspection.Malleable.Chain.KdfSplit
     of `k` bits gives `κ = 2^-k`, and the term `Q·2^-k` caps the security of coins at
     rest at `k` bits (128 for 12 recovery words, 256 for 24).
 
-    Proof. The KDF step (`Kdf.swap_le`): under a uniform oracle, the answers at the KDF
-    points of the seed are uniform and independent of the rest of the oracle
-    (`Kdf.prEvent_kdfTable`). Signing, verification and the commitments never read a KDF
-    point, so the game is the game with the secrets `uSecrets derive` unless the adversary
-    queries a KDF point of the seed (`KdfHit`). Each query is a KDF point of at most one
-    seed, and the seed is independent of the rest of that game: `Pr[KdfHit] ≤ Q·κ`
-    (`Kdf.kdfHit_le`). The leak step (`Kdf.leak_le`): given the leak value `l`, the
-    adversary is `fun p => adv (p, l)` against the secrets `G l`, and the bound of
-    `advantage_le_typed` (or `advantage_distinct_le`) for `G l` does not depend on `l`
+    Proof. The KDF step (`Kdf.swap_le`, an instance of `Derive.swap_le`): under a uniform
+    oracle, the answers at the KDF points of the seed are uniform and independent of the rest
+    of the oracle (`Derive.prEvent_swapTable`). Signing, verification and the commitments never
+    read a KDF point, so the game is the game with the secrets `uSecrets derive` unless the
+    adversary queries a KDF point of the seed (`KdfHit`). Each query is a KDF point of at most
+    one seed, and the seed is independent of the rest of that game: `Pr[KdfHit] ≤ Q·κ`
+    (`Kdf.kdfHit_le`, an instance of `Derive.hit_le`). The leak step (`Kdf.leak_le`): given the
+    leak value `l`, the adversary is `fun p => adv (p, l)` against the secrets `G l`, and the
+    bound of `advantage_le_typed` (or `advantage_distinct_le`) for `G l` does not depend on `l`
     once `Pr[two secrets of G l coincide] ≤ (E choose 2)·ε`
     (`CommitReveal.not_injective_le`). -/
 namespace Introspection.Malleable.Chain

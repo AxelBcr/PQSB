@@ -1,24 +1,27 @@
-import Introspection.Malleable.Chain.FavKeyBasic
+import Introspection.Malleable.Chain.DeriveBasic
 import Introspection.Malleable.Chain.Lemmas
 
-/-! The Favilla KEY: one KDF step, for keys of any type `Kt` (the proof of `Fav.swap_le`,
-    `Legacy/FavillaFirst/Step.lean`, whose statements fix the key to a chain key).
+/-! Seed derivation: one KDF step, for keys of any type `Kt` (`Chain/DeriveBasic.lean`). The
+    proof of `Fav.swap_le` (`Legacy/FavillaFirst/Step.lean`), whose statements fix the key to a
+    chain key, and the proof that `Kdf.swap_le` had before it became an instance (its oracle
+    table is in `Legacy/KdfTable.lean`).
 
     * `swap_le`: a win with a key in `P` in the leak game against `realGen seed pt K` has at most
       the probability of a win with a key in `P` in the leak game against `idealGen K`, plus the
-      probability of `SwapHit` in `swapGame`.
+      probability of `SwapHit` in `swapGame`. Instances: `Kdf.swap_le` (`Chain/KdfDerive.lean`)
+      and the three steps of the Favilla KEY (`PQSB/FavillaKey.lean`).
     * `keyEvent_eq`: an event of the key alone has the same probability under the two key
       generations.
 
-    Proof. As `Fav.swap_le` and `Fav.keyEvent_eq`: `swapTable (pt s) u H` is `H` with `u j`
-    written at `pt s j`, a uniform oracle when `u` and `H` are (`prEvent_swapTable`); the key
-    under it is `K u H` (`key_swapTable`, from `ReadsOff`); without `SwapHit` the oracles agree
-    on the queries of the run and on every chain point (`wins_swapTable`). -/
+    Proof. `swapTable (pt s) u H` is `H` with `u j` written at `pt s j`, a uniform oracle when
+    `u` and `H` are (`prEvent_swapTable`); the key under it is `K u H` (`key_swapTable`, from
+    `ReadsOff`); without `SwapHit` the oracles agree on the queries of the run and on every
+    chain point (`wins_swapTable`). -/
 namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace FavKey
+namespace Derive
 open Fav
 
 variable {S J Kt Λ B D Y : Type} {E t : ℕ}
@@ -173,6 +176,6 @@ theorem keyEvent_eq (hpt : ∀ s, Function.Injective (pt s)) (K : (J → Y) → 
   simp only [key_swapTable pt hpt K hK s, prEvent_norm] at h
   rw [h, prEvent_bind_map_swap]
 
-end FavKey
+end Derive
 
 end Introspection.Malleable.Chain

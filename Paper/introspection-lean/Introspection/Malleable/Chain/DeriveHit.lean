@@ -1,11 +1,13 @@
-import Introspection.Malleable.Chain.FavKeyBasic
+import Introspection.Malleable.Chain.DeriveBasic
 import Introspection.Malleable.Chain.Lemmas
 
-/-! The Favilla KEY: a query at a point of the seed, for keys of any type (the proof of
+/-! Seed derivation: a query at a point of the seed, for keys of any type (the proof of
     `Fav.hit_le`, `Legacy/FavillaFirst/Step.lean`).
 
     * `hit_le`: in `swapGame`, the adversary queries a point `pt s j` of the seed with
       probability at most `Q·κ`, when the seed takes each value with probability at most `κ`.
+      Instances: `Kdf.kdfHit_le` (`Chain/KdfDerive.lean`) and the three steps of the Favilla KEY
+      (`PQSB/FavillaKey.lean`).
 
     Proof. Nothing but the event reads the seed: draw it last, fix the oracle, the values and a
     tree of the adversary; the run queries at most `Q` points (`Lemmas.queries_length`), and
@@ -14,7 +16,7 @@ namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal
 
-namespace FavKey
+namespace Derive
 open Fav
 
 variable {S J Kt Λ B D Y : Type} {E t : ℕ}
@@ -44,6 +46,6 @@ theorem hit_le (hpt : Function.Injective (Function.uncurry pt)) (κ : ℝ≥0∞
   gcongr
   exact_mod_cast Lemmas.queries_length _ _ _ _ _ _ (hQ _ a ha)
 
-end FavKey
+end Derive
 
 end Introspection.Malleable.Chain

@@ -3,8 +3,8 @@ import Introspection.Malleable.Chain.Lemmas
 
 /-! Legacy: the first Favilla model (issue #7 of PQSB), one KDF step.
 
-    Superseded by `Chain/FavKeySwap.lean` and `Chain/FavKeyHit.lean` (`FavKey.swap_le`,
-    `FavKey.keyEvent_eq`, `FavKey.hit_le`: the same proofs for keys of any type, which the KEY
+    Superseded by `Chain/DeriveSwap.lean` and `Chain/DeriveHit.lean` (`Derive.swap_le`,
+    `Derive.keyEvent_eq`, `Derive.hit_le`: the same proofs for keys of any type, which the KEY
     model of `PQSB/FavillaKey.lean` uses). Kept for traceability, with the same full names and
     statements as before the move (Axel's rule: superseded Lean is moved here, not deleted).
 
@@ -16,7 +16,8 @@ import Introspection.Malleable.Chain.Lemmas
     * `hit_le`: in `swapGame`, the adversary queries a point `pt s j` of the seed with
       probability at most `Q·κ`, when the seed takes each value with probability at most `κ`.
 
-    Proof plan (follow `Chain/KdfSwap.lean`, with the items `J` in place of `Fin E`).
+    Proof plan (follow the first proof of `Kdf.swap_le`, `Legacy/KdfTable.lean`,
+    with the items `J` in place of `Fin E`).
     1. A table over `J`: `swapTable (pt s) u H` is `H` with `u j` written at `pt s j`
        (`Program.overlay` of `Finset.univ.toList.map fun j => (pt s j, u j)`). A uniform oracle
        is `swapTable (pt s) u H` for independent uniform `u ← draw J Y` and `H`

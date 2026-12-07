@@ -1,4 +1,5 @@
 import Introspection.Malleable.CommitRevealChain
+import Introspection.Malleable.Chain.AliasBasic
 
 /-! Secrets drawn again (the paper's lemma `lem:redraw`, appendix `app:redraw`):
     definitions.
@@ -31,26 +32,38 @@ import Introspection.Malleable.CommitRevealChain
 
     Facts shared by the proof files: `idx_inj`, `walk_big` (a candidate walks the
     chain of its entry), `chainVal_pick` (the chain values of the selected
-    candidates), `topsB_eq` (a commitment is a last link) and `bigGame_congr` (the
-    adversary's input may change where it is not read).
+    candidates), `topsB_eq` (a commitment is a last link), `bigGame_congr` (the
+    adversary's input may change where it is not read) and `run_deployed`,
+    `wins_deployed` (the deployed scheme runs and wins as the chain scheme).
 
     `oneShot` draws each secret once; `advantageDistinct` of the chain scheme with
     these secrets is the paper's `Adv_1`. `rho Y Dset F i = (|Dset| + i)·F/|Y|`
     bounds the probability that a commitment read from a fresh last link (fibres of
     at most `F` answers) is refused for entry `i`.
 
-    Proof plan of `advantage_redraw_le` (`CommitRevealChainRedraw.lean`).
-    * `RedrawIdeal`: the advantage against `deployed` is the probability of
-      `WinFull` in `bigGame inpDep`.
+    With alias openings (`Chain/AliasBasic.lean`): `deployedA` is `deployed` with the
+    verification and the variants of `schemeA`; `WinFullA`, `WinSelA`, `WinOneA` are the
+    events of the proof; `AliasHidT` is the event that an alias point of the output is a
+    chain point of a candidate that is not selected (`aliasPts`), the alias analogue of
+    `BadT`. `advantage_deployed_le_deployedA`: the alias openings only help the
+    adversary. `advantage_deployedA_eq`: the game against `deployedA` is the ideal game
+    of all candidates (`Program.key`). `aliasHidT_none`: without aliases `AliasHidT` has
+    probability `0`.
+
+    Proof plan of `advantage_redrawA_le_hid` (`CommitRevealChainRedraw.lean`), whose case
+    `Alias.none` is `advantage_redraw_le`.
+    * `advantage_deployedA_eq`: the advantage against `deployedA` is the probability of
+      `WinFullA` in `bigGame inpDep`.
     * A win is outside `DLB` (`RedrawCoincide`), or some secret is exhausted
       (`RedrawExhaust`), or the run against the oracle of the selected candidates
       only (`tableJ`) reads a chain point of a candidate that is not selected
-      (`BadT`, `RedrawHidden`), or none of these.
+      (`BadT`, `RedrawHidden`), or an alias point of its output is such a point
+      (`AliasHidT`), or none of these.
     * In the last case the selection `jv` accepts each selected candidate after
       refusing the earlier ones (`RedrawSelect`), and the win is a win against
-      `tableJ jv` with distinct commitments (`RedrawRestrict`). The refused
-      candidates' last links are independent of everything else: probability at
-      most `∏ i, rho i ^ jv i` (`RedrawProduct`). The selected candidates have the
+      `tableJ jv` with distinct commitments (`RedrawRestrict`, `AliasRestrict`). The
+      refused candidates' last links are independent of everything else: probability at
+      most `∏ i, rho i ^ jv i` (`RedrawExhaust`). The selected candidates have the
       law of a key drawn once (`RedrawMarginal`), and the sum over `jv` is at most
       `(∏ i, (1 - rho i))⁻¹` (`RedrawSelect`). -/
 namespace Introspection.Malleable.Chain
@@ -285,19 +298,6 @@ noncomputable def inpJ (x : Fin (E * (T + 1)) → B) (ℓ : Fin (E * (T + 1)) �
     (g : D → Y) : Fin E → B :=
   inpSel len enc dec (sel Dset (topsB len dec x ℓ)) x ℓ g
 
-/-- The adversary wins against the deployed key in the ideal game. -/
-noncomputable def WinFull (x : Fin (E * (T + 1)) → B) (ℓ : Fin (E * (T + 1)) → Fin L → Y)
-    (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
-  wins (deployed (T := T) len enc dec Dset aux f allowed adm ht) (tableB len enc dec x ℓ g)
-    (deployedKey len enc dec Dset (tableB len enc dec x ℓ g) x) a
-
-/-- The adversary wins against the candidates selected by `J`, under `tableJ J`:
-    the event of the ideal game of the key drawn once, at `pick x J`, `pick ℓ J`. -/
-def WinSel (J : Fin E → Fin (T + 1)) (x : Fin (E * (T + 1)) → B)
-    (ℓ : Fin (E * (T + 1)) → Fin L → Y) (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
-  wins (scheme len enc dec (oneShot aux f) allowed adm ht) (tableJ len enc dec J x ℓ g)
-    (pick x J, inpSel len enc dec J x ℓ g) a
-
 /-- The commitments of the selected candidates under `tableJ J` are pairwise distinct. -/
 def InjSel (J : Fin E → Fin (T + 1)) (x : Fin (E * (T + 1)) → B)
     (ℓ : Fin (E * (T + 1)) → Fin L → Y) (g : D → Y) : Prop :=
@@ -335,6 +335,197 @@ end events
     most this probability. -/
 noncomputable def rho (Y : Type) [Fintype Y] (Dset : Finset B) (F : ℕ) (i : Fin E) : ℝ≥0∞ :=
   ((Dset.card + (i : ℕ) : ℕ) : ℝ≥0∞) * F / Fintype.card Y
+
+/-! ## Runs of the deployed scheme -/
+
+section runs
+variable [DecidableEq B] (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D) (dec : Fin E → ℕ → Y → B)
+  (Dset : Finset B) (aux : ProbComp A) (f : A → Fin E → R → B)
+  (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
+  (adm : (Fin t → Sel E) → Bool) (ht : 0 < t)
+
+/-- The deployed scheme runs as the chain scheme. -/
+theorem run_deployed (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t)
+    (τ : Requests (Sel E) B t) :
+    run (deployed (T := T) len enc dec Dset aux f allowed adm ht) H k a τ =
+      run (scheme len enc dec (oneShot aux f) allowed adm ht) H k a τ := by
+  induction a generalizing τ with
+  | done n s => rfl
+  | query y next ih => simp only [run]; exact ih _ _
+  | request i n next ih =>
+    simp only [run]
+    rw [ih]
+    rfl
+
+/-- The deployed scheme wins as the chain scheme. -/
+theorem wins_deployed (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t) :
+    wins (deployed (T := T) len enc dec Dset aux f allowed adm ht) H k a =
+      wins (scheme len enc dec (oneShot aux f) allowed adm ht) H k a := by
+  simp only [wins, run_deployed]
+  rfl
+
+end runs
+
+end Redraw
+
+/-! ## Secrets drawn again, with alias openings -/
+
+namespace Redraw
+
+variable {A R B D Y : Type} {E T t L : ℕ} [SampleableType R]
+  (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D) (dec : Fin E → ℕ → Y → B)
+  (al : Alias E B D Y) (Dset : Finset B) [DecidableEq B]
+
+/-- `Redraw.deployed` with the alias openings: the builder that draws the secrets again,
+    with the verification and the variants of `schemeA`. -/
+noncomputable def deployedA (aux : ProbComp A) (f : A → Fin E → R → B)
+    (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
+    (adm : (Fin t → Sel E) → Bool) (ht : 0 < t) :
+    Scheme D Y ((Fin E → B) × (Fin E → B)) (Fin E → B) (Sel E) B t :=
+  { schemeA len enc dec al (oneShot aux f) allowed adm ht with
+    keygen := fun H => do
+      let x ← bigSecrets (T := T) aux f
+      return deployedKey len enc dec Dset H x }
+
+section events
+variable [DecidableEq D] (aux : ProbComp A) (f : A → Fin E → R → B)
+  (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
+  (adm : (Fin t → Sel E) → Bool) (ht : 0 < t)
+
+/-- The adversary wins against the deployed key in the ideal game, alias openings allowed. -/
+noncomputable def WinFullA (x : Fin (E * (T + 1)) → B) (ℓ : Fin (E * (T + 1)) → Fin L → Y)
+    (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
+  wins (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) (tableB len enc dec x ℓ g)
+    (deployedKey len enc dec Dset (tableB len enc dec x ℓ g) x) a
+
+/-- The adversary wins against the candidates selected by `J`, under `tableJ J`, alias
+    openings allowed. -/
+def WinSelA (J : Fin E → Fin (T + 1)) (x : Fin (E * (T + 1)) → B)
+    (ℓ : Fin (E * (T + 1)) → Fin L → Y) (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
+  wins (schemeA len enc dec al (oneShot aux f) allowed adm ht) (tableJ len enc dec J x ℓ g)
+    (pick x J, inpSel len enc dec J x ℓ g) a
+
+/-- The event of the ideal game of a key drawn once: a win with distinct commitments,
+    alias openings allowed. -/
+def WinOneA (x : Fin E → B) (ℓ : Fin E → Fin L → Y) (g : D → Y) (a : Tree D Y (Sel E) B t) :
+    Prop :=
+  wins (schemeA len enc dec al (oneShot aux f) allowed adm ht) (table len enc dec x ℓ g)
+      (x, pkOf len enc dec (table len enc dec x ℓ g) x) a ∧
+    Function.Injective (pkOf len enc dec (table len enc dec x ℓ g) x)
+
+/-- The points that the verification of the output `(n, s)` evaluates for its alias openings:
+    the alias point of each component at the depth of its commitment, for an entry that has an
+    alias. -/
+def aliasPts (n : Fin t → Sel E) (s : Fin t → B) : List D :=
+  (List.finRange t).filterMap fun c =>
+    if (n c).2 = len (n c).1 ∧ al.has (n c).1 = true then some (al.enc (n c).1 (s c)) else none
+
+/-- The run against `tableJ J` outputs an alias point that is a chain point, below the
+    commitment, of a candidate that `J` does not select. -/
+def AliasHidJ (J : Fin E → Fin (T + 1)) (x : Fin (E * (T + 1)) → B)
+    (ℓ : Fin (E * (T + 1)) → Fin L → Y) (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
+  ∃ n s τ, outcome len enc dec (oneShot aux f) allowed adm ht (pick x J) (pick ℓ J) g a =
+      some (n, s, τ) ∧ ∃ y ∈ aliasPts len al n s, Hidden len enc dec J x ℓ y
+
+/-- `AliasHidJ` for the selection made from the last chain values. -/
+noncomputable def AliasHidT (x : Fin (E * (T + 1)) → B) (ℓ : Fin (E * (T + 1)) → Fin L → Y)
+    (g : D → Y) (a : Tree D Y (Sel E) B t) : Prop :=
+  AliasHidJ len enc dec al aux f allowed adm ht (sel Dset (topsB len dec x ℓ)) x ℓ g a
+
+omit [DecidableEq D] [DecidableEq B] in
+theorem aliasPts_length (n : Fin t → Sel E) (s : Fin t → B) :
+    (aliasPts len al n s : List D).length ≤ t :=
+  (List.length_filterMap_le _ _).trans (by simp)
+
+omit [DecidableEq D] [DecidableEq B] in
+theorem mem_aliasPts {n : Fin t → Sel E} {s : Fin t → B} {y : D} :
+    y ∈ aliasPts len al n s ↔
+      ∃ c, (n c).2 = len (n c).1 ∧ al.has (n c).1 = true ∧ al.enc (n c).1 (s c) = y := by
+  unfold aliasPts
+  simp only [List.mem_filterMap, List.mem_finRange, true_and]
+  constructor
+  · rintro ⟨c, hc⟩
+    by_cases h : (n c).2 = len (n c).1 ∧ al.has (n c).1 = true
+    · simp only [h, and_self, ↓reduceIte, Option.some.injEq] at hc
+      exact ⟨c, h.1, h.2, hc⟩
+    · simp [h] at hc
+  · rintro ⟨c, h1, h2, h3⟩
+    exact ⟨c, by simp [h1, h2, h3]⟩
+
+omit [DecidableEq D] in
+/-- The deployed scheme with alias openings runs as the chain scheme. -/
+theorem run_deployedA (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t)
+    (τ : Requests (Sel E) B t) :
+    run (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) H k a τ =
+      run (scheme len enc dec (oneShot aux f) allowed adm ht) H k a τ := by
+  induction a generalizing τ with
+  | done n s => rfl
+  | query y next ih => simp only [run]; exact ih _ _
+  | request i n next ih =>
+    simp only [run]
+    rw [ih]
+    rfl
+
+omit [DecidableEq D] in
+/-- The deployed scheme with alias openings wins as `schemeA`. -/
+theorem wins_deployedA (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t) :
+    wins (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) H k a =
+      wins (schemeA len enc dec al (oneShot aux f) allowed adm ht) H k a := by
+  simp only [wins, run_deployedA, run_schemeA]
+  rfl
+
+variable [Fintype D] [SampleableType Y]
+
+/-- The alias openings only help the adversary: the advantage against `deployed` is at most
+    the advantage against `deployedA`. So the bounds for `deployedA` imply the plain ones. -/
+theorem advantage_deployed_le_deployedA (adv : Adversary D Y (Fin E → B) (Sel E) B t) :
+    advantage (deployed (T := T) len enc dec Dset aux f allowed adm ht) adv ≤
+      advantage (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) adv := by
+  have hk : ∀ H : D → Y, (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).keygen H =
+      (deployed (T := T) len enc dec Dset aux f allowed adm ht).keygen H := fun _ => rfl
+  have hpk : ∀ k : (Fin E → B) × (Fin E → B),
+      (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).pk k =
+        (deployed (T := T) len enc dec Dset aux f allowed adm ht).pk k := fun _ => rfl
+  simp only [advantage, experiment, hk, hpk]
+  refine prEvent_mono _ _ _ fun w hw => ?_
+  have hw' : wins (scheme len enc dec (oneShot aux f) allowed adm ht) w.1 w.2.1 w.2.2 := by
+    rw [← wins_deployed (T := T) len enc dec Dset aux f allowed adm ht]
+    exact hw
+  rw [wins_deployedA]
+  exact wins_schemeA_of_wins len enc dec al (oneShot aux f) allowed adm ht hw'
+
+/-- Without aliases the output has no alias point, so `AliasHidT` never holds. -/
+theorem aliasHidT_none (adv : Adversary D Y (Fin E → B) (Sel E) B t) :
+    Pr{let w ← bigGame (T := T) (L := L) aux f adv (inpJ len enc dec Dset)}[
+      AliasHidT len enc dec (Alias.none enc dec) Dset aux f allowed adm ht w.1 w.2.1 w.2.2.1
+        w.2.2.2] = 0 := by
+  refine prEvent_eq_zero_of_forall_not _ _ fun w h => ?_
+  obtain ⟨n, s, τ, -, y, hy, -⟩ := h
+  obtain ⟨c, -, h2, -⟩ := (mem_aliasPts len _).mp hy
+  simp [Alias.none] at h2
+
+/-- The game of Definition 4 against the deployed builder, alias openings allowed, is the
+    ideal game of all candidates. -/
+theorem advantage_deployedA_eq (hL : ∀ e, len e ≤ L)
+    (adv : Adversary D Y (Fin E → B) (Sel E) B t) :
+    advantage (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) adv =
+      Pr{let w ← bigGame (T := T) (L := L) aux f adv (inpDep len enc dec Dset)}[
+        WinFullA len enc dec al Dset aux f allowed adm ht w.1 w.2.1 w.2.2.1 w.2.2.2] := by
+  have hk : ∀ H : D → Y,
+      (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).keygen H =
+      (do let x ← bigSecrets (T := T) aux f; return deployedKey len enc dec Dset H x) :=
+    fun _ => rfl
+  have hpk : ∀ k : (Fin E → B) × (Fin E → B),
+      (deployedA (T := T) len enc dec al Dset aux f allowed adm ht).pk k = k.2 := fun _ => rfl
+  simp only [advantage, experiment, bigGame, hk, hpk, prEvent_norm]
+  rw [prEvent_bind_bind_swap]
+  refine CommitReveal.prEvent_bind_congr' _ _ _ fun x => ?_
+  exact Program.key (lenB len) (encB enc) (decB dec) (fun k => hL (ent k)) x
+    (List.finRange _) (List.nodup_finRange _) (fun H =>
+      (fun a => wins (deployedA (T := T) len enc dec al Dset aux f allowed adm ht) H
+        (deployedKey len enc dec Dset H x) a) <$> adv (deployedKey len enc dec Dset H x).2)
+
+end events
 
 end Redraw
 

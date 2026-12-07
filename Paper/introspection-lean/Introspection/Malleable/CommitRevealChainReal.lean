@@ -1,6 +1,6 @@
 import Introspection.Malleable.Chain.RealScan
 import Introspection.Malleable.Chain.RealLazy
-import Introspection.Malleable.CommitRevealChainRedrawAlias
+import Introspection.Malleable.CommitRevealChainRedrawCap
 
 /-! The real builders, which draw again until they accept (appendix `app:redraw`): the
     step from the capped builders to the real ones.

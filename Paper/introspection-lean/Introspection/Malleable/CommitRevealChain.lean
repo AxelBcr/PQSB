@@ -2,6 +2,8 @@ import Introspection.Malleable.Chain.Program
 import Introspection.Malleable.Chain.Fresh
 import Introspection.Malleable.Chain.Guess
 import Introspection.Malleable.Chain.Coincide
+import Introspection.Malleable.Chain.Wins
+import Introspection.Malleable.CommitRevealChainAlias
 
 /-! Proposition 1 of the paper (`prop:hash`) for hash chains.
 
@@ -68,7 +70,7 @@ import Introspection.Malleable.Chain.Coincide
 
     Proof. `Chain.experiment_eq_ideal` replaces the oracle by uniform links
     programmed into a uniform background table. If the chain values are
-    distinct, a win falls in one of three cases (`wins_imp`). Let `s` be the
+    distinct, a win falls in one of three cases (`wins_imp`, `Chain/Wins.lean`). Let `s` be the
     first opening of the output that does not follow from the replies, for the
     selection `(e, d)`, and follow its verification up to the first value that
     is the chain value of `e` at the matching depth.
@@ -80,156 +82,17 @@ import Introspection.Malleable.Chain.Coincide
       (`Chain.advHit_le`), or only verification did (`Chain.verHit_le`).
     The chain values coincide with the probability of `Chain.not_distinct_le`.
     On keys with distinct commitments, under `hdisj`, only the values below the
-    commitments can coincide (`Chain.not_distinctLow_le`). -/
+    commitments can coincide (`Chain.not_distinctLow_le`). That is the proof of
+    `advantage_le_typed`; `advantage_distinct_le` and `advantage_distinct_le_paper` are the
+    case `Alias.none` (no entry has an alias) of `advantage_distinctA_le` and
+    `advantage_distinctA_le_paper` (`CommitRevealChainAlias.lean`), whose proof is this one
+    with one more case, an alias opening (`wins_impA`). -/
 namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal
 
 variable {B D Y : Type} {E t L : ℕ} (len : Fin E → ℕ) (enc : Fin E → ℕ → B → D)
   (dec : Fin E → ℕ → Y → B)
-
-section imp
-variable [DecidableEq B] [DecidableEq D] (secrets : ProbComp (Fin E → B))
-  (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
-  (adm : (Fin t → Sel E) → Bool) (ht : 0 < t)
-
-/-- With distinct chain values, a win of the ideal game is one of the three events. -/
-theorem wins_imp (hL : ∀ e, len e ≤ L)
-    (hcoh : ∀ e k b e' k' b', enc e k b = enc e' k' b' → b = b' ∧ dec e k = dec e' k')
-    {x : Fin E → B} {ℓ : Fin E → Fin L → Y} {g : D → Y} {a : Tree D Y (Sel E) B t}
-    (hD : Distinct len dec x ℓ)
-    (hw : wins (scheme len enc dec secrets allowed adm ht) (table len enc dec x ℓ g)
-      (x, pkOf len enc dec (table len enc dec x ℓ g) x) a) :
-    AdvHit len enc dec secrets allowed adm ht x ℓ g a ∨
-      VerHit len enc dec secrets allowed adm ht x ℓ g a ∨
-      GuessHit len enc dec secrets allowed adm ht x ℓ g a := by
-  classical
-  have henc : ∀ e k b e' k' b', enc e k b = enc e' k' b' → b = b' :=
-    fun e k b e' k' b' h => (hcoh e k b e' k' b' h).1
-  have hlow := hD.low
-  obtain ⟨n, s, τ, hrun, hver, hmall⟩ := hw
-  have hV : Valid len enc dec (table len enc dec x ℓ g)
-      (pkOf len enc dec (table len enc dec x ℓ g) x) n s := by
-    have h := hver
-    simp only [scheme, Bool.and_eq_true, decide_eq_true_eq] at h
-    exact h.2
-  have hnf : ∃ i, ¬ Follows enc dec (table len enc dec x ℓ g) τ (n i) (s i) := by
-    by_contra hall
-    push Not at hall
-    exact hmall ⟨hver, hall⟩
-  obtain ⟨i₀, hdec⟩ : ∃ i₀, decisive enc dec (table len enc dec x ℓ g) n s τ = some i₀ := by
-    obtain ⟨i, hi⟩ := hnf
-    refine Option.isSome_iff_exists.mp (List.find?_isSome.mpr ⟨i, List.mem_finRange i, ?_⟩)
-    simpa using hi
-  have hsel : decSel len enc dec secrets allowed adm ht x ℓ g a = some (n i₀, s i₀) := by
-    unfold decSel outcome
-    rw [hrun]
-    simp [hdec]
-  rcases hn : n i₀ with ⟨e, d⟩
-  have hVi := hV i₀
-  rw [hn] at hVi hsel
-  obtain ⟨hd, hver₀⟩ := hVi
-  have htop : walk enc dec (table len enc dec x ℓ g) e d (len e - d) (s i₀) =
-      chainVal dec x ℓ e (d + (len e - d)) := by
-    rw [hver₀, Nat.add_sub_cancel' hd.le, pkOf_table len dec henc hlow hL g]
-  have hex : ∃ k, k ≤ len e - d ∧
-      walk enc dec (table len enc dec x ℓ g) e d k (s i₀) = chainVal dec x ℓ e (d + k) :=
-    ⟨_, le_rfl, htop⟩
-  obtain ⟨hk, hkv⟩ := Nat.find_spec hex
-  rcases hk0 : Nat.find hex with _ | j
-  · right; right
-    refine ⟨e, d, hd, ?_⟩
-    rw [hk0] at hkv
-    have hs : s i₀ = chainVal dec x ℓ e d := by simpa using hkv
-    rw [hsel, hs]
-  · rw [hk0] at hk hkv
-    have hmin := Nat.find_min hex (show j < Nat.find hex by omega)
-    have hne : walk enc dec (table len enc dec x ℓ g) e d j (s i₀) ≠ chainVal dec x ℓ e (d + j) :=
-      fun h => hmin ⟨by omega, h⟩
-    have hstep : dec e (d + j) (table len enc dec x ℓ g
-        (enc e (d + j) (walk enc dec (table len enc dec x ℓ g) e d j (s i₀)))) =
-        chainVal dec x ℓ e (d + j + 1) := by
-      have h := hkv
-      rw [walk_succ] at h
-      exact h
-    have hnp : ¬ Programmed len enc dec x ℓ
-        (enc e (d + j) (walk enc dec (table len enc dec x ℓ g) e d j (s i₀))) := by
-      rintro ⟨e', k', hk', hkL', hy⟩
-      obtain ⟨hb, hdd⟩ := hcoh _ _ _ _ _ _ hy
-      have h1 := dec_table_chainVal len dec henc hlow g hk' hkL'
-      rw [hy, hdd, hstep] at h1
-      obtain ⟨rfl, hkk⟩ := hD e' (k' + 1) e (d + j + 1) hk' (by omega) h1.symm
-      exact hne (by rw [← hb]; congr 1; omega)
-    have hg : dec e (d + j)
-        (g (enc e (d + j) (walk enc dec (table len enc dec x ℓ g) e d j (s i₀)))) =
-        chainVal dec x ℓ e (d + j + 1) := by
-      rw [← table_of_not_programmed len enc dec x ℓ g hnp]
-      exact hstep
-    by_cases hq : enc e (d + j) (walk enc dec (table len enc dec x ℓ g) e d j (s i₀)) ∈
-        advQueries len enc dec secrets allowed adm ht x ℓ g a
-    · exact Or.inl ⟨_, hq, hnp, e, d + j, by omega, hg⟩
-    · exact Or.inr (Or.inl ⟨e, d, s i₀, j, hsel, by omega, hq, hnp, hg⟩)
-
-end imp
-
-/-- With every chain having a link, a last link never gives the value of an
-    inner link or of a secret: a commitment differs from every value below the
-    commitments. -/
-theorem top_ne_low (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e)
-    (hdisj : ∀ e e' j y y', j + 1 < len e' → dec e (len e - 1) y ≠ dec e' j y')
-    {x : Fin E → B} (hx : ∀ e e' y, dec e (len e - 1) y ≠ x e') {ℓ : Fin E → Fin L → Y}
-    {e e' : Fin E} {k' : ℕ} (hk' : k' < len e') :
-    chainVal dec x ℓ e (len e) ≠ chainVal dec x ℓ e' k' := by
-  obtain ⟨m, hm⟩ : ∃ m, len e = m + 1 := ⟨len e - 1, by have := hlen e; omega⟩
-  have hmL : m < L := by have := hL e; omega
-  have hsub : len e - 1 = m := by omega
-  rw [hm]
-  rcases k' with _ | j
-  · simp only [chainVal, hmL, ↓reduceDIte]
-    have := hx e e' (ℓ e ⟨m, hmL⟩)
-    rwa [hsub] at this
-  · have hjL : j < L := by have := hL e'; omega
-    simp only [chainVal, hmL, hjL, ↓reduceDIte]
-    have := hdisj e e' j (ℓ e ⟨m, hmL⟩) (ℓ e' ⟨j, hjL⟩) hk'
-    rwa [hsub] at this
-
-/-- Under `hdisj`, distinct values below the commitments and distinct commitments
-    make all the chain values distinct. -/
-theorem distinct_of_low (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e)
-    (hdisj : ∀ e e' j y y', j + 1 < len e' → dec e (len e - 1) y ≠ dec e' j y')
-    {x : Fin E → B} (hx : ∀ e e' y, dec e (len e - 1) y ≠ x e') {ℓ : Fin E → Fin L → Y}
-    (hlow : DistinctLow len dec x ℓ)
-    (htop : Function.Injective fun e => chainVal dec x ℓ e (len e)) :
-    Distinct len dec x ℓ := by
-  intro e k e' k' hk hk' heq
-  rcases Nat.lt_or_eq_of_le hk with hk | rfl <;> rcases Nat.lt_or_eq_of_le hk' with hk' | rfl
-  · exact hlow e k e' k' hk hk' heq
-  · exact absurd heq.symm (top_ne_low len dec hL hlen hdisj hx hk)
-  · exact absurd heq (top_ne_low len dec hL hlen hdisj hx hk')
-  · obtain rfl := htop heq
-    exact ⟨rfl, rfl⟩
-
-/-- An event of the secrets and the links has in the ideal game at most its
-    probability over the secrets and the links. -/
-theorem ideal_le_marginal [Fintype D] [DecidableEq D] [SampleableType Y]
-    (secrets : ProbComp (Fin E → B)) (adv : Adversary D Y (Fin E → B) (Sel E) B t)
-    (P : (Fin E → B) → (Fin E → Fin L → Y) → Prop) :
-    Pr{let w ← idealGame (L := L) len enc dec secrets adv}[P w.1 w.2.1] ≤
-      Pr{let x ← secrets; let ℓ ← $ᵗ (Fin E → Fin L → Y)}[P x ℓ] := by
-  classical
-  simp only [idealGame, prEvent_norm]
-  refine CommitReveal.prEvent_bind_mono _ _ _ fun x _ => ?_
-  conv_rhs => rw [← bind_pure_comp]
-  refine CommitReveal.prEvent_bind_mono _ _ _ fun ℓ _ => ?_
-  by_cases h : P x ℓ
-  · exact le_of_le_of_eq (prEvent_le_one _) (by simp [h])
-  · simp [h]
-
-/-- The advantage on keys with pairwise distinct commitments. -/
-noncomputable def advantageDistinct [Fintype D] [DecidableEq D] [SampleableType Y] {K : Type}
-    (sch : Scheme D Y K (Fin E → B) (Sel E) B t)
-    (adv : Adversary D Y (Fin E → B) (Sel E) B t) : ℝ≥0∞ :=
-  Pr{let w ← experiment sch adv}[wins sch w.1 w.2.1 w.2.2 ∧ Function.Injective (sch.pk w.2.1)]
 
 section bounds
 variable [Fintype B] [Fintype D] [DecidableEq D] [Fintype Y] [SampleableType Y] [DecidableEq B]
@@ -301,7 +164,8 @@ theorem advantage_le_typed (hL : ∀ e, len e ≤ L)
     _ = _ := by ring
 
 /-- Proposition 1 for hash chains on keys with pairwise distinct commitments,
-    when a last link never gives the value of an inner link or of a secret. -/
+    when a last link never gives the value of an inner link or of a secret: the case
+    `Alias.none` of `advantage_distinctA_le` (`CommitRevealChainAlias.lean`). -/
 theorem advantage_distinct_le (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e)
     (hcoh : ∀ e k b e' k' b', enc e k b = enc e' k' b' → b = b' ∧ dec e k = dec e' k')
     (F : ℕ) (hinj : ∀ e k, k + 1 < len e → Function.Injective (dec e k))
@@ -318,73 +182,14 @@ theorem advantage_distinct_le (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len
         ((E : ℝ≥0∞) * ε + ((∑ e, (len e - 1) : ℕ) : ℝ≥0∞) / Fintype.card Y) +
       (Pr{let x ← secrets}[¬ Function.Injective x] +
         ((∑ e, (len e - 1) : ℕ) : ℝ≥0∞) * ((∑ e, len e : ℕ) : ℝ≥0∞) / Fintype.card Y) := by
-  classical
-  have henc : ∀ e k b e' k' b', enc e k b = enc e' k' b' → b = b' :=
-    fun e k b e' k' b' h => (hcoh e k b e' k' b' h).1
-  have heq : advantageDistinct (scheme len enc dec secrets allowed adm ht) adv =
-      Pr{let w ← idealGame (L := L) len enc dec secrets adv}[
-        wins (scheme len enc dec secrets allowed adm ht) (table len enc dec w.1 w.2.1 w.2.2.1)
-          (w.1, pkOf len enc dec (table len enc dec w.1 w.2.1 w.2.2.1) w.1) w.2.2.2 ∧
-        Function.Injective (pkOf len enc dec (table len enc dec w.1 w.2.1 w.2.2.1) w.1)] :=
-    experiment_eq_ideal len enc dec secrets allowed adm ht hL adv
-      fun H k a => wins (scheme len enc dec secrets allowed adm ht) H k a ∧ Function.Injective k.2
-  rw [heq]
-  have hsplit : Pr{let w ← idealGame (L := L) len enc dec secrets adv}[
-      wins (scheme len enc dec secrets allowed adm ht) (table len enc dec w.1 w.2.1 w.2.2.1)
-        (w.1, pkOf len enc dec (table len enc dec w.1 w.2.1 w.2.2.1) w.1) w.2.2.2 ∧
-      Function.Injective (pkOf len enc dec (table len enc dec w.1 w.2.1 w.2.2.1) w.1)] ≤
-      Pr{let w ← idealGame (L := L) len enc dec secrets adv}[
-        (¬ DistinctLow len dec w.1 w.2.1 ∨ (DistinctLow len dec w.1 w.2.1 ∧
-          ¬ Distinct len dec w.1 w.2.1 ∧
-          Function.Injective fun e => chainVal dec w.1 w.2.1 e (len e))) ∨
-        ((Distinct len dec w.1 w.2.1 ∧
-          AdvHit len enc dec secrets allowed adm ht w.1 w.2.1 w.2.2.1 w.2.2.2) ∨
-        ((Distinct len dec w.1 w.2.1 ∧
-          VerHit len enc dec secrets allowed adm ht w.1 w.2.1 w.2.2.1 w.2.2.2) ∨
-        (Distinct len dec w.1 w.2.1 ∧
-          GuessHit len enc dec secrets allowed adm ht w.1 w.2.1 w.2.2.1 w.2.2.2)))] := by
-    refine prEvent_mono _ _ _ fun w ⟨hw, hpk⟩ => ?_
-    by_cases hD : Distinct len dec w.1 w.2.1
-    · rcases wins_imp len enc dec secrets allowed adm ht hL hcoh hD hw with h | h | h
-      · exact Or.inr (Or.inl ⟨hD, h⟩)
-      · exact Or.inr (Or.inr (Or.inl ⟨hD, h⟩))
-      · exact Or.inr (Or.inr (Or.inr ⟨hD, h⟩))
-    · left
-      by_cases hlow : DistinctLow len dec w.1 w.2.1
-      · rw [pkOf_table len dec henc hlow hL] at hpk
-        exact Or.inr ⟨hlow, hD, hpk⟩
-      · exact Or.inl hlow
-  have hlowP : Pr{let w ← idealGame (L := L) len enc dec secrets adv}[
-      ¬ DistinctLow len dec w.1 w.2.1 ∨ (DistinctLow len dec w.1 w.2.1 ∧
-        ¬ Distinct len dec w.1 w.2.1 ∧
-        Function.Injective fun e => chainVal dec w.1 w.2.1 e (len e))] ≤
-      Pr{let x ← secrets; let ℓ ← $ᵗ (Fin E → Fin L → Y)}[¬ DistinctLow len dec x ℓ] := by
-    refine (ideal_le_marginal len enc dec secrets adv fun x ℓ => ¬ DistinctLow len dec x ℓ ∨
-      (DistinctLow len dec x ℓ ∧ ¬ Distinct len dec x ℓ ∧
-        Function.Injective fun e => chainVal dec x ℓ e (len e))).trans ?_
-    refine CommitReveal.prEvent_bind_mono _ _ _ fun x hx => ?_
-    refine prEvent_mono _ _ _ fun ℓ h => ?_
-    rcases h with h | ⟨hlow, hD, htop⟩
-    · exact h
-    · exact absurd (distinct_of_low len dec hL hlen hdisj.1 (hdisj.2 x hx) hlow htop) hD
-  calc _ ≤ _ := hsplit
-    _ ≤ _ := (prEvent_or_le _ _ _).trans (add_le_add le_rfl ((prEvent_or_le _ _ _).trans
-        (add_le_add le_rfl (prEvent_or_le _ _ _))))
-    _ ≤ (Pr{let x ← secrets}[¬ Function.Injective x] +
-          ((∑ e, (len e - 1) : ℕ) : ℝ≥0∞) * ((∑ e, len e : ℕ) : ℝ≥0∞) / Fintype.card Y) +
-        ((Q : ℝ≥0∞) * ((∑ e, (len e - 1 + F * min (len e) 1) : ℕ) : ℝ≥0∞) / Fintype.card Y +
-          (((Q + L : ℕ) : ℝ≥0∞) * ((L * F : ℕ) : ℝ≥0∞) / Fintype.card Y +
-          ((Q + 1 : ℕ) : ℝ≥0∞) *
-            ((E : ℝ≥0∞) * ε + ((∑ e, (len e - 1) : ℕ) : ℝ≥0∞) / Fintype.card Y))) :=
-        add_le_add (hlowP.trans (not_distinctLow_le len dec secrets hL hinj))
-          (add_le_add (advHit_le len enc dec secrets allowed adm ht hL henc F hinj hfib adv Q hQ)
-            (add_le_add (verHit_le len enc dec secrets allowed adm ht hL henc F hfib adv Q hQ)
-              (guessHit_le len enc dec secrets allowed adm ht hL henc hinj ε hε adv Q hQ)))
-    _ = _ := by ring
+  have h := advantage_distinctA_le len enc dec (Alias.none enc dec) secrets allowed adm ht hL hlen
+    hcoh F hinj hfib hdisj (aliasOK_none len enc dec) ε hε adv Q hQ
+  rwa [schemeA_none] at h
 
 /-- `advantage_distinct_le` in the form printed in the paper, for distinct
     secrets, chains with at least one link, `L ≤ E` and `L² ≤ E`:
-    `(Q+1)·E·(2F/M + ε) + (Q+1)·E''·(E'+2)/M`. -/
+    `(Q+1)·E·(2F/M + ε) + (Q+1)·E''·(E'+2)/M`; the case `Alias.none` of
+    `advantage_distinctA_le_paper`. -/
 theorem advantage_distinct_le_paper (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 ≤ len e)
     (hLE : L ≤ E) (hL2 : L * L ≤ E)
     (hcoh : ∀ e k b e' k' b', enc e k b = enc e' k' b' → b = b' ∧ dec e k = dec e' k')
@@ -400,34 +205,9 @@ theorem advantage_distinct_le_paper (hL : ∀ e, len e ≤ L) (hlen : ∀ e, 1 �
       ((Q + 1 : ℕ) : ℝ≥0∞) * (E : ℝ≥0∞) * (2 * (F : ℝ≥0∞) / Fintype.card Y + ε) +
         ((Q + 1 : ℕ) : ℝ≥0∞) * (((∑ e, (len e - 1)) * (∑ e, len e + 2) : ℕ) : ℝ≥0∞) /
           Fintype.card Y := by
-  classical
-  have h := advantage_distinct_le len enc dec secrets allowed adm ht hL hlen hcoh F hinj hfib
-    hdisj ε hε adv Q hQ
-  have hz : Pr{let x ← secrets}[¬ Function.Injective x] = 0 :=
-    prEvent_eq_zero_of_forall_mem_support secrets _ (fun x hx h => h (hinjx x hx))
-  rw [hz, zero_add] at h
-  refine h.trans ?_
-  obtain ⟨E', hE'⟩ : ∃ E', E' = ∑ e, len e := ⟨_, rfl⟩
-  obtain ⟨A, hA⟩ : ∃ A, A = ∑ e, (len e - 1) := ⟨_, rfl⟩
-  have hW : (∑ e, (len e - 1 + F * min (len e) 1)) = A + F * E := by
-    rw [hA, Finset.sum_congr rfl fun e _ => show len e - 1 + F * min (len e) 1 = len e - 1 + F by
-      rw [Nat.min_eq_right (hlen e), Nat.mul_one], Finset.sum_add_distrib]
-    simp [mul_comm]
-  rw [hW, ← hE', ← hA]
-  have hN : Q * (A + F * E) + (Q + L) * (L * F) + (Q + 1) * A + A * E' ≤
-      2 * (Q + 1) * E * F + (Q + 1) * (A * (E' + 2)) := by
-    have hF1 : F * (Q * L) ≤ F * (Q * E) := Nat.mul_le_mul_left F (Nat.mul_le_mul_left Q hLE)
-    have hF2 : F * (L * L) ≤ F * E := Nat.mul_le_mul_left F hL2
-    nlinarith [hF1, hF2, Nat.zero_le (Q * A * E')]
-  have hNc : ((Q * (A + F * E) + (Q + L) * (L * F) + (Q + 1) * A + A * E' : ℕ) : ℝ≥0∞) ≤
-      ((2 * (Q + 1) * E * F + (Q + 1) * (A * (E' + 2)) : ℕ) : ℝ≥0∞) :=
-    Nat.cast_le.mpr hN
-  calc _ = ((Q * (A + F * E) + (Q + L) * (L * F) + (Q + 1) * A + A * E' : ℕ) : ℝ≥0∞) *
-          (Fintype.card Y : ℝ≥0∞)⁻¹ + ((Q + 1 : ℕ) : ℝ≥0∞) * (E : ℝ≥0∞) * ε := by
-        simp only [div_eq_mul_inv]; push_cast; ring
-    _ ≤ ((2 * (Q + 1) * E * F + (Q + 1) * (A * (E' + 2)) : ℕ) : ℝ≥0∞) *
-          (Fintype.card Y : ℝ≥0∞)⁻¹ + ((Q + 1 : ℕ) : ℝ≥0∞) * (E : ℝ≥0∞) * ε := by gcongr
-    _ = _ := by simp only [div_eq_mul_inv]; push_cast; ring
+  have h := advantage_distinctA_le_paper len enc dec (Alias.none enc dec) secrets allowed adm ht
+    hL hlen hLE hL2 hcoh F hinj hfib hdisj (aliasOK_none len enc dec) ε hε hinjx adv Q hQ
+  rwa [schemeA_none] at h
 
 end bounds
 

@@ -1,6 +1,9 @@
 import Introspection.Malleable.Chain.AliasWins
 import Introspection.Malleable.Chain.AliasFresh
-import Introspection.Malleable.Chain.AliasFreshProb
+import Introspection.Malleable.Chain.Wins
+import Introspection.Malleable.Chain.Program
+import Introspection.Malleable.Chain.Guess
+import Introspection.Malleable.Chain.Coincide
 
 /-! Proposition 1 for hash chains with alias openings.
 
@@ -22,7 +25,9 @@ import Introspection.Malleable.Chain.AliasFreshProb
       theorems.
 
     So the alias openings cost nothing in Proposition 1: the plain advantage bounds, with
-    the hypotheses `AliasOK` for the alias. -/
+    the hypotheses `AliasOK` for the alias. At `Alias.none` these theorems are the plain
+    `advantage_distinct_le` and `advantage_distinct_le_paper` (`CommitRevealChain.lean`),
+    which are proved that way. -/
 namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal

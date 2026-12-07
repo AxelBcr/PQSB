@@ -8,10 +8,12 @@ import Introspection.Malleable.Chain.RedrawBasic
 
     * `inpDep_eq`: the deployed public key under `tableB` is the selected
       commitments under `tableJ J`.
-    * `winSel_of_winFull`: a win against the deployed key under `tableB` is a win
-      against the selected candidates under `tableJ J`, unless the run against
-      `tableJ J` or the verification of its output reads a chain point of a
-      candidate that is not selected (`BadT`).
+    * `deployedKey_eq`, `tableB_eq`, `walk_tableB`, `walk_tableJ`, `replies_of_run`,
+      `walk_congr`: the facts with which `winSelA_of_winFullA` (`Chain/AliasRestrict.lean`)
+      turns a win against the deployed key under `tableB` into a win against the selected
+      candidates under `tableJ J`, unless the run against `tableJ J` or the verification
+      of its output reads a chain point of a candidate that is not selected (`BadT`,
+      `AliasHidT`).
     * `injSel_of_accepts`: a selection `J'` that is a run of the builder for the
       commitments `topsB` has pairwise distinct commitments under `tableJ J'`.
 
@@ -23,7 +25,7 @@ import Introspection.Malleable.Chain.RedrawBasic
     `topsB` (`comOf_tableB`, `inpSel_eq`).
     * `inpDep_eq`: `deployedKey` selects with `comOf (tableB ...) x = topsB len dec x ℓ`
       (`deployedKey_eq`).
-    * `winSel_of_winFull`: `tableB` and `tableJ J` agree at every point that is not
+    * `winSelA_of_winFullA`: `tableB` and `tableJ J` agree at every point that is not
       `Hidden J` (`tableB_eq`): a chain point of a selected candidate answers with
       its link in both (`table_chainVal`, distinct values and `henc`), any other
       point that is not a chain point of a refused candidate with `g`. The two keys
@@ -31,11 +33,9 @@ import Introspection.Malleable.Chain.RedrawBasic
       same in both (`walk_tableB`, `walk_tableJ`). Outside `BadT` the run against
       `tableJ J` queries no hidden point, so the two runs are equal
       (`Fresh.run_queries_congr`), and the verification walks of the output read no
-      hidden point, so `verify` agrees (`walk_congr`). A variant under `tableJ J` is
-      valid, so its depths are below the chain lengths, and its openings follow from
-      the replies by walking selected chains below the commitments (the replies are
-      chain values, `replies_of_run`), the same under `tableB`: not a variant under
-      `tableB` gives not a variant under `tableJ J`.
+      hidden point, so `verify` agrees (`walk_congr`). The openings of a variant follow
+      from the replies by walking selected chains (the replies are chain values,
+      `replies_of_run`), the same under both oracles.
     * `injSel_of_accepts`: the commitments under `tableJ J'` are
       `topsB len dec x ℓ i (J' i)`; `Accepts` says the kept commitment of entry `i`
       differs from those of every earlier entry. -/
@@ -83,20 +83,6 @@ theorem replies_of_run {X V K P N S : Type} (sch : Scheme X V K P N S t) (H : X 
         exact hτ j nn r hj
     · simp only [hc] at hrun
       cases hrun
-
-omit [DecidableEq D] in
-/-- The deployed scheme runs as the chain scheme. -/
-theorem run_deployed (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree D Y (Sel E) B t)
-    (τ : Requests (Sel E) B t) :
-    run (deployed (T := T) len enc dec Dset aux f allowed adm ht) H k a τ =
-      run (scheme len enc dec (oneShot aux f) allowed adm ht) H k a τ := by
-  induction a generalizing τ with
-  | done n s => rfl
-  | query y next ih => simp only [run]; exact ih _ _
-  | request i n next ih =>
-    simp only [run]
-    rw [ih]
-    rfl
 
 omit [DecidableEq D] [DecidableEq B] in
 /-- Two oracles that agree at the points of a walk give the same walk. -/
@@ -234,76 +220,6 @@ theorem inpDep_eq (hL : ∀ e, len e ≤ L)
     inpDep len enc dec Dset x ℓ g = inpJ len enc dec Dset x ℓ g := by
   unfold inpDep inpJ
   rw [deployedKey_eq len enc dec Dset hL henc hD]
-
-/-- With distinct chain values, and no read of a chain point of a candidate that is not
-    selected, a win against the deployed key is a win against the selected candidates. -/
-theorem winSel_of_winFull (hL : ∀ e, len e ≤ L)
-    (henc : ∀ e k b e' k' b', enc e k b = enc e' k' b' → b = b') (hD : DLB len dec x ℓ)
-    {a : Tree D Y (Sel E) B t} (hB : ¬ BadT len enc dec Dset aux f allowed adm ht x ℓ g a)
-    (hw : WinFull len enc dec Dset aux f allowed adm ht x ℓ g a) :
-    WinSel len enc dec aux f allowed adm ht (sel Dset (topsB len dec x ℓ)) x ℓ g a := by
-  unfold WinFull at hw
-  rw [deployedKey_eq len enc dec Dset hL henc hD] at hw
-  unfold BadT BadJ at hB
-  generalize sel Dset (topsB len dec x ℓ) = J at hw hB ⊢
-  obtain ⟨n, s, τ, hrun, hver, hmall⟩ := hw
-  rw [run_deployed] at hrun
-  have hsB : ∀ (i : Fin t) (nn : Sel E), (scheme len enc dec (oneShot aux f) allowed adm ht).sign
-      (tableB len enc dec x ℓ g) (pick x J, inpSel len enc dec J x ℓ g) i nn =
-      chainVal (decB dec) x ℓ (idx nn.1 (J nn.1)) (min nn.2 (len nn.1)) := fun _ nn => by
-    have h := walk_tableB len enc dec hL henc hD (g := g) nn.1 (J nn.1) (d := 0)
-      (m := min nn.2 (len nn.1)) (by omega)
-    rw [Nat.zero_add] at h
-    exact h
-  have hsJ : ∀ (i : Fin t) (nn : Sel E), (scheme len enc dec (oneShot aux f) allowed adm ht).sign
-      (tableJ len enc dec J x ℓ g) (pick x J, inpSel len enc dec J x ℓ g) i nn =
-      chainVal (decB dec) x ℓ (idx nn.1 (J nn.1)) (min nn.2 (len nn.1)) := fun _ nn => by
-    have h := walk_tableJ len enc dec hL henc hD (g := g) J nn.1 (d := 0)
-      (m := min nn.2 (len nn.1)) (by omega)
-    rw [Nat.zero_add] at h
-    exact h
-  have hq := Fresh.run_queries_congr (scheme len enc dec (oneShot aux f) allowed adm ht)
-    (tableB len enc dec x ℓ g) (tableJ len enc dec J x ℓ g)
-    (pick x J, inpSel len enc dec J x ℓ g) (pick x J, inpSel len enc dec J x ℓ g)
-    (fun i nn => (hsB i nn).trans (hsJ i nn).symm) a Requests.empty
-    fun y hy => tableB_eq len enc dec henc hD J fun hH => hB (Or.inl ⟨y, hy, hH⟩)
-  rw [hq.1] at hrun
-  have hgood := replies_of_run _ _ _ _ hsJ a Requests.empty
-    (fun _ _ _ h => by simp [Requests.empty] at h) hrun
-  have hwalk : ∀ c, walk enc dec (tableB len enc dec x ℓ g) (n c).1 (n c).2
-      (len (n c).1 - (n c).2) (s c) =
-      walk enc dec (tableJ len enc dec J x ℓ g) (n c).1 (n c).2 (len (n c).1 - (n c).2) (s c) :=
-    fun c => walk_congr enc dec _ fun j hj => tableB_eq len enc dec henc hD J fun hH =>
-      hB (Or.inr ⟨n, s, τ, hrun, _, ⟨c, j, hj, rfl⟩, hH⟩)
-  have hval : Valid len enc dec (tableB len enc dec x ℓ g) (inpSel len enc dec J x ℓ g) n s ↔
-      Valid len enc dec (tableJ len enc dec J x ℓ g) (inpSel len enc dec J x ℓ g) n s :=
-    forall_congr' fun c => and_congr_right' (by rw [hwalk c])
-  change (adm n && decide (Valid len enc dec (tableB len enc dec x ℓ g)
-    (inpSel len enc dec J x ℓ g) n s)) = true at hver
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hver
-  refine ⟨n, s, τ, hrun, ?_, fun hm => hmall ?_⟩
-  · change (adm n && decide (Valid len enc dec (tableJ len enc dec J x ℓ g)
-      (inpSel len enc dec J x ℓ g) n s)) = true
-    simp only [Bool.and_eq_true, decide_eq_true_eq]
-    exact ⟨hver.1, hval.mp hver.2⟩
-  · change (adm n && decide (Valid len enc dec (tableJ len enc dec J x ℓ g)
-      (inpSel len enc dec J x ℓ g) n s)) = true ∧
-        ∀ c, Follows enc dec (tableJ len enc dec J x ℓ g) τ (n c) (s c) at hm
-    change (adm n && decide (Valid len enc dec (tableB len enc dec x ℓ g)
-      (inpSel len enc dec J x ℓ g) n s)) = true ∧
-        ∀ c, Follows enc dec (tableB len enc dec x ℓ g) τ (n c) (s c)
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hm ⊢
-    refine ⟨⟨hm.1.1, hval.mpr hm.1.2⟩, fun c => ?_⟩
-    obtain ⟨i, d', r, hi, hd, hr⟩ := hm.2 c
-    have hlt := (hm.1.2 c).1
-    have hr' : r = chainVal (decB dec) x ℓ (idx (n c).1 (J (n c).1)) (min d' (len (n c).1)) :=
-      hgood i _ r hi
-    rw [Nat.min_eq_left (by omega)] at hr'
-    subst hr'
-    refine ⟨i, d', _, hi, hd, ?_⟩
-    rw [← hr, walk_tableB len enc dec hL henc hD (n c).1 (J (n c).1) (d := d')
-      (m := (n c).2 - d') (by omega), walk_tableJ len enc dec hL henc hD J (n c).1 (d := d')
-      (m := (n c).2 - d') (by omega)]
 
 omit [DecidableEq B] in
 /-- With distinct chain values, a run of the builder has distinct commitments. -/

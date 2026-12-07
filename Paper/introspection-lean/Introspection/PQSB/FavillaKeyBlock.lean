@@ -44,6 +44,7 @@ import Introspection.Malleable.Chain.Rerun
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey
+  Introspection.Malleable.Chain.Derive
 open scoped ENNReal
 
 variable {Mn I : Type} [Fintype Mn] [DecidableEq Mn] [Fintype I] [DecidableEq I] {E C t : ℕ}

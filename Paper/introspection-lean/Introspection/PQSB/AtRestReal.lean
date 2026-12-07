@@ -1,4 +1,4 @@
-import Introspection.PQSB.AtRestScript
+import Introspection.PQSB.AtRest
 import Introspection.Malleable.CommitRevealChainReal
 import Introspection.Malleable.Chain.RealFuel
 
@@ -32,7 +32,7 @@ import Introspection.Malleable.Chain.RealFuel
     (PQSB-segwit): `Unbounded.advantageReal_redraw_le`, `Unbounded.advantageReal_redrawA_le`,
     `Unbounded.advantageReal_rerun_le` (`CommitRevealChainReal.lean`).
 
-    What stays outside the model is listed in `AtRest.lean` and `AtRestScript.lean`. One gap
+    What stays outside the model is listed in `AtRest.lean`. One gap
     is particular to PQSB-legacy's real builder: the auxiliary choices (the cell shuffles)
     are drawn before all the secrets, while `legacy_four.py` shuffles the cells of each
     vector just before drawing its scalars. The law of the key is the same, on paper: each

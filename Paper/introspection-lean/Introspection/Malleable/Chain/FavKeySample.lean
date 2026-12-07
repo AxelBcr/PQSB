@@ -39,7 +39,7 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace FavKey
-open Fav
+open Fav Derive
 
 variable {Mn I R B D Y : Type} {E C : ℕ} [Fintype Y] [SampleableType Y] [Fintype R]
   [SampleableType R] [DecidableEq R] (decode : Y → Option R)

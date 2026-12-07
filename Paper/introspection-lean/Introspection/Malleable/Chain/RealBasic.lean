@@ -1,4 +1,4 @@
-import Introspection.Malleable.Chain.AliasBasic
+import Introspection.Malleable.CommitRevealChainRedrawCap
 import Introspection.Malleable.Retry
 
 /-! The real builders, which draw again until they accept: definitions.
