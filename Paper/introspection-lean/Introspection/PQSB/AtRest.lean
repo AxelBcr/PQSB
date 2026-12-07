@@ -55,25 +55,35 @@ import Introspection.Malleable.CommitRevealChainRerun
     the verification of its output, which the bound counts apart (`t·L`).
 
     Selection argument. That an accepting spend contains a valid opening is the
-    selection argument of the paper, which is not formalized; it is written for the
-    79-commitment SegWit lock and the PQSB-legacy parameter sets only. One opening is
-    enough: the bound holds for `t = 1`.
+    selection argument of the paper. One opening is enough, since the bound holds for
+    `t = 1`, and Lean has it for both locks: a stack that the lock script accepts holds a
+    valid opening (`Script.segwit_opening`, PQSB-segwit with at least one pin, at the first
+    pinned position; `Script.legacy_opening`, PQSB-legacy, at repetition 0, whose index
+    clamp keeps the selection among the scalar commitments of vector 0). The bounds against
+    the lock scripts are `segwit_lock_at_rest` and `legacy_lock_at_rest`
+    (`ScriptAtRest.lean`). The Script model (`ScriptBasic.lean`) was reviewed against
+    Bitcoin Core's source and accepts a superset of what Core accepts; this is not proved.
+    Not in Lean: the pool rule for every position, and the lock without pins (`c = 0`).
 
-    Cross-kind openings. `PQSB.legacy_at_rest_script` (AtRestScript.lean) is the
-    statement about the PQSB-legacy script, and `legacy_at_rest` is its special case: it
-    proves the same bound for a game in which a list commitment can also be opened, in
-    any component of the output (the script uses it in the scalar slots of repetitions 1
-    to 3), by any `Σ` with `SHA1(Σ) = C_e`. Not in Lean: the reverse pair (a list opening
-    checked against a scalar commitment) and the reach claim (that a scalar check reaches
-    only list commitments, dummies, the floor and scalar commitments: Lemma impl of the
-    paper), and with them the selection argument above.
+    Cross-kind openings. `PQSB.legacy_at_rest_script` (AtRestScript.lean) proves the same
+    bound for a game in which a list commitment can also be opened, in any component of the
+    output (the script uses it in the scalar slots of repetitions 1 to 3), by any `Σ` with
+    `SHA1(Σ) = C_e`, and `legacy_at_rest` is its special case. It is not the game against
+    the lock script, which is `legacy_lock_at_rest`. Not in Lean: the reverse pair (a list
+    opening checked against a scalar commitment) and the reach claim (that a scalar check
+    reaches only list commitments, dummies, the floor and scalar commitments: Lemma impl of
+    the paper, for repetitions 1 to 3). The bound against the lock needs neither, since
+    `Script.legacy_opening` reads its opening at repetition 0.
 
-    The uncapped builders. A run of a builder with no cap on the redraws (or reruns)
-    in which every secret is accepted within `N + 1` draws (or a run succeeds within
-    `N + 1` runs) is a run of the builder of cap `N`, so a win in such a run has
-    probability at most the bound. As `N` grows these wins exhaust all wins, so the
-    uncapped builder obeys the bound too. This limit step is not in Lean: `ProbComp`
-    has no unbounded loops. -/
+    The uncapped builders. The real builders have no cap on the redraws (or reruns).
+    `AtRestReal.lean` proves the same bounds for them (`legacy_at_rest_real`,
+    `legacy_at_rest_script_real`, `legacy_at_rest_real_per_loop`, `segwit_at_rest_real`),
+    and `LockReal.lean` against the lock scripts (`legacy_lock_at_rest_real`,
+    `segwit_lock_at_rest_real`). There the law of a loop is the supremum over its fuel (least
+    fixed point), which Lean takes as the definition: it has no unbounded loop to derive it
+    from. Still on paper: that semantics, the list loop of `legacy_four.py` with one budget
+    of draws for all list secrets, and the order of the cell shuffles
+    (`Chain/RealBasic.lean`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
@@ -143,9 +153,8 @@ theorem segwit_rho_le {E : ℕ} (hE : E ≤ 110) :
     The builder (`legacy_four.Lock.generate`) draws the secret of each entry again
     while its commitment repeats the commitment kept for an earlier entry or reads as
     a strict DER signature (`Dset`). `Redraw.deployed (T := N)` is that builder with
-    at most `N + 1` draws per secret. The bound holds for every cap `N ≥ 7`. For the
-    builder without a cap, the passage over every `N` is a limit argued on paper, not
-    in Lean (see the module docstring).
+    at most `N + 1` draws per secret. The bound holds for every cap `N ≥ 7`;
+    `legacy_at_rest_real` (`AtRestReal.lean`) passes it to the builder without a cap.
 
     For `S` scalar entries and `K` list entries with `9 ≤ S + K ≤ 400` (`9 = L²` for
     chains of at most `L = 3` links), any cells (`aux`, `cell`) whose free parts hold
@@ -222,8 +231,8 @@ theorem legacy_at_rest {A : Type} {S K t N : ℕ} (hSK : S + K ≤ 400) (hSK9 : 
     The builder (`p2wsh.Lock.generate`) refuses a key with two equal commitments, and
     the user runs it again under the same hash functions: `withRetry` with at most
     `N + 1` runs, the last key kept even if it is refused. The bound holds for any
-    number `N + 1 ≥ 2` of runs. For the builder rerun until it succeeds, the passage over
-    every `N` is a limit argued on paper, not in Lean (see the module docstring).
+    number `N + 1 ≥ 2` of runs; `segwit_at_rest_real` (`AtRestReal.lean`) passes it to
+    the builder run again until it succeeds.
 
     For `4 ≤ E ≤ 110` entries (`4 = L²` for chains of `L = 2` links), any cell order
     `aux`, cells whose free parts hold at least `2^200` scalars, signatures of

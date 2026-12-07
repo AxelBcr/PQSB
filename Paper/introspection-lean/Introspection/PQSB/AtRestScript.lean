@@ -23,12 +23,14 @@ import Introspection.Malleable.CommitRevealChainRedrawAlias
     have SHA1 chain points).
 
     Not modelled, as for `legacy_at_rest`: classical queries only, random oracles for
-    SHA256, RIPEMD160 and SHA1, the selection argument that an accepting spend contains a
-    valid opening, the reach claim (a scalar check reaches only list commitments, dummies,
-    the floor and scalar commitments: Lemma impl of the paper), and the reverse pair (a
-    list opening taken against a scalar commitment; it is not expressible in the current
-    alias interface). Allowing the alias in every component, and not only in the scalar
-    slots of repetitions 1 to 3, only helps the adversary. -/
+    SHA256, RIPEMD160 and SHA1, the reach claim (a scalar check reaches only list
+    commitments, dummies, the floor and scalar commitments: Lemma impl of the paper, for
+    repetitions 1 to 3), and the reverse pair (a list opening taken against a scalar
+    commitment; it is not expressible in the current alias interface). Allowing the alias in
+    every component, and not only in the scalar slots of repetitions 1 to 3, only helps the
+    adversary. This game is not the game against the lock script: that is
+    `legacy_lock_at_rest` (`ScriptAtRest.lean`), whose opening comes from repetition 0
+    (`Script.legacy_opening`), so it needs neither the reach claim nor the reverse pair. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
@@ -51,9 +53,8 @@ local macro "toReal_le" : tactic => `(tactic| (
     `legacy_at_rest`: for `9 ≤ S + K ≤ 400` entries, any cap `N ≥ 7`, any cells whose free
     parts hold at least `2^200` scalars, signatures of `t ≤ 2^10` openings, any `allowed` and
     `adm`, and every adversary that makes at most `Q` queries, the advantage is at most
-    `(Q + 1)·2^-150`. The bound holds for every cap `N ≥ 7`. For the builder without a cap,
-    the passage over every `N` is a limit that is not in Lean (see the module docstring of
-    `AtRest.lean`). -/
+    `(Q + 1)·2^-150`. The bound holds for every cap `N ≥ 7`; `legacy_at_rest_script_real`
+    (`AtRestReal.lean`) passes it to the builder without a cap. -/
 theorem legacy_at_rest_script {A : Type} {S K t N : ℕ} (hSK : S + K ≤ 400) (hSK9 : 9 ≤ S + K)
     (Lw : ℕ) (n : Fin S → ℕ) [∀ j, NeZero (freeWidth Lw (n j))]
     (hm : ∀ j, 2 ^ 200 ≤ freeWidth Lw (n j)) (aux : ProbComp A)

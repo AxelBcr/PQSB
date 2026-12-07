@@ -62,7 +62,9 @@ import Introspection.Malleable.Chain.Coincide
     `PQSB.legacy_at_rest` and `PQSB.segwit_at_rest` (`PQSB/AtRest.lean`)
     instantiate both with the builders' byte strings and samplers, per key and for
     classical queries: `(Q+1)·2^-150` for at most 400 commitments and `(Q+1)·2^-152` for
-    at most 110. The step to the builders without a cap is a limit that is not in Lean.
+    at most 110. `PQSB.legacy_at_rest_real` and `PQSB.segwit_at_rest_real`
+    (`PQSB/AtRestReal.lean`) pass both to the builders without a cap, with the law of a
+    loop taken as the supremum over its fuel.
 
     Proof. `Chain.experiment_eq_ideal` replaces the oracle by uniform links
     programmed into a uniform background table. If the chain values are

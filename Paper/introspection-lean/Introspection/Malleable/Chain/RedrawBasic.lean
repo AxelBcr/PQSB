@@ -16,8 +16,10 @@ import Introspection.Malleable.CommitRevealChain
     `Dset` and differs from the commitments kept for the earlier entries (`sel`).
     When all `T + 1` candidates are refused it keeps the last one. Drawing every
     candidate at the start changes nothing, since a candidate that is not looked at
-    is not used. The real builder has no limit on the draws; it agrees with this
-    one unless some secret is refused `T + 1` times (`Exhausted`).
+    is not used; for the real builder's lazy draws this is `Unbounded.prEvent_drawUpTo`
+    (`Chain/RealLazy.lean`). The real builder has no limit on the draws; it agrees with
+    this one unless some secret is refused `T + 1` times (`Exhausted`), and
+    `Unbounded.advantageReal_redraw_le` (`CommitRevealChainReal.lean`) bounds its advantage.
 
     The `E·(T+1)` candidates form a key of `Chain.scheme` with the entries
     `Fin (E * (T + 1))` (`idx`, `ent`, `lenB`, `encB`, `decB`, `bigSecrets`), so

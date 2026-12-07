@@ -46,8 +46,8 @@ import Introspection.Malleable.Chain.RedrawMarginal
     `∑ i, ρ_i^(T+1) + (E·(T+1))²·c0 + (T+1)²·E''·E'/M`, below `2^-176.8` for
     PQSB-legacy with the exact count of `Dset` (`2^-176.87` at 356 entries);
     `Redraw.advantage_redraw_cap_le_paper` (`CommitRevealChainRedrawCap.lean`) proves the
-    bound for every cap `N ≥ T`. The step to the builder without a cap is a limit that is
-    not in Lean.
+    bound for every cap `N ≥ T`, and `Unbounded.advantageReal_redraw_le`
+    (`CommitRevealChainReal.lean`) passes it to the builder without a cap.
 
     Proof. `Redraw.advantage_deployed_eq` moves the game to the ideal game of all
     `E·(T+1)` candidates, with uniform links for every candidate. A win there falls

@@ -16,7 +16,8 @@ import Introspection.PQSB.FavillaKeyBlock
     `HMAC-SHA512("Favilla PQSB lock v1", seed)`, and the value of each item
     `HMAC-SHA512(root, tag | index | level | item | ctr)`, its first 32 bytes. Both HMAC levels
     and PBKDF2 are random oracles: this is not a PRF argument. The seed and the root have
-    64 bytes in the code and 32 in the model, which only makes them easier to guess. The words
+    64 bytes in the code and 32 in the model, so the code is not literally an instance of the
+    theorem; that this only makes them easier to guess is argued, not proved. The words
     `m ← mnemonic` take each value with probability at most `κ`; `κ` must cover the words and
     the passphrase.
 
@@ -31,7 +32,8 @@ import Introspection.PQSB.FavillaKeyBlock
     the vault (`Vault.made`) when every scalar accepts one of its `C + 1` tries, the
     commitments are pairwise distinct, and one of the `C + 1` tries of the co-signature key is a
     secret key (`0 < key < n`); otherwise it returns an error and derives nothing more. The code
-    has `C = 65`: 66 tries.
+    has `C = 65`: 66 tries. Its other errors (an unknown level, `sbits <= 200`, `build_script`)
+    cannot happen for a given build.
 
     Attacker view (`keyLeak`), at rest, for one vault: the commitments, `s >> 204` of every
     scalar (`pqv_coarse`, read here from the openings), and the values of all the items other
@@ -40,10 +42,11 @@ import Introspection.PQSB.FavillaKeyBlock
     the cell order, the export (`FVPL`, version, level, index, program, public key, `N`, the
     commitments, the top bits), and everything about the other vaults of the same words, their
     exports and the openings of the spent ones included. A view that also needs the hash
-    chains (the commitments of another vault, the program `SHA256(witness script)` of this one,
-    a function of its commitments and public key) is computed by the adversary with queries,
-    counted in `Q` (SHA256 of the long script is outside the 520-byte points of the model, so
-    it is a query to an independent function, or counted in `Q`).
+    chains (the commitments of another vault) is computed by the adversary with queries,
+    counted in `Q`. The program `SHA256(witness script)` of this vault is a function of its
+    commitments and public key, but the script is longer than 520 bytes, so it is no point
+    of the model and is not counted in `Q`: it is a public function, independent of the
+    oracle, that the adversary computes itself.
 
     * `favilla_key_at_rest_joint`: for `E ≤ 110`, free parts of at least `2^200` scalars, any
       cell order, any `C`, and every adversary that makes at most `Q` queries,
@@ -51,8 +54,10 @@ import Introspection.PQSB.FavillaKeyBlock
       `favilla_at_rest_distinct`, with the code's sampler and a larger view.
     * `favilla_key_made`: `Pr[made] ≥ 1 - (E·ρ^(C + 1) + 2^-127 + 2^-147)`, for the fraction
       `ρ = (2^k - spread)/2^k` of the tries that the sampler rejects; `ρ ≤ 1/2`.
-    * `favilla_key_at_rest`: the KEY as built (79 commitments, `L = 2^247 - 1` at levels 80 and
-      88, 66 tries): `ρ ≈ 0.392`, `Pr[made] ≥ 1 - 2^-82` (`favilla_key_made_key`), and
+    * `favilla_key_at_rest`: the KEY as built (79 commitments, `PQV_N` in `pqv.h`;
+      `L = 2^247 - 1`, which `pqv_layout` sets for
+      every level it accepts; 66 tries): `ρ ≈ 0.392`, `Pr[made] ≥ 1 - 2^-82`
+      (`favilla_key_made_key`), and
       `Pr[win | made] ≤ (Q·(κ + 2^-255) + (Q + 1)·2^-152)·(1 + 2^-81)`. Equal commitments are
       refused, so the `2^-147` of `favilla_at_rest` is not in this bound.
 
@@ -69,12 +74,15 @@ import Introspection.PQSB.FavillaKeyBlock
 
     Not modelled. Quantum queries. Spends of this vault: its openings, the `SHA256` tags of
     its pins and the KEY's answers to the phone for it (at rest only). The dry run
-    (`reveal = 0`) answers from the top bits and the request, as the code says; Lean does not
-    check it. Side channels (`pqv_stage`, timing, faults). That the KEY's code is this model
-    (read by hand from `pqv.c`). The selection argument of the paper (that an accepting spend
-    holds a valid opening). One vault at a time: the bound holds for each vault, given all the
-    others; a union over vaults is not stated. One opening is enough: the bounds hold for
-    `t = 1`. -/
+    (`reveal = 0`) reads the scalars only through `pqv_coarse`, so it is a function of the
+    top bits and the request; this is read by hand from `pqv.c`, not checked in Lean. Side
+    channels (`pqv_stage`, timing, faults). That the KEY's code is this model (read by hand
+    from `pqv.c`). The lock script: `PQSB/FavillaKeyLock.lean` composes this model with the
+    opening that an accepting execution of the KEY's lock holds at its first pinned position
+    (`Script.segwit_opening`), in `favilla_key_lock_at_rest`; the pool rule for the other
+    positions is not in Lean. One vault at a time: the bound holds for each vault, given all
+    the others; a union over vaults is not stated. One opening is enough: the bounds hold
+    for `t = 1`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey

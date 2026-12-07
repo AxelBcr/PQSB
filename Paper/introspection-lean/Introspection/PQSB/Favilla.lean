@@ -10,7 +10,9 @@ import Introspection.Malleable.Chain.Rerun
 
 /-! Security at rest of a PQSB-segwit lock whose secrets the Favilla hardware key derives
     from its recovery words, while a phone holds the top bits of every scalar (issue #7 of
-    PQSB).
+    PQSB). This model follows the derivation as first described in issue #7.
+    `PQSB/FavillaKey.lean` models the KEY as its code (`pqv.c`) derives a vault, and
+    supersedes this file for the KEY's code.
 
     Key derivation (`favilla` below; `favKeygen` and `favSecrets` in `Chain/FavBasic.lean`).
     One uniform oracle on tagged points
@@ -59,17 +61,19 @@ import Introspection.Malleable.Chain.Rerun
     full evaluation at one point. This is a random-oracle statement, not the PRF argument:
     HMAC keyed by the root as a PRF covers only the last level, while the root step (public
     key, secret message) and PBKDF2 (low-entropy key) would need other assumptions in the
-    standard model. The model follows the derivation as described in issue #7, not the
-    source of the KEY (`pqv.c`, not checked). The sampler tries the counters
-    `0, 1, ..., C`, reads the 32 bytes of a try as a big-endian integer, and keeps the
-    first one that lies in the free part, else the value at counter `C`; a KEY that masks
-    the bytes, adds an offset or maps them to an offset in the cell is not covered. The
+    standard model. The model follows the derivation as first described in issue #7, not
+    the source of the KEY; `PQSB/FavillaKey.lean` follows `pqv.c`. The sampler tries the
+    counters `0, 1, ..., C`, reads the 32 bytes of a try as a big-endian integer, and keeps
+    the first one that lies in the free part, else the value at counter `C`; a KEY that
+    masks the bytes, adds an offset or maps them to an offset in the cell is not covered
+    here (`PQSB/FavillaKey.lean` covers the masking sampler of `pqv.c`). The
     adversary gets the commitments and the top bits. It is not given the co-signature
     key, other vaults made from the same words, or the KEY's answers to the phone beyond
     what the commitments and the top bits decide; whether the real answers are such
     functions is a property of the KEY's code, which Lean does not check. `κ` must cover
-    the words and the passphrase. That an accepting spend contains a valid opening is the
-    selection argument of the paper, which is not formalized. One opening is enough: the
+    the words and the passphrase. That an accepting spend contains a valid opening is in
+    Lean for the lock with pins (`Script.segwit_opening`); it is composed with the model of
+    `pqv.c` (`PQSB/FavillaKeyLock.lean`), not with this one. One opening is enough: the
     bounds hold for `t = 1`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
