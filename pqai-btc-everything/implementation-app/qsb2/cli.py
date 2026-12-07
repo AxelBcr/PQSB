@@ -1,4 +1,4 @@
-"""python3 -m qsb2 ...: SegWit PQSB (the P2WSH lock with pins) and Legacy PQSB, at the levels of the README.
+"""python3 -m qsb2 ...: SegWit PQSB (the P2WSH lock with tags over groups) and Legacy PQSB, at the levels of the README.
 
     count                                    level 80 of SegWit PQSB against its expected figures, and every level's figures
     check-mainnet                            the spends of the first P2WSH lock on mainnet, rebuilt and checked from public data
@@ -7,7 +7,8 @@
     p2wsh spend LOCK.json --outpoint TXID:V --amount SATS --to ADDR --fee SATS [--funding FUND.hex]
                 [--solver PATH | --python]   search, check, write LOCK.spend.hex for your own node to broadcast;
                                              a fee under 1 sat/vB is refused (--low-fee writes it all the same)
-    p2wsh demo [--level 80] [--real] [--python]      funded, spent, relayed and mined on regtest; test limits unless --real
+    p2wsh demo [--level 80] [--real] [--python] [--pins]   funded, spent, relayed and mined on regtest; test limits unless
+                                             --real; --pins: the earlier lock with pins, which is still spent
     p2wsh rate [--solver PATH]               the solver's rate here, and the time to sign at each level
 
     legacy new LOCK.json --level 124 [--D 58] [--network N]   the legacy lock with four components
@@ -28,6 +29,9 @@ the level's security. The legacy lock with four components is searched by the so
 without the SHA-256 instructions (search_cpu) is not used on a CPU that has them: Python's hashlib uses them, and the
 Python search is faster there.
 
+`p2wsh new` makes the lock with tags (qsb2/p2wsh_tags.py). `p2wsh spend` also spends a LOCK.json of the earlier locks,
+with pins or with none, that was funded before: those are no longer made.
+
 LOCK.json holds the secrets: it is written with mode 600 and must never be committed or shared. A lock is spent
 once: the tools refuse a second, different spend, which would show more openings.
 """
@@ -42,12 +46,12 @@ import sys
 import tempfile
 import time
 
-from . import check, ecc, estimates, legacy, legacy_four, legacy_four_solver, model, p2wsh, p2wsh_pins, predicate as pr, scan, solver
+from . import check, ecc, estimates, legacy, legacy_four, legacy_four_solver, model, p2wsh, p2wsh_pins, p2wsh_tags, predicate as pr, scan, solver
 from .script import hash160, parse, push_value
 from .tx import Tx, Input, parse_tx, script_of_address, p2wsh_address, dust, HRP
 
 ROOT = check.ROOT
-P2WSH_LEVELS = [str(b) for b in sorted(p2wsh_pins.LEVELS)]
+P2WSH_LEVELS = [str(b) for b in sorted(p2wsh_tags.LEVELS)]
 LEGACY_LEVELS = [str(b) for b in sorted(legacy_four.LEVELS)]
 
 
@@ -170,14 +174,20 @@ def _sign_once(a, build):
 
 # ---------------------------------------------------------------- count and the mainnet check
 def cmd_count(a):
-    lk = p2wsh_pins.PinLock.level(80)
-    print('SegWit PQSB, the P2WSH lock with pins, level 80: 79 commitments, 9 positions, 4 pinned, D = 56 then 8 x 59 [built]')
-    print(f'  {len(lk.script):,} bytes, {lk.ops()} operations (expected: 1,985 and 201)')
-    print(f'  signer: 2^{math.log2(lk.owner_tries()):.3f} tries a spend, with {lk.cutoff} arrangements left (expected: about 2^31.79)')
-    print(f'  forger: 2^{math.log2(lk.forgery_bound()):.3f} a try (expected: 2^-80.09)')
+    lk = p2wsh_tags.TagLock.level(80)
+    print('SegWit PQSB, the P2WSH lock with tags over groups, level 80: 113 commitments, 8 positions in 3 groups, D = 56 then 7 x 59 [built]')
+    print(f'  {len(lk.script):,} bytes, {lk.ops()} operations (expected: 2,686 and 201)')
+    print(f'  signer: 2^{math.log2(lk.owner_tries()):.3f} tries a spend, with at most {lk.cutoff} arrangement left (expected: about 2^27.46)')
+    print(f'  forger: 2^{math.log2(lk.forgery_bound()):.3f} a try (expected: 2^-80.00)')
     print(f'  the correction delta: 2^{math.log2(pr.delta(58)):.3f} at 58 bytes, 2^{math.log2(pr.delta(59)):.3f} at 59 '
           f'(expected: 2^-90.197 and 2^-82.304)')
-    print('\nSegWit PQSB levels: the lock with pins [built]; times at the rates of qsb2/estimates.py [estimate]')
+    print('\nSegWit PQSB levels: the lock with tags [built]; times at the rates of qsb2/estimates.py, measured on the earlier lock [estimate]')
+    print('  level  positions  commitments  schedule      joins  cap  lengths                         bytes  signer      forger a try  RTX 5090        MacBook M3')
+    for b in sorted(p2wsh_tags.LEVELS):
+        lk = p2wsh_tags.TagLock.level(b); g, m = estimates.p2wsh(lk)
+        print(f'  {b:<5}  {lk.h:<9}  {lk.n:<11}  {lk.sched:<12}  {lk.sizes:<5}  {lk.cutoff:<3}  {" ".join(map(str, lk.D)):<30}  {len(lk.script):,}  2^{math.log2(lk.owner_tries()):5.2f}    '
+              f'2^{math.log2(lk.forgery_bound()):7.2f}     {estimates.when(g):<15} {estimates.when(m)}')
+    print('\nThe earlier SegWit PQSB, the lock with pins: no longer made, still spent [built]; times [estimate]')
     print('  level  positions  commitments  pins  lengths                         bytes  signer      forger a try  RTX 5090        MacBook M3')
     for b in sorted(p2wsh_pins.LEVELS):
         lk = p2wsh_pins.PinLock.level(b); g, m = estimates.p2wsh(lk)
@@ -245,9 +255,18 @@ def _check_mainnet_one(fund_file, spend_file):
 
 
 # ---------------------------------------------------------------- the P2WSH lock
-def _p2wsh_lock(level, test=False):
-    """SegWit PQSB's lock, with pins, at a level of p2wsh_pins.LEVELS."""
-    return p2wsh_pins.PinLock.level(int(level), test=test)
+def _p2wsh_lock(level, test=False, pins=False):
+    """SegWit PQSB's lock, with tags over groups, at a level of p2wsh_tags.LEVELS. pins=True: the earlier lock with
+    pins at that level of p2wsh_pins.LEVELS, for a demo on regtest that such a lock is still spent."""
+    if pins: return p2wsh_pins.PinLock.level(int(level), test=test)
+    return p2wsh_tags.TagLock.level(int(level), test=test)
+
+
+def _p2wsh_words(lock):
+    """A SegWit lock's layout in words: the tags or pins it has."""
+    kind = p2wsh_tags.kind_of(lock)
+    if kind == 'tags': return f'{lock.h} positions in {lock.groups} groups with a tag each (schedule {lock.sched}, joins {lock.sizes}, cap {lock.cutoff})'
+    return f'{lock.h} positions, {lock.k} pinned' if kind == 'pins' else f'{lock.h} positions, no pins'
 
 
 def _require_mainnet_verifier(network):
@@ -261,8 +280,8 @@ def cmd_p2wsh_new(a):
     if a.test_limits and a.network == 'main': sys.exit('--test-limits gives almost no security: not on mainnet')
     _require_mainnet_verifier(a.network)
     lock = _p2wsh_lock(a.level, test=a.test_limits)
-    _write_secret(a.file, p2wsh_pins.to_json(lock, a.network))
-    print(f'{a.file}: {lock.n} commitments, {lock.k} pinned positions, {len(lock.script):,} bytes, {lock.ops()} operations, limits {list(lock.D)}')
+    _write_secret(a.file, p2wsh_tags.to_json(lock, a.network))
+    print(f'{a.file}: {lock.n} commitments, {_p2wsh_words(lock)}, {len(lock.script):,} bytes, {lock.ops()} operations, limits {list(lock.D)}')
     print(f'fund once: {p2wsh_address(a.network, lock.script)}')
 
 
@@ -314,7 +333,9 @@ def _build_p2wsh_spend(a, d):
     if d['network'] == 'main' and not a.funding:
         sys.exit('mainnet spend requires --funding and a built consensus verifier')
     _require_mainnet_verifier(d['network'])
-    lock = p2wsh_pins.from_json(d)
+    lock = p2wsh_tags.from_json(d)                  # the lock with tags, or an earlier lock that was funded before
+    if p2wsh_tags.kind_of(lock) != 'tags':
+        print(f'{a.file}: an earlier SegWit PQSB lock ({_p2wsh_words(lock)}): no longer made, spent as before')
     _p2wsh_coin(a, lock)
     most = lock.spend_vsize(script_of_address(a.to, d['network'])) if hasattr(lock, 'spend_vsize') else 0   # before the search,
     if a.fee < most - 1 and not a.low_fee: sys.exit(_low_fee(a.fee, most))                                   # which can be long
@@ -331,8 +352,9 @@ def _build_p2wsh_spend(a, d):
 
 
 def cmd_p2wsh_demo(a):
-    lock = _p2wsh_lock(a.level, test=not a.real)
-    print(f'lock: level {a.level}, {lock.n} commitments, {lock.h} positions, {lock.k} pinned, '
+    if a.pins and a.level not in map(str, p2wsh_pins.LEVELS): sys.exit(f'the earlier lock with pins has no level {a.level}')
+    lock = _p2wsh_lock(a.level, test=not a.real, pins=a.pins)
+    print(f'lock: {"the earlier lock with pins, " if a.pins else ""}level {a.level}, {lock.n} commitments, {_p2wsh_words(lock)}, '
           f'lengths {list(lock.D)}{"" if a.real else " (test limits)"}, {len(lock.script):,} bytes, {lock.ops()} operations')
     node = check.Node()
     try:
@@ -565,16 +587,20 @@ def cmd_legacy_demo(a):
 
 def cmd_p2wsh_rate(a):
     """The solver's rate for SegWit PQSB's lock on this machine, at level 80's lengths, and the expected time to sign at
-    every level."""
+    every level; then the same for the earlier lock with pins, at that rate, for a vault made before."""
     path = a.solver or solver.default_solver()
     if not path or not os.path.exists(path): sys.exit('no solver: run solver/build.sh, or name one with --solver')
-    n, sec = solver.rate(p2wsh_pins.PinLock.level(80), path, a.seconds or 4.0)
+    n, sec = solver.rate(p2wsh_tags.TagLock.level(80), path, a.seconds or 4.0)
     print(f'{os.path.basename(path)}: the search of SegWit PQSB on this machine [measured, on the lock of level 80]')
     print(f'  {n / sec:>14,.0f} tries a second ({n:,} tries in {sec:.2f} s in the solver)')
     print(f'Expected time to sign on this machine with {os.path.basename(path)} [estimate: the expected tries at this rate]')
+    for b in sorted(p2wsh_tags.LEVELS):
+        t = p2wsh_tags.TagLock.level(b).owner_tries()
+        print(f'  level {b:<4} 2^{math.log2(t):.2f} tries: {estimates.when(t / (n / sec))}')
+    print('A vault of the earlier lock with pins, at the same rate [estimate]')
     for b in sorted(p2wsh_pins.LEVELS):
         t = p2wsh_pins.PinLock.level(b).owner_tries()
-        print(f'  level {b:<4} 2^{math.log2(t):.2f} tries: {estimates.when(t / (n / sec))}')
+        print(f'  pins {b:<5} 2^{math.log2(t):.2f} tries: {estimates.when(t / (n / sec))}')
 
 
 def cmd_legacy_rate(a):
@@ -631,6 +657,7 @@ def main(argv=None):
     s = w.add_parser('demo'); s.add_argument('--python', action='store_true')
     s.add_argument('--level', choices=P2WSH_LEVELS, default='80')
     s.add_argument('--real', action='store_true', help='the level\'s real lengths; without it every position at 59 bytes')
+    s.add_argument('--pins', action='store_true', help='the earlier lock with pins at this level: no longer made, still spent')
     s = w.add_parser('rate'); s.add_argument('--solver', help='the solver to measure; by default the one built in solver/')
     s.add_argument('--seconds', type=float, help='run for about this long in the solver; 4 by default')
     l = sub.add_parser('legacy').add_subparsers(dest='sub', required=True)

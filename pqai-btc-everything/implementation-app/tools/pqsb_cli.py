@@ -281,7 +281,7 @@ def spend(mode, level, hw):
     if read('spend'): return sent(mode, False)
     r, src = A.rates_of(hw, mode)
     if r is not None:
-        t = estimates.when(estimates.seconds(mode, A.lock_of(mode, level), r))
+        t = estimates.when(estimates.seconds(mode, A.lock_of(mode, level, A.earlier_open()), r))
         say(f'  The search takes {"" if t.startswith("under") else "about "}{t} on average: it can finish much sooner or take much longer.')
     address = A.pay_to                                       # an address of the vault's network, whose script sets the size
 
@@ -431,7 +431,7 @@ def pick_vault():
         if hidden: say(f'\n{hidden} vault{"s" if hidden > 1 else ""} in {A.STATE["home"]}, none of them shown: starting a new vault.')
         return None
     say(f'\nYour vaults, in {A.STATE["home"]}' + (f' ({hidden} more hidden by --show or --hide-spent)' if hidden else '') + ':')
-    rows = [[str(i), '(vaults folder)' if v['name'] == '.' else v['name'], f"{NAMES[v['mode']]}, {v['level']} bits, {NET[v['network']]}",
+    rows = [[str(i), '(vaults folder)' if v['name'] == '.' else v['name'], f"{NAMES[v['mode']]}, {v['level']} bits, {NET[v['network']]}" + (', earlier lock' if v.get('lock') in ('pins', 'plain') else ''),
              f"{v['sats']:,} sats" if v['sats'] else '', v['status']] for i, v in enumerate(vs, 1)]
     w = [max(len(r[c]) for r in rows) for c in range(5)]
     for r in rows:
@@ -458,6 +458,9 @@ def wizard(folder=None, network=None):
         if problem: raise ValueError(f'{folder}: {problem}')
         A.STATE.update(folder=folder, mode=mode, level=level, network=stored_net)
         say(f'\n{A.STATE["folder"]}: {NAMES[mode]} at level {level}, on {NET[A.STATE["network"]]}.')
+        if A.lock_kind(folder) in ('pins', 'plain'):
+            say(f'  This vault holds SegWit PQSB\'s {A.LOCK_WORDS[A.lock_kind(folder)][4:]}. It is funded and spent as before, and the')
+            say('  times shown are that lock\'s. A new vault gets the lock with tags, which takes fewer tries to sign.')
         hw = 'auto'
     else:
         mode = pick_mode(); A.STATE['mode'] = mode
