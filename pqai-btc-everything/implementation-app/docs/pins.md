@@ -239,9 +239,7 @@ tries.
   on regtest at test lengths (`p2wsh demo --pins --level 87` in `tests/run.py --regtest`); neither was spent at its real
   lengths. Nobody has reviewed the bound with 6 pins.
 * **[open] Levels 77, 79, 85 and 93.** Their figures are counted and tested here (`tests/pins.py`, `tests/run.py`); none
-  was spent at its real lengths in this repository. The scripts of all ten levels, as test locks from a public label,
-  are given as bytes that Lean's kernel checks in the proofs of `post-quantum-bitcoin-multisig` (`gate-proof/`), with
-  the bound for every number of pins.
+  was spent at its real lengths in this repository.
 
 ## Run
 

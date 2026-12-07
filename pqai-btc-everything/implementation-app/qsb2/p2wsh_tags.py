@@ -351,8 +351,8 @@ class TagLock(p2wsh.Lock):
     def forgery_bound(self, arrangements_=None):
         """The bound on one try with the openings and tags of one spend that leaves `arrangements_` (the cutoff if not
         given): the first term of p2wsh.Lock.forgery_bound with the arrangements in the place of h!, and its second
-        term unchanged. The form of chain_party_tag_first (gate-proof/lean/GateProof/TagFirstChance.lean); the second
-        term there is written with a count that differs from delta in its seventh digit, 22 bits under the first."""
+        term unchanged. The first term is relaxed_alpha_tagged of pqsb-lean/PQSB/MultiPins113.lean for the layout of
+        levels 64 to 88."""
         A = arrangements_ or self.cutoff
         p = [pr.p_upto(D) for D in self.D]
         second = sum(pr.ff(self.h, l) * math.prod(p[:l - 1]) * pr.delta(self.D[l - 1]) for l in range(1, self.h + 1))

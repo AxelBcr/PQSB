@@ -9,7 +9,6 @@ import json
 import math
 import os
 import random
-import re
 import subprocess
 import sys
 import tempfile
@@ -80,34 +79,14 @@ def figures():
          and abs(lk.owner_tries() * lk.kept() - lk.owner_tries(1.0)) < 1e-6 * lk.owner_tries(1.0), f'{hist}')
 
 
-def proved_bytes():
-    """The class against the builder whose bytes Lean's kernel checked: research/tagfirst/ilock.py for the same secrets,
-    and, where gate-proof/ is beside this tree, the script held in each level's Lean file."""
-    print('The scripts against the builder of the proofs')
+def research_bytes():
+    """The class against the builder of the research: research/tagfirst/ilock.py for the same secrets."""
+    print('The scripts against the builder of the research')
     sys.path.insert(0, os.path.join(ROOT, 'research', 'tagfirst'))
     import ilock
     same = [ilock.script_of(lk.coms, lk.pub, lk.D, lk.sched, lk.sizes) == lk.script
             for lk in (tags.TagLock.level(b) for b in sorted(tags.LEVELS))]
     test('every level: the script is the one research/tagfirst/ilock.py builds from the same commitments and key', all(same))
-    lean = os.path.join(ROOT, '..', '..', 'gate-proof', 'lean', 'GateProof')
-    if not os.path.isdir(lean):
-        print('  (gate-proof/ is not beside this tree: the Lean files were not compared)'); return
-    N, label, found = p2wsh.N, 'tagfirst check', []
-    for bits, (limits, n, sched, sizes, cap) in sorted(tags.LEVELS.items()):
-        rng = random.Random(hashlib.sha256(f'{label} {sched} {sizes} {list(limits)} {n} {cap}'.encode()).digest())
-        L = pr.bounds(max(limits))[1]                                    # as gate-proof/check/tagfirst_levels.test_lock
-        lo, hi = L + 1, (N - 1) // 2 - L
-        width = (hi - lo + 1) // n; spread = width - 2 * L - 1
-        cells = list(range(n)); rng.shuffle(cells)
-        scalars = [lo + c * width + rng.randrange(spread) for c in cells]
-        lk = tags.TagLock(scalars, 1 + rng.randrange(N - 1), limits, sched, sizes, cap)
-        held = None
-        for name in sorted(os.listdir(lean)):
-            if not re.fullmatch(r'TagFirst(Near|Level)\d+\.lean', name): continue
-            if f'h "{lk.script.hex()}"' in open(os.path.join(lean, name), encoding='utf-8').read(): held = name; break
-        found.append((bits, held))
-    test('every level: the lock of the public test label is, byte for byte, the script of a Lean file whose theorems the '
-         'kernel checked', all(name for _, name in found), ', '.join(f'{b}: {name}' for b, name in found))
 
 
 def arrangements_by_hand():
@@ -409,7 +388,7 @@ def Tx_witness(path):
 
 
 if __name__ == '__main__':
-    figures(); proved_bytes(); arrangements_by_hand(); picks_against_the_script(); damaged_witnesses(); whole_locks()
+    figures(); research_bytes(); arrangements_by_hand(); picks_against_the_script(); damaged_witnesses(); whole_locks()
     spend_sizes(); lock_files(); earlier_lock_spends(); solver_search()
     print(f'\n{FAILED} failed' + ('' if LIBRARY else '; the consensus library was not built, so only the model judged'))
     sys.exit(1 if FAILED else 0)

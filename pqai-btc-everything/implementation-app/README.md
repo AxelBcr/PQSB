@@ -35,9 +35,10 @@ Computation costs are separate from Bitcoin transaction fees.
 
 * Nothing here has been audited.
 * The forgery figures rest on our security arguments and on the assumptions in [`docs/security.md`](docs/security.md).
-  For SegWit PQSB's lock the form of the bound is machine-checked on a model of the script, under those assumptions
-  ([`docs/tags.md`](docs/tags.md), "What is proved"). The part of the signer's solutions that is kept is simulated,
-  and the software that makes and spends a lock is tested, not proved. No proof has been machine-checked for Legacy
+  For SegWit PQSB's lock at levels 64, 72, 80 and 88 the bound and the pool rule are machine-checked on a model with
+  entries as indices, not on the script ([`docs/tags.md`](docs/tags.md), "What is proved"). The part of the signer's
+  solutions that is kept is simulated, and the script and the software that makes and spends a lock are tested, not
+  proved. No proof has been machine-checked for Legacy
   PQSB's script.
 * Legacy PQSB's list selections have no clamp; that every accepted spend selects the disclosed entries is an
   argument, tried by the tests, not a proof.

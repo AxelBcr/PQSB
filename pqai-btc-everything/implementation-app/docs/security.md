@@ -18,8 +18,9 @@ alpha <= h! prod p_i + sum_i (h)_i (prod_{j<i} p_j) Delta_i
 with p_i the chance of T within D_i bytes and Δ_i the correction for other signatures: a T with another first
 number, or another hash type. Δ is 2^-90.197 at 58 bytes and 2^-82.304 at 59. With tags over groups, the
 arrangements a spend leaves a forger, at most the level's cap, take the place of h! ([`tags.md`](tags.md)): at level
-80, with a cap of 1, the bound is 2^-80.00. The form of that bound is machine-checked on a model of the script
-(`gate-proof/`); the part of the signer's solutions within the cap is simulated. With the pins of the earlier lock the
+80, with a cap of 1, the bound is 2^-80.00. At levels 64 to 88 that bound is machine-checked on a model with entries
+as indices (`pqsb-lean/PQSB/MultiPins113.lean`), not on the script; the part of the signer's solutions within the cap
+is simulated. With the pins of the earlier lock the
 arrangements are 120 ([`pins.md`](pins.md)): 2^-80.09 at level 80. Each level applies the same bound to its own
 lengths.
 
