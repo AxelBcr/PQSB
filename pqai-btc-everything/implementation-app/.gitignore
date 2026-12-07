@@ -24,3 +24,4 @@ explorer/.index-*.json
 *.jobs/
 # the count of research/tagfirst, built with g++
 research/tagfirst/count
+research/tagfirst/levels/screen.tsv
