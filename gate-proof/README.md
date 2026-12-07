@@ -107,6 +107,7 @@ statements" maps the paper's statements to theorems.
 | `lean/GateProof/PinLevel64.lean`, `PinLevel72.lean`, `PinLevel77.lean`, `PinLevel79.lean`, `PinLevel85.lean`, `PinLevel87.lean`, `PinLevel93.lean`, `PinLevel95.lean`, `PinLevel91.lean` | The other levels of the PQSB repository's builder and of `p2wsh_pins.LEVELS` at 36660a8, and the paper's third SegWit profile, as bytes that the kernel checks. See "The lock with pins at 36660a8" |
 | `lean/GateProof/ChainFirst.lean` | The second part of the bound in the quoted form, for a chain, the lock's gates, pins and `q` tries. See "The second part in the quoted form" |
 | `lean/GateProof/TagFirst.lean`, `TagFirstBytes.lean`, `TagFirstCases.lean`, `TagFirstChance.lean`, `TagLevel8.lean`, `TagLevel9.lean` | The candidate with tags over groups of `research/tagfirst/`: its script from any witness, as bytes, the walk and the count of arrangements, a party with one spend, the chance, and its two layouts as bytes. See "Tags over groups, checked first, interleaved" |
+| `lean/GateProof/TagFirstLevel64.lean` to `TagFirstLevel104.lean` | The thirteen locks of the levels of tags over groups (veilgets/test-pqsb-stuff, branch `tagfirst-levels`), as bytes. See "The levels of tags over groups" |
 | `lean/GateProof/Hints.lean` | Search hints: the setup rule from the high parts, the search's test over a hint's range. See "Search hints" |
 | `lean/GateProof/Axioms.lean` | Prints the axioms of 580 theorems during the build |
 | `check/script_model_check.py` | The script model against an unmodified Bitcoin Core, on random witnesses |
@@ -2417,6 +2418,34 @@ whole bound rounds to the first term.
 * *Not tried:* the candidate on Bitcoin Core in this work. Its README
   reports the consensus library on whole locks at test lengths and on
   every forger order on a pool of 16.
+
+### The levels of tags over groups (veilgets/test-pqsb-stuff)
+
+Added 7 December 2026 on the branch `tagfirst-levels` of the test copy
+`veilgets/test-pqsb-stuff`, where the candidate sits in
+`pqai-btc-everything/implementation-app/research/tagfirst/` beside that
+repository's `qsb2` (branch `tagfirst-import`). No existing theorem or
+statement was changed.
+
+* `TagFirstLevel64.lean` to `TagFirstLevel104.lean`: the thirteen locks
+  of `research/tagfirst/levels/levels.json`, one for each target level,
+  as bytes that the kernel checks, written by
+  `check/tagfirst_instance.py --levels` from the public test label
+  `'tagfirst check'`. Schedules `AllBlCllllf 422` and `AlBllCllllf 224`
+  (8 positions, 113 commitments) and `AllBlClllllf 424` (9 positions, 82
+  commitments). **[machine-checked]** In each, `bytes_eq`, `parse_eq`,
+  `nodup`, `len20`, `chain`, `shape`, `ok`, `cover` and `sound`, as in
+  `TagLevel8.lean`; `lake build` passes with them, and `Axioms.lean`
+  prints their axioms: none for the first six, `propext` and `Quot.sound`
+  for `ok`, the three for `cover` and `sound`.
+* `check/tagfirst_levels.py` reads that tree by default and checks the
+  builder's files by their git blob ids on `tagfirst-import`, in place of
+  a worktree at 33dbd7b. `check/tagfirst_check.py --levels` adds the
+  level locks to part 1 and their schedules to part 2.
+  `check/tagfirst_contracts_check.py` uses that repository's `qsb2` for
+  the scripts, the transactions, the consensus library and the node.
+* The levels themselves, what was counted, measured and estimated, are
+  in `research/tagfirst/levels/README.md` there.
 
 ### Search hints
 

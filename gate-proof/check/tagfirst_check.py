@@ -18,6 +18,7 @@ QSB2_TAGFIRST_TREE (tagfirst_levels.py). Test locks from a public label; nothing
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_check.py --quick   # 60 draws
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_check.py --bytes   # part 1 alone, seconds
     python3 tagfirst_check.py --bytes --levels       # part 1 for the README's layouts and every lock of levels.json
+    python3 tagfirst_check.py --quick --levels       # and part 2 for their schedules too
 """
 import os
 import subprocess
@@ -146,7 +147,12 @@ def main():
     src = os.path.join(T.tree(), 'research', 'tagfirst', 'count.cc')
     built = subprocess.run(['g++', '-O2', '-o', exe, src], capture_output=True, text=True).returncode == 0
     if not built: bad.append('count.cc did not build')
-    for sched, sizes in SMALL:
+    small = list(SMALL)
+    if '--levels' in sys.argv:              # the schedules of levels.json without their free lookup
+        for _, row in T.level_rows():
+            k = (row['sched'].replace('f', ''), row['sizes'])
+            if k not in small: small.append(k)
+    for sched, sizes in small:
         evs, ng, h = T.resolve(sched, sizes)
         lines, py, nodraw = [], [], 0
         for bypos in draws(POOL, h, runs, SEED):

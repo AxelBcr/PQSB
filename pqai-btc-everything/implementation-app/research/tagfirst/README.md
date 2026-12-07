@@ -97,3 +97,8 @@ python3 irun.py real AlBllCllllf 232 113 1 56 30   # 30 spends at 2^-80, about 5
 python3 irun.py real AllBllClflll 324 82 3 57 20   # the nine-position lock
 python3 schedules.py 9 3 | python3 fit.py          # every schedule, with the commitments that fit
 ```
+
+## Levels
+
+Which levels of SegWit PQSB this candidate reaches, against the lock with pins, with the proofs, the counts and spends
+of each: [`levels/README.md`](levels/README.md) (branch `tagfirst-levels` of the test copy of PQSB).
