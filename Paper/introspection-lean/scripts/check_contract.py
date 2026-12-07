@@ -25,6 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "Introspection"
 TEX = ROOT.parent / "introspection-pqsb.tex"
 ALLOW = ROOT / "scripts" / "contract_allow.txt"
+PQSB_LEAN = ROOT.parent.parent / "pqsb-lean"  # the authors' other project, cited as pqsb-lean/...
 BASE = "bf36c86"  # the authors' commit; their files keep their own style
 
 DECL = re.compile(
@@ -115,10 +116,12 @@ def main():
 
     sources = sorted(SRC.rglob("*.lean"))
     rels = {p.relative_to(ROOT).as_posix() for p in sources} | {"Audit.lean"}
+    rels |= {"pqsb-lean/" + p.relative_to(PQSB_LEAN).as_posix()
+             for p in PQSB_LEAN.rglob("*.lean") if ".lake" not in p.parts}
     docs = [("README.md", readme)]
     docs += [(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8")) for p in sources]
     for where, text in docs:
-        for path in set(re.findall(r"[\w/]+\.lean", text)):
+        for path in set(re.findall(r"[\w/-]+\.lean", text)):
             if not any(r == path or r.endswith("/" + path) for r in rels):
                 errors.append(f"E4 {where}: names {path}, which does not exist")
 

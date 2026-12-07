@@ -109,3 +109,11 @@ import Introspection
 #print axioms Introspection.PQSB.favilla_key_lock_at_rest_joint
 #print axioms Introspection.PQSB.legacy_aliasOpen
 #print axioms Introspection.PQSB.legacy_aliasOK
+#check @Introspection.PQSB.Script.segwit_pool
+#print axioms Introspection.PQSB.Script.segwit_pool
+#check @Introspection.PQSB.Script.segwit_impl
+#print axioms Introspection.PQSB.Script.segwit_impl
+#print axioms Introspection.PQSB.Script.segwit_opening_any
+#check @Introspection.PQSB.segwit_lock_at_rest_any
+#print axioms Introspection.PQSB.segwit_lock_at_rest_any
+#print axioms Introspection.PQSB.segwit_lock_at_rest_any_real
