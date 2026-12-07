@@ -8,7 +8,7 @@ it that is already funded is still spent: see "Locks made before".
 No lock with tags has been funded on mainnet, and none has been spent on a node from this branch: see "What has not
 run".
 
-Marks: **[proved]** Lean's kernel checked it (`lake build` in `gate-proof/lean`); **[tested]** ran through the model of
+Marks: **[proved]** Lean's kernel checked it (`lake build` in `pqsb-lean`); **[tested]** ran through the model of
 the script and Bitcoin Core's consensus library; **[computed]** a formula or a count of this repository;
 **[simulated]** random draws of `research/tagfirst/count.cc`; **[measured]** ran on the machine named; **[estimated]**
 from a rate measured on another lock or other hardware; **[extrapolated]** expected tries at the level's lengths over a
@@ -60,10 +60,10 @@ bytes: within the standard P2WSH relay limits.
 
 * **The levels have the names of the lock with pins'.** For each level of that lock, this is the layout with the
   fewest signer's tries whose bound is within half a bit of that level's, from a search over 2 to 4 groups, 7 to 10
-  positions and caps 1 to 6 (`research/tagfirst/levels/near.md`, `levels_near.py`).
+  positions and caps 1 to 6 (`research/tagfirst/levels/near.md`).
 * **Forger's bound.** `A prod p_i + sum_l (h)_l (prod_{j<l} p_j) delta_l` for a spend that leaves `A` arrangements,
-  `A` at the cap (`TagLock.forgery_bound`). The form is that of `chain_party_tag_first` **[proved]**; the numbers are
-  **[computed]**. The second part is 17 bits or more under the first. See "What is proved".
+  `A` at the cap (`TagLock.forgery_bound`). The first part is `relaxed_alpha_tagged` **[proved]** for the layout of
+  levels 64 to 88; the numbers are **[computed]**. The second part is 17 bits or more under the first. See "What is proved".
 * **Part kept.** The part of the signer's solutions that have tags and leave at most the cap. **[simulated]**: 60,000
   draws of `count.cc` for 8 positions, 8,000 for 9 (`p2wsh_tags.DRAWS`). Not proved.
 * **Signer's tries.** `1 / ((N)_h prod p_exact(D_i) kept)`. **[computed]** from the part kept.
@@ -113,33 +113,20 @@ cpu_ratio.json`).
 
 ## What is proved
 
-In `gate-proof/lean` (Lean 4, `lake build`), for the model of the script stated there and under its assumptions and
-contracts (`gate-proof/README.md`, "Tags over groups, checked first, interleaved" and "The levels of tags over
-groups"):
-
-* **[proved]** The script of any schedule, from any witness: what an accepting run forces (claim 1), the cases of a
-  party that holds one spend (claim 3, `tag_party`), and the chance (claim 4, `chain_party_tag_first`), whose form is
-  the bound above.
-* **[proved]** For a test lock of each level's schedule, joins, commitments and lengths, given as bytes: the bytes
-  parse to the modelled program, the commitments are distinct and 20 bytes long, and the lock meets the conditions of
-  the claims (`bytes_eq`, `parse_eq`, `nodup`, `len20`, `chain`, `shape`, `ok`, `cover`, `sound`). The files are
-  `TagFirstNear64.lean`, `Near72`, `Near77`, `Near79`, `TagFirstLevel79` (level 80), `Near85`, `Near87`,
-  `TagFirstLevel87` (level 88), `Near93` and `TagFirstLevel95`.
-* **[tested]** `tests/tags.py` builds that test lock of every level with `p2wsh_tags.script_of` and finds its bytes
-  in the level's Lean file; `script_of` gives the bytes of `research/tagfirst/ilock.py`'s builder on every layout. A
-  real lock differs from the test lock in its commitments and its key.
+* **[tested]** `tests/tags.py` checks that `script_of` gives the bytes of `research/tagfirst/ilock.py`'s builder on
+  every layout.
 * **[proved]** In the paper's Lean project, `pqsb-lean/PQSB/MultiPins113.lean`, for the layout of levels 64, 72, 80
   and 88 (`AllBlCllllf 422`, 113 commitments) with entries as indices: the picks as a check on openings and tags and
   as a function of the eight witness numbers, and that the two agree; the arrangements as pairs of an order and an
   aim, and that the orders are no more than the pairs; one spend with a single arrangement; the bound with the pairs
   in the place of h!; the bounds 2^-64.00 to 2^-96.00 on secp256k1; operations, bytes, sizes and fees; and a run of
   the 19 fixed depths on named items. Hashes, tags and the Script interpreter are not modelled there, and a variable
-  `OP_ROLL` that points outside the pool is left to `gate-proof`. **[tested]** Its model gives what `run`,
+  `OP_ROLL` that points outside the pool is argued in the paper's Appendix D, not proved. **[tested]** Its model gives what `run`,
   `solve_tags` and `arrangements` give on 21 draws (`pqsb-lean/scripts/tag113_vectors.py`).
-* **[assumed]** The assumptions of `gate-argument.md` named there, and contracts 1 to 3 and 5 to 8; contracts 7
-  (numbers of four bytes, signed) and 8 (digests of 20 bytes) are new with this lock and were checked on a node.
-* **Not proved:** the part of the signer's solutions kept **[simulated]**, the signer's tries **[computed]**, the
-  numbers of the bound **[computed]**, and the Python that makes and spends a lock **[tested]**.
+* **Not proved:** the script itself, from any witness (what an accepting run forces, and that no witness reaches
+  outside the pool) **[tested]**; the layouts of levels 77, 79, 85, 87, 93 and 95; the part of the signer's solutions
+  kept **[simulated]**; the signer's tries **[computed]**; the numbers of the bound **[computed]**; and the Python
+  that makes and spends a lock **[tested]**.
 
 ## What was tested
 

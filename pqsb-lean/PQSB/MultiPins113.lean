@@ -1786,11 +1786,11 @@ argument `x` reaches pool depth `x - u` when `u ≤ x < u + P`; `tagPoolRunDepth
 depth. An argument `x < u` brings one of those numbers to the top (`tag113_rolls_shape`, part 1):
 the model rejects it (a negative depth in `takeAtIdx`), and the script rejects it because the
 next `OP_EQUALVERIFY` compares that number, at most four bytes, with the 20-byte output of
-`OP_RIPEMD160` or `OP_HASH160`. That byte-length argument is not proved here: it is contracts 7
-and 8 of `gate-proof` (`IntContract`, `DigestLengthContract`), where `tlock_sound` rules this case
-out on the script's bytes. Likewise an argument `x ≥ u + P` lands on a witness item under the pool
-(part 3); the model rejects it (out of range in `takeAtIdx`), and its exclusion in the script is
-again left to the Script-level model of `gate-proof`, which this project does not contain. -/
+`OP_RIPEMD160` or `OP_HASH160`. That byte-length argument is not proved here: Script numbers
+and digests are not modelled in this file, and the argument is the paper's (Appendix D). Likewise
+an argument `x ≥ u + P` lands on a witness item under the pool (part 3); the model rejects it (out
+of range in `takeAtIdx`), and its exclusion in the script is again argued in the paper and not
+formalized. -/
 
 section StackLayout
 

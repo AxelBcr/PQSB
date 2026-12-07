@@ -208,8 +208,9 @@ paper's informal statement have to be compared by a reader.
 - **The 113-commitment lock** (`MultiPins113.lean`): the Monte Carlo fraction `p_tot`, the
   Script interpreter, and a variable `OP_ROLL` argument outside the pool. The model rejects such
   an argument. In the script, an argument below the pool brings a witness number to the top, and
-  its exclusion rests on the byte-length contracts 7 and 8 of `gate-proof`, which this project
-  does not contain. The exclusion of an argument past the pool is likewise left to that model.
+  its exclusion rests on the byte lengths of Script numbers (at most four) and digests (20), which
+  are not modelled here. The exclusion of an argument past the pool is likewise argued in the
+  paper's Appendix D and not formalized.
 - **Proposition 3**: its last sentence, that the factors of the slots multiply, and the case of
   equal subset sizes, which the paper leaves open.
 - **Appendix E**: the reused-subset-hash correction (`δ`, `W_+`) and the moments of `T_ρ`.

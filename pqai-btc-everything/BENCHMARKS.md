@@ -176,8 +176,7 @@ measured here. The RTX 5090 rate is the mean of five runs of about 20 s at level
 (`benchmarks/rtx5090-segwit-tags.md`); the M3 rates and the six spends are in `benchmarks/macbook-m3-hybrid.md`,
 section 6. No spend has run on the RTX 5090, and none at the real lengths of 88 bits or more. The paper's row at 95
 bits is the same script with a cap of 2; the tools' level 95 is a sibling schedule (`AlBllCllllf 224`) with the same
-tries. 96 bits is a row of the paper and not a level of the tools; its lock is checked as bytes in
-`../gate-proof/lean/GateProof/TagFirstLevel96.lean`. Levels 77, 79, 85, 87 and 93 of the tools are not in the paper
+tries. 96 bits is a row of the paper and not a level of the tools. Levels 77, 79, 85, 87 and 93 of the tools are not in the paper
 (`implementation-app/docs/tags.md`).
 
 ## SegWit, the P2WSH lock with pins
