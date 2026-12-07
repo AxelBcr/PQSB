@@ -12,6 +12,8 @@ rates; **[paper]** is the paper's own figure, a projection from assumed rates.
 | `benchmarks/rtx5090.md` | the RTX 5090 rates and 36 spends, from `implementation-cuda/docs/legacy.md` |
 | `benchmarks/macbook-m3-metal.md` | the M3 Python rates, and the M3 GPU rates and 8 spends of the earlier Metal build (`implementation-metal/`), as the MacBook session wrote it |
 | `benchmarks/macbook-m3-metal-main.md` | the M3 GPU figures of the Metal builds in `implementation-app/`: legacy rates, 5 spends at level 124 and 1 at 132, 10 SegWit spends at levels 64 and 68 of the lock without pins, and 7 at level 80 of the lock with pins; the earlier spends rescaled to the faster build. These are the M3 GPU figures used below and in the paper |
+| `benchmarks/rtx5090-segwit-tags.md` | the RTX 5090 on the SegWit lock with tags: seven runs of `p2wsh rate` at level 80, rates only |
+| `benchmarks/macbook-m3-hybrid.md` | the M3 with the ARM build's SHA-256 rounds written out, the GPU and CPU builds at once (`--hybrid`), and the SegWit lock with tags: rates, and 6 spends of that lock at level 80 on regtest |
 | `benchmarks/extrapolation.txt` | every setting of the paper built here, with its time at each machine's measured rates |
 
 Both snapshots start from `implementation-main/`. They were written at the same time and each adds its own
@@ -61,23 +63,43 @@ build before and the build after side by side. Tries a second **[measured]**:
 The M3's subset rate is unchanged, but a subset search now stops sooner after its hit (at level 92, 0.39 s against
 1.6 s). Outside the solver, a Legacy spend at level 92 now takes 0.16 s of host work where it took 0.84 s.
 
-Expected time to sign at these rates **[estimate]**, as the builder (`qsb2/estimates.py`) and the README give them:
+**Since then, on the SegWit lock the tools now make** (the lock with tags over groups,
+`implementation-app/docs/tags.md`), at level 80. Tries a second **[measured]**:
 
-| setting | RTX 5090 | M3 GPU | 4 x86 cores |
-|---|---|---|---|
-| SegWit 72 | under a second | under a second | under a second |
-| SegWit 80 | under a second | 73 s | 88 s |
-| SegWit 87 | 59 s | 77 min | 94 min |
-| SegWit 88 | 4 min | 5.2 hours | 6.3 hours |
-| SegWit 95 | 4.2 hours | 14 days | 17 days |
-| Legacy 124 | under a second | 24 s | 41 s |
-| Legacy 132 | 9 s | 12 min | 20 min |
-| Legacy 140 | 14 min | 17 hours | 28 hours |
+| machine, build | lock with pins | lock with tags |
+|---|---|---|
+| RTX 5090, CUDA (`search`) | 3.83 billion, on the build before the optimisations | 5.40 billion: the average of five runs of about 20 s in a row, 5.31 to 5.49 billion (`benchmarks/rtx5090-segwit-tags.md`) |
+| M3 GPU, Metal (`search_metal`) | 54.4 million | 57.1 million |
+| M3, 8 CPU cores, the ARM build with the SHA-256 instructions (`search_armsha_cpu`) | 69.5 million | 85.0 million |
+| M3, both builds at once (`--hybrid`) | 120.3 million | 141.4 million |
 
-SegWit is the lock with pins (`implementation-app/docs/pins.md`), at the rates measured for the lock without pins; on
-the M3 the lock with pins measured 51.6 million, the same. On the optimised builds, two SegWit spends at level 80 ran on
-the M3's GPU, 77.9 and 75.4 s in the solver, and the lowest levels ran on four x86 cores here (SegWit 64, Legacy 92,
-regtest).
+The M3 rows are from `benchmarks/macbook-m3-hybrid.md` (sections 3 and 6). The RTX 5090 runs were rates only, in
+WSL 2: no spend of the lock with tags has run on that card. The ARM build did 16 to 18 million on the
+lock without pins before the CPU builds were optimised and its rounds written out. The four x86 cores have not been
+measured on the lock with tags.
+
+Expected time to sign **[estimate]**, as the builder (`qsb2/estimates.py`) and the README give them: SegWit at the
+rates of the lock with tags above, Legacy at the rates of the first table.
+
+| setting | RTX 5090 | M3 GPU | M3 CPU build | 4 x86 cores |
+|---|---|---|---|---|
+| SegWit 72 | under a second | under a second | under a second | under a second |
+| SegWit 80 | under a second | 3 s | 2 s | 4 s |
+| SegWit 87 | 6 s | 10 min | 7 min | 14 min |
+| SegWit 88 | 9 s | 14 min | 9 min | 19 min |
+| SegWit 95 | 27 min | 43 hours | 29 hours | 58 hours |
+| Legacy 124 | under a second | 24 s | not taken | 41 s |
+| Legacy 132 | 9 s | 12 min | not taken | 20 min |
+| Legacy 140 | 14 min | 17 hours | not taken | 28 hours |
+
+SegWit is the lock with tags; the x86 column takes 42.1 million, measured on an earlier lock. The builder takes the
+same rates for a vault of the earlier lock with pins (`implementation-app/docs/pins.md`), whose level 80 expects
+2^31.79 tries: 65 s on the M3's GPU at 57.1 million, and 68 s at the 54.4 million that lock measured. For Legacy on
+the M3's CPU the builder still takes the Python search's rates (4 min at level 124); `search_armsha_cpu` has since
+done 52.7 million nonce tries a second and about 10 million subset tries (`macbook-m3-hybrid.md`, section 2b). On the
+optimised builds, two spends of the lock with pins at level 80 ran on the M3's GPU, 77.9 and 75.4 s in the solver;
+six spends of the lock with tags at level 80 ran on the M3, a second or two each; and the lowest levels ran on four
+x86 cores here (SegWit 64, Legacy 92, regtest).
 
 **The earlier M3 spends at the faster build [estimate].** Each component's time in the solver divided by its ratio of
 the two rates (`benchmarks/macbook-m3-metal-main.md` has each run):

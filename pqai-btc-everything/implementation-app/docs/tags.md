@@ -82,24 +82,34 @@ earlier lock's, and one with 9 positions is 60 vB smaller.
 
 ## Times
 
-**[estimated]** The signer's tries over the rates of `qsb2/estimates.py`, which were measured on the lock with pins:
-4.05 billion tries a second on an RTX 5090 and 51.2 million on a MacBook M3's GPU. `python3 -m qsb2 count` prints them.
+**[estimated]** The signer's tries over the rates of `qsb2/estimates.py`, **[measured]** on this lock at level 80:
+5.40 billion tries a second on an RTX 5090 (the average of five runs in a row of `p2wsh rate --solver solver/search
+--seconds 20`, 5.31 to 5.49 billion;
+[`../../benchmarks/rtx5090-segwit-tags.md`](../../benchmarks/rtx5090-segwit-tags.md)), and on a MacBook M3 57.1
+million on the GPU
+(`search_metal`) and 85.0 million on the 8 CPU cores (`search_armsha_cpu`), two rounds of 20 s each
+([`../../benchmarks/macbook-m3-hybrid.md`](../../benchmarks/macbook-m3-hybrid.md), section 6). `python3 -m qsb2 count`
+prints the first two columns.
 
-| level | RTX 5090 | MacBook M3, GPU |
-|---|---|---|
-| 64, 72, 77 | under a second | under a second |
-| 79 | under a second | 3 s |
-| 80 | under a second | 4 s |
-| 85 | 2 s | 3 min |
-| 87 | 8 s | 11 min |
-| 88 | 12 s | 15 min |
-| 93 | 8 min | 11 hours |
-| 95 | 36 min | 2 days |
+| level | RTX 5090 | MacBook M3, GPU | MacBook M3, CPU build |
+|---|---|---|---|
+| 64, 72, 77 | under a second | under a second | under a second |
+| 79 | under a second | 2 s | 2 s |
+| 80 | under a second | 3 s | 2 s |
+| 85 | 1 s | 2 min | 95 s |
+| 87 | 6 s | 10 min | 7 min |
+| 88 | 9 s | 14 min | 9 min |
+| 93 | 6 min | 10 hours | 6.7 hours |
+| 95 | 27 min | 43 hours | 29 hours |
+
+On the M3 the two builds at once (`--hybrid`) did 141.4 million tries a second: 1.3 s at level 80 and 5.6 min at
+level 88 **[estimated]**. A try of this lock is cheaper than one of the lock with pins: on the M3, 57.1 against 54.4
+million a second on the GPU and 85.0 against 69.5 million on the CPU build.
 
 The solver runs the same mode as for the lock with pins (every position with an opening of its own); the tags and the
 cap are then tested in Python on its hits. **[measured]** On the CPU build here (4 cores with the SHA extensions), the
 search ran at 0.96 to 1.18 times the rate of the lock with pins at level 80 (`research/tagfirst/levels/
-cpu_ratio.json`). No GPU run of this lock has been made: the GPU times are **[estimated]**.
+cpu_ratio.json`).
 
 ## What is proved
 
@@ -118,6 +128,14 @@ groups"):
 * **[tested]** `tests/tags.py` builds that test lock of every level with `p2wsh_tags.script_of` and finds its bytes
   in the level's Lean file; `script_of` gives the bytes of `research/tagfirst/ilock.py`'s builder on every layout. A
   real lock differs from the test lock in its commitments and its key.
+* **[proved]** In the paper's Lean project, `pqsb-lean/PQSB/MultiPins113.lean`, for the layout of levels 64, 72, 80
+  and 88 (`AllBlCllllf 422`, 113 commitments) with entries as indices: the picks as a check on openings and tags and
+  as a function of the eight witness numbers, and that the two agree; the arrangements as pairs of an order and an
+  aim, and that the orders are no more than the pairs; one spend with a single arrangement; the bound with the pairs
+  in the place of h!; the bounds 2^-64.00 to 2^-96.00 on secp256k1; operations, bytes, sizes and fees; and a run of
+  the 19 fixed depths on named items. Hashes, tags and the Script interpreter are not modelled there, and a variable
+  `OP_ROLL` that points outside the pool is left to `gate-proof`. **[tested]** Its model gives what `run`,
+  `solve_tags` and `arrangements` give on 21 draws (`pqsb-lean/scripts/tag113_vectors.py`).
 * **[assumed]** The assumptions of `gate-argument.md` named there, and contracts 1 to 3 and 5 to 8; contracts 7
   (numbers of four bytes, signed) and 8 (digests of 20 bytes) are new with this lock and were checked on a node.
 * **Not proved:** the part of the signer's solutions kept **[simulated]**, the signer's tries **[computed]**, the
@@ -149,10 +167,13 @@ first position at 56 or 57 bytes, where a spend takes about 30 seconds on 4 core
 
 ## What has not run
 
-* **[open]** No spend of this lock on a node: `p2wsh demo` needs `bitcoind`, which the machine of this work did not
-  have. The consensus library accepted every spend above; relay through a mempool was not tried.
-* **[open]** No GPU run. The CUDA and Metal builds run the same solver mode as for the lock with pins, with other
-  sizes (113 or 82 commitments, 8 or 9 positions).
+* **[measured]** since this was written: six spends at level 80 at its real lengths on regtest on a MacBook M3,
+  each accepted by the mempool under the default relay rules and mined
+  ([`../../benchmarks/macbook-m3-hybrid.md`](../../benchmarks/macbook-m3-hybrid.md), section 6). The consensus library
+  was not built on that machine.
+* **[open]** On the GPU builds, rates only at level 80: seven runs of about 20 s on an RTX 5090
+  ([`../../benchmarks/rtx5090-segwit-tags.md`](../../benchmarks/rtx5090-segwit-tags.md)) and two rounds of 20 s on
+  the M3. No whole spend has run on the CUDA build.
 * **[open]** No spend at the real lengths of levels 85 to 95.
 * Nothing has been funded on mainnet.
 
