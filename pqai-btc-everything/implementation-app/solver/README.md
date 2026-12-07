@@ -149,6 +149,15 @@ defined `QSB_CPU_WIDE`, so neither the CUDA build nor the Metal build reads it.
   counter until none is left. With one share a worker, a launch waited for the worker on its slowest core.
 * **Four states at once (`--lanes 1`, SHA-256 instructions).** Mode 8's shared blocks run on four waiting tries in
   turn (`sha256_compress_kw_x4`), since one state alone leaves the instructions' unit idle between rounds.
+* **Nothing left to `-O3`.** `build.sh` compiles with `-O2`, at which g++ does not unroll a loop where that makes the
+  code larger. So the source unrolls what has to be unrolled: the 16 quads of rounds of `sha256_x86.h` are written
+  out, the small loops over arrays of vectors in `cpu_wide.h` carry `QSB_UNROLL`, like the rounds, and with one try
+  a lane the block of a digest is a copy with one or two words changed, not a loop over its words. Where the code
+  for 8 or 16 lanes calls `sha256_compress` with the SHA extensions (mode 8's blocks in front of a try's last
+  deletion), it clears the upper halves of the vector registers first (`vzeroupper`, in `WideVec::scalar`): g++ 13
+  does not, and the instructions are slower with them set. On the machine of the measurements `-O3` then gains
+  nothing and makes mode 8 with 16 lanes about a tenth slower in `search_cpu` [measured:
+  [`../docs/opt-cpu.md`](../docs/opt-cpu.md), "`-O2` against `-O3`"]; on 64-bit ARM neither level was measured.
 
 Python passes 65,536 tries a launch to a CPU build for modes 7 and 8 (`legacy_four_solver.CPU_BATCH`) and 2^20 for
 mode 4. `default_solver` takes `search_armsha_cpu` or `search_shani_cpu` before `search_cpu`, and the legacy commands
@@ -172,6 +181,12 @@ of level 124 (the jobs of `legacy_four_solver.rates`; mode 8 is component 1, its
 | `search_cpu --lanes 8` (AVX2) | 11 | 2.6 | 14 |
 | `search_cpu --lanes 4` (SSE2) | 4.5 | 1.4 | 5.4 |
 | Python, 4 processes (measured before `cpu_wide.h`) | 1.0 to 1.4 | 0.70 to 0.97 | |
+
+The table predates the changes of "Nothing left to `-O3`". On another Xeon with AVX-512 and the SHA extensions, the
+builds before and after them in turn, 4 threads, seven rounds, by the tries a CPU second: `search_shani_cpu --lanes 1`
+1.42 times as fast in mode 4 and 1.31 times in mode 7; `search_cpu --lanes 8` 1.08 times in both; with 16 lanes and
+in mode 8 nothing outside the spread, but for mode 7 in `search_shani_cpu`, 1.09 times. [measured:
+[`../docs/opt-cpu.md`](../docs/opt-cpu.md), "`-O2` against `-O3`"]
 
 `legacy rate --solver solver/search_shani_cpu` on the same machine: 30 to 35 million nonce tries and 5.5 to 7.5
 million subset tries a second, over runs of a tenth of a second, and 43 to 45 s expected at level 124 [estimate: the
