@@ -240,8 +240,7 @@ def _run_until(solver, jobs, args, cpu_batch, accept):
                 with tempfile.NamedTemporaryFile(dir=_job_dir.get(), suffix='.qsbjob', delete=False) as f:
                     names.append(f.name)
                     f.write(b)
-            cmd = [solver] + names + [str(a) for a in args]
-            if is_cpu(solver): cmd += ['--threads', str(os.cpu_count() or 1), '--batch', str(cpu_batch)]
+            cmd = _command(solver, names, args, cpu_batch)
             t0 = time.monotonic()
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
             reader = threading.Thread(target=drain, daemon=True); reader.start()

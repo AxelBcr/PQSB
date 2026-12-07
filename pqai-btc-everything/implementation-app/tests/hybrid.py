@@ -38,7 +38,7 @@ from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from qsb2 import cli, hybrid, legacy, legacy_four, legacy_four_solver as f4, model, p2wsh, p2wsh_pins, solver  # noqa: E402
+from qsb2 import cli, hybrid, legacy, legacy_four, legacy_four_solver as f4, model, p2wsh, p2wsh_pins, p2wsh_tags, solver  # noqa: E402
 from qsb2.script import parse, push_value  # noqa: E402
 from qsb2.tx import Tx, Input, segwit_address  # noqa: E402
 
@@ -261,7 +261,8 @@ def the_pair():
 def segwit(gpu, cpu, what):
     print(f'SegWit, both at once: {what}')
     amount = 100_000
-    for lock, name in ((fixed_p2wsh(1, (58, 58) + (59,) * 8), 'two positions at 58 bytes'), (fixed_pins(2, 64), 'the lock with pins, level 64 at test limits')):
+    for lock, name in ((fixed_p2wsh(1, (58, 58) + (59,) * 8), 'two positions at 58 bytes'), (fixed_pins(2, 64), 'the lock with pins, level 64 at test limits'),
+                       (p2wsh_tags.TagLock.level(72), 'the lock with tags, level 72 at its real lengths')):
         tx = Tx(2, 0); tx.inputs.append(Input('bb' * 32, 1)); tx.outputs.append((90_000, b'\x00\x14' + bytes(20)))
         trace = []
         with Spy() as spy:
