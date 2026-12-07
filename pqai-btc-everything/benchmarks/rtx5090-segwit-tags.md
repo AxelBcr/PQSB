@@ -21,7 +21,7 @@ reported.
 
 ## The build
 
-The code is `main` at `0550a30`. `solver/build.sh` as it is: `nvcc -O3 -o search search.cu`, no `-arch`, so the
+The code is `main` at `c077158`. `solver/build.sh` as it is: `nvcc -O3 -o search search.cu`, no `-arch`, so the
 binary carries PTX that the driver compiles for sm_120 at its first launch and keeps in its cache
 (`implementation-app/docs/opt-cuda.md`). nvcc printed only its warning that offline compilation for architectures before
 sm_75 is deprecated. The checkout was a Windows one with CRLF line endings, which `sh` refuses, so `build.sh` was fed
