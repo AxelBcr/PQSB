@@ -70,7 +70,7 @@ def modules():
     import isolve
     import irun
     note = (f'research/tagfirst/ilock.py of commit {BUILDER_COMMIT[:7]} with this repository\'s qsb2, the files of '
-            f'{IMPORT}, read from {os.path.relpath(t)}')
+            f'{IMPORT}, read from {os.path.relpath(t, os.path.join(HERE, "..", ".."))}')
     return (ilock, isolve, irun), note
 
 

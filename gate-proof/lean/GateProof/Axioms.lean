@@ -59,6 +59,19 @@ import GateProof.ChainFirst
 import GateProof.TagFirstChance
 import GateProof.TagLevel8
 import GateProof.TagLevel9
+import GateProof.TagFirstLevel64
+import GateProof.TagFirstLevel72
+import GateProof.TagFirstLevel77
+import GateProof.TagFirstLevel79
+import GateProof.TagFirstLevel80
+import GateProof.TagFirstLevel85
+import GateProof.TagFirstLevel87
+import GateProof.TagFirstLevel88
+import GateProof.TagFirstLevel93
+import GateProof.TagFirstLevel95
+import GateProof.TagFirstLevel96
+import GateProof.TagFirstLevel100
+import GateProof.TagFirstLevel104
 import GateProof.Hints
 
 open Gate
@@ -683,6 +696,124 @@ open Gate
 #print axioms TagLevel9.chain
 #print axioms TagLevel9.shape
 #print axioms TagLevel9.sound
+-- the levels of research/tagfirst/levels/levels.json (branch tagfirst-levels), as bytes, checked by the kernel
+#print axioms TagFirstLevel64.bytes_eq
+#print axioms TagFirstLevel64.parse_eq
+#print axioms TagFirstLevel64.ok
+#print axioms TagFirstLevel64.cover
+#print axioms TagFirstLevel64.nodup
+#print axioms TagFirstLevel64.len20
+#print axioms TagFirstLevel64.chain
+#print axioms TagFirstLevel64.shape
+#print axioms TagFirstLevel64.sound
+#print axioms TagFirstLevel72.bytes_eq
+#print axioms TagFirstLevel72.parse_eq
+#print axioms TagFirstLevel72.ok
+#print axioms TagFirstLevel72.cover
+#print axioms TagFirstLevel72.nodup
+#print axioms TagFirstLevel72.len20
+#print axioms TagFirstLevel72.chain
+#print axioms TagFirstLevel72.shape
+#print axioms TagFirstLevel72.sound
+#print axioms TagFirstLevel77.bytes_eq
+#print axioms TagFirstLevel77.parse_eq
+#print axioms TagFirstLevel77.ok
+#print axioms TagFirstLevel77.cover
+#print axioms TagFirstLevel77.nodup
+#print axioms TagFirstLevel77.len20
+#print axioms TagFirstLevel77.chain
+#print axioms TagFirstLevel77.shape
+#print axioms TagFirstLevel77.sound
+#print axioms TagFirstLevel79.bytes_eq
+#print axioms TagFirstLevel79.parse_eq
+#print axioms TagFirstLevel79.ok
+#print axioms TagFirstLevel79.cover
+#print axioms TagFirstLevel79.nodup
+#print axioms TagFirstLevel79.len20
+#print axioms TagFirstLevel79.chain
+#print axioms TagFirstLevel79.shape
+#print axioms TagFirstLevel79.sound
+#print axioms TagFirstLevel80.bytes_eq
+#print axioms TagFirstLevel80.parse_eq
+#print axioms TagFirstLevel80.ok
+#print axioms TagFirstLevel80.cover
+#print axioms TagFirstLevel80.nodup
+#print axioms TagFirstLevel80.len20
+#print axioms TagFirstLevel80.chain
+#print axioms TagFirstLevel80.shape
+#print axioms TagFirstLevel80.sound
+#print axioms TagFirstLevel85.bytes_eq
+#print axioms TagFirstLevel85.parse_eq
+#print axioms TagFirstLevel85.ok
+#print axioms TagFirstLevel85.cover
+#print axioms TagFirstLevel85.nodup
+#print axioms TagFirstLevel85.len20
+#print axioms TagFirstLevel85.chain
+#print axioms TagFirstLevel85.shape
+#print axioms TagFirstLevel85.sound
+#print axioms TagFirstLevel87.bytes_eq
+#print axioms TagFirstLevel87.parse_eq
+#print axioms TagFirstLevel87.ok
+#print axioms TagFirstLevel87.cover
+#print axioms TagFirstLevel87.nodup
+#print axioms TagFirstLevel87.len20
+#print axioms TagFirstLevel87.chain
+#print axioms TagFirstLevel87.shape
+#print axioms TagFirstLevel87.sound
+#print axioms TagFirstLevel88.bytes_eq
+#print axioms TagFirstLevel88.parse_eq
+#print axioms TagFirstLevel88.ok
+#print axioms TagFirstLevel88.cover
+#print axioms TagFirstLevel88.nodup
+#print axioms TagFirstLevel88.len20
+#print axioms TagFirstLevel88.chain
+#print axioms TagFirstLevel88.shape
+#print axioms TagFirstLevel88.sound
+#print axioms TagFirstLevel93.bytes_eq
+#print axioms TagFirstLevel93.parse_eq
+#print axioms TagFirstLevel93.ok
+#print axioms TagFirstLevel93.cover
+#print axioms TagFirstLevel93.nodup
+#print axioms TagFirstLevel93.len20
+#print axioms TagFirstLevel93.chain
+#print axioms TagFirstLevel93.shape
+#print axioms TagFirstLevel93.sound
+#print axioms TagFirstLevel95.bytes_eq
+#print axioms TagFirstLevel95.parse_eq
+#print axioms TagFirstLevel95.ok
+#print axioms TagFirstLevel95.cover
+#print axioms TagFirstLevel95.nodup
+#print axioms TagFirstLevel95.len20
+#print axioms TagFirstLevel95.chain
+#print axioms TagFirstLevel95.shape
+#print axioms TagFirstLevel95.sound
+#print axioms TagFirstLevel96.bytes_eq
+#print axioms TagFirstLevel96.parse_eq
+#print axioms TagFirstLevel96.ok
+#print axioms TagFirstLevel96.cover
+#print axioms TagFirstLevel96.nodup
+#print axioms TagFirstLevel96.len20
+#print axioms TagFirstLevel96.chain
+#print axioms TagFirstLevel96.shape
+#print axioms TagFirstLevel96.sound
+#print axioms TagFirstLevel100.bytes_eq
+#print axioms TagFirstLevel100.parse_eq
+#print axioms TagFirstLevel100.ok
+#print axioms TagFirstLevel100.cover
+#print axioms TagFirstLevel100.nodup
+#print axioms TagFirstLevel100.len20
+#print axioms TagFirstLevel100.chain
+#print axioms TagFirstLevel100.shape
+#print axioms TagFirstLevel100.sound
+#print axioms TagFirstLevel104.bytes_eq
+#print axioms TagFirstLevel104.parse_eq
+#print axioms TagFirstLevel104.ok
+#print axioms TagFirstLevel104.cover
+#print axioms TagFirstLevel104.nodup
+#print axioms TagFirstLevel104.len20
+#print axioms TagFirstLevel104.chain
+#print axioms TagFirstLevel104.shape
+#print axioms TagFirstLevel104.sound
 -- search hints: the setup rule from the high parts, the search's test over a hint's range
 #print axioms apart_of_hints
 #print axioms hints_apart
