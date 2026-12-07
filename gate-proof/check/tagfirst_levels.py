@@ -3,15 +3,15 @@
 tagfirst_levels.py: the candidate with tags over groups, checked first, interleaved, as research/tagfirst/ilock.py
 builds it, for the checks of gate-proof/check/.
 
-The candidate lives on the branch pqai-btc-tagfirst of this repository, which has another tree. It is read from a
-separate worktree of that branch and is not copied here. Point QSB2_TAGFIRST_TREE at that worktree:
+In this repository (veilgets/test-pqsb-stuff, branch tagfirst-levels) the candidate was copied from the branch
+pqai-btc-tagfirst at 33dbd7b into pqai-btc-everything/implementation-app/research/tagfirst/, beside this repository's
+qsb2, on the branch tagfirst-import. That tree is read by default; QSB2_TAGFIRST_TREE may name another tree laid out
+the same way (research/tagfirst/ and qsb2/ side by side).
 
-    git fetch origin pqai-btc-tagfirst
-    git worktree add ../qsb2-tagfirst-tree 33dbd7be5d9169a518f1ad716c433c0f167bfab1
-    export QSB2_TAGFIRST_TREE=$PWD/../qsb2-tagfirst-tree
-
-BUILDER_COMMIT is the commit whose files built the bytes of TagLevel8.lean and TagLevel9.lean; a worktree at another
-commit is used only if those files are the same as there.
+BUILDER_COMMIT is still the commit of pqai-btc-tagfirst whose files first built the bytes of TagLevel8.lean and
+TagLevel9.lean; with this repository's qsb2 they build the same bytes. The check of the files is now by content: each
+of BUILDER_FILES must have the git blob id it has on the branch tagfirst-import (commit 5de2bce), so no history of
+that branch is needed.
 
 Test locks are built from a public label: the secrets follow from it, so they are test locks, never to be funded
 anywhere but on a throwaway regtest node.
@@ -19,13 +19,23 @@ anywhere but on a throwaway regtest node.
 import hashlib
 import os
 import random
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILDER_COMMIT = '33dbd7be5d9169a518f1ad716c433c0f167bfab1'
-BUILDER_FILES = ('research/tagfirst/ilock.py', 'research/tagfirst/isolve.py', 'research/tagfirst/irun.py',
-                 'research/tagfirst/count.cc', 'qsb2/p2wsh.py', 'qsb2/script.py', 'qsb2/predicate.py', 'qsb2/ecc.py')
+# The files that build the bytes, relative to the tree, with their git blob ids on the branch tagfirst-import (5de2bce)
+BUILDER_FILES = {
+    'research/tagfirst/ilock.py': 'd3f3fd7290473751bcb0e1b1df8f462eed1e5444',
+    'research/tagfirst/isolve.py': '78804e4e908a8847628c93a1ec8802255188a39a',
+    'research/tagfirst/irun.py': '59bb78437bc8d69db8ac8ae76f1ac97407119aee',
+    'research/tagfirst/count.cc': 'a72c52b026574fd43b72bf07553134cfacb2a3a4',
+    'qsb2/p2wsh.py': 'fa0759509535ea9568fff843dd1c05e87d8901cc',
+    'qsb2/script.py': '14c16855e3444abf1e4c48e3598259b785ef5089',
+    'qsb2/predicate.py': 'b7d2de31d7608fa1957852d535e8eeb8d8e0ef4d',
+    'qsb2/ecc.py': 'e4ab4f20903159b07a19c4334077f012a572d43b',
+}
+IMPORT = 'tagfirst-import (5de2bce)'
+DEFAULT_TREE = os.path.join(HERE, '..', '..', 'pqai-btc-everything', 'implementation-app')
 LABEL = 'tagfirst check'
 # name: (schedule, joins, commitments, lengths of T by position, the most arrangements a published spend may leave)
 LAYOUTS = {
@@ -35,26 +45,32 @@ LAYOUTS = {
 
 
 def tree():
-    t = os.environ.get('QSB2_TAGFIRST_TREE')
-    if not t or not os.path.exists(os.path.join(t, 'research', 'tagfirst', 'ilock.py')):
-        sys.exit('QSB2_TAGFIRST_TREE is not set to a worktree of the branch pqai-btc-tagfirst (see gate-proof/check/tagfirst_levels.py)')
+    t = os.environ.get('QSB2_TAGFIRST_TREE') or DEFAULT_TREE
+    if not os.path.exists(os.path.join(t, 'research', 'tagfirst', 'ilock.py')):
+        sys.exit(f'{t} has no research/tagfirst/ilock.py: set QSB2_TAGFIRST_TREE (see gate-proof/check/tagfirst_levels.py)')
     return os.path.abspath(t)
 
 
+def blob_id(path):
+    """The git blob id of a file's bytes, as git hash-object computes it."""
+    data = open(path, 'rb').read()
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+
+
 def modules():
-    """The modules ilock, isolve and irun of the candidate, and a line that says which commit they are."""
+    """The modules ilock, isolve and irun of the candidate, and a line that says which files they are."""
     t = tree()
+    differ = [f for f, want in BUILDER_FILES.items()
+              if not os.path.exists(os.path.join(t, f)) or blob_id(os.path.join(t, f)) != want]
+    if differ:
+        sys.exit(f'{t}: {", ".join(differ)} differ from the branch {IMPORT}, whose files build the recorded bytes')
     for p in (t, os.path.join(t, 'research', 'tagfirst')):
         if p not in sys.path: sys.path.insert(0, p)
     import ilock
     import isolve
     import irun
-    head = subprocess.run(['git', '-C', t, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-    same = subprocess.run(['git', '-C', t, 'diff', '--quiet', BUILDER_COMMIT, '--', *BUILDER_FILES]).returncode == 0
-    if not same:
-        sys.exit(f'{t}: {", ".join(BUILDER_FILES)} differ from commit {BUILDER_COMMIT[:7]}, which built the recorded bytes')
-    note = f'research/tagfirst/ilock.py of commit {BUILDER_COMMIT[:7]}' + ('' if head == BUILDER_COMMIT else
-                                                                            f' (read from a worktree at {head[:7]}, the same files)')
+    note = (f'research/tagfirst/ilock.py of commit {BUILDER_COMMIT[:7]} with this repository\'s qsb2, the files of '
+            f'{IMPORT}, read from {os.path.relpath(t)}')
     return (ilock, isolve, irun), note
 
 
@@ -78,6 +94,26 @@ def layout_lock(name, test=False, label=LABEL):
     """The lock of LAYOUTS[name]; test=True puts every position at 59 bytes."""
     sched, sizes, n, limits, cutoff = LAYOUTS[name]
     return test_lock((59,) * len(limits) if test else limits, n, sched, sizes, cutoff, label)
+
+
+def level_rows():
+    """The rows of research/tagfirst/levels/levels.json in the tree (written by levels.py on the branch
+    tagfirst-levels), one for each distinct lock: [(names of the targets, row)]. Rows with the same schedule, joins,
+    commitments, lengths and cap are one lock."""
+    import json
+    path = os.path.join(tree(), 'research', 'tagfirst', 'levels', 'levels.json')
+    out = {}
+    for d in json.load(open(path))['levels']:
+        if d.get('none'): continue
+        key = (d['sched'], d['sizes'], d['n'], tuple(d['lengths']), d['cap'])
+        out.setdefault(key, ([], d))[0].append(d['target'])
+    return list(out.values())
+
+
+def level_lock(row, test=False, label=LABEL):
+    """The lock of a row of levels.json; test=True puts every position at 59 bytes."""
+    limits = tuple(row['lengths'])
+    return test_lock((59,) * len(limits) if test else limits, row['n'], row['sched'], row['sizes'], row['cap'], label)
 
 
 def resolve(sched, sizes):

@@ -10,6 +10,7 @@ ilock.script_of builds. bytes_eq and parse_eq are checked by the kernel (decide 
 script. `sound` is tag_bytes_chain for them.
 
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_instance.py [--check]
+    python3 tagfirst_instance.py --levels [--check]     # TagFirstLevel*.lean, one for each lock of levels.json
 """
 import os
 import sys
@@ -119,6 +120,18 @@ end Gate
 def files():
     _, note = T.modules()
     out = []
+    if '--levels' in sys.argv:
+        for names, row in T.level_rows():
+            lock = T.level_lock(row)
+            name = 'TagFirstLevel' + names[0]
+            also = f" It is also the row of target{'s' if len(names) > 2 else ''} {', '.join(names[1:])}." if names[1:] else ''
+            origin = (f"The row of target {names[0]} of `research/tagfirst/levels/levels.json` on the branch `tagfirst-levels` of\n"
+                      f"veilgets/test-pqsb-stuff, with the published spend leaving at most {row['cap']} arrangement"
+                      f"{'s' if row['cap'] > 1 else ''}.{also}\nBuilt by `ilock.script_of` through `irun.ILock` "
+                      f"({note}) from the public test label {T.LABEL!r}.\nIts secrets follow from that label: a test lock, never to be funded.")
+            path = os.path.join(HERE, '..', 'lean', 'GateProof', f'{name}.lean')
+            out.append((path, lean_file(name, lock, origin)))
+        return out
     for name, (sched, sizes, n, limits, cutoff) in T.LAYOUTS.items():
         lock = T.layout_lock(name)
         origin = (f'The layout of {len(limits)} positions of `research/tagfirst/README.md`, branch `pqai-btc-tagfirst` at commit\n'

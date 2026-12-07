@@ -22,3 +22,5 @@ explorer/.index-*.json
 
 *.signing.lock
 *.jobs/
+# the count of research/tagfirst, built with g++
+research/tagfirst/count

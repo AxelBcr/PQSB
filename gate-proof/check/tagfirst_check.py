@@ -17,6 +17,7 @@ QSB2_TAGFIRST_TREE (tagfirst_levels.py). Test locks from a public label; nothing
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_check.py           # 400 draws, an hour or more in Lean's interpreter; g++
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_check.py --quick   # 60 draws
     QSB2_TAGFIRST_TREE=../qsb2-tagfirst-tree python3 tagfirst_check.py --bytes   # part 1 alone, seconds
+    python3 tagfirst_check.py --bytes --levels       # part 1 for the README's layouts and every lock of levels.json
 """
 import os
 import subprocess
@@ -114,6 +115,12 @@ def main():
             lk = T.layout_lock(name, test=test)
             names.append(f"{name} positions, {T.LAYOUTS[name][0]} {T.LAYOUTS[name][1]}" + (', every gate at 59' if test else ''))
             locks.append(lk)
+    if '--levels' in sys.argv:
+        for tnames, row in T.level_rows():
+            for test in (False, True):
+                lk = T.level_lock(row, test=test)
+                names.append(f"level {'/'.join(tnames)}, {row['sched']} {row['sizes']}" + (', every gate at 59' if test else ''))
+                locks.append(lk)
     res = lean_run([T.spec(lk) for lk in locks])
     print(f"   {'lock':52} {'bytes':>6} {'ops':>4} {'same bytes':>10} {'ok':>3} {'parser':>6}")
     for nm, lk, r in zip(names, locks, res):
@@ -121,7 +128,7 @@ def main():
         ok = r.get('ok') == '1'
         parsed = r.get('parsed') == 'same'
         ops = count_ops(lk.script)
-        if not (same and ok and parsed and ops == 201): bad.append(nm)
+        if not (same and ok and parsed and (ops <= 201 if nm.startswith('level') else ops == 201)): bad.append(nm)
         print(f"   {nm:52} {len(lk.script):6,} {ops:4} {'yes' if same else 'NO':>10} {'yes' if ok else 'NO':>3} {'same' if parsed else 'NOT':>6}")
     for name, size in ((8, 2686), (9, 2036)):
         lk = T.layout_lock(name)

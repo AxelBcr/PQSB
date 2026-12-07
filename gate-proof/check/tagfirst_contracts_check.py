@@ -2,7 +2,13 @@
 """
 tagfirst_contracts_check.py: contracts 7 and 8 of TagFirst.lean, and the stack effect of OP_2DUP, OP_3DUP, OP_SUB,
 OP_ABS and OP_ADD as IOp gives it, on an unmodified Bitcoin Core (block validity, regtest, a throwaway node), and on
-its consensus library when ../../verifier is built.
+its consensus library when the verifier is built.
+
+In this repository (veilgets/test-pqsb-stuff) the helpers of multisig/research/scripts are not here. The scripts are
+written with qsb2.script.push, spent with qsb2.tx, judged by the consensus library through qsb2.check.consensus_output
+(pqai-btc-everything/implementation-app/verifier, built with cargo build --release), and the node is qsb2.check.Node,
+a throwaway regtest node, when bitcoind is found (BITCOIN_BIN or the PATH). Without a node the library alone is asked,
+and the output says so.
 
 Each case is a P2WSH script spent with no other witness item; it is accepted when it leaves one true item.
 
@@ -13,13 +19,19 @@ Each case is a P2WSH script spent with no other witness item; it is accepted whe
 * The opcodes: OP_2DUP leaves `b a b a`, OP_3DUP `c b a c b a`, top first; OP_SUB is second minus top.
 
     BITCOIN_BIN=/path/to/bitcoin/bin python3 tagfirst_contracts_check.py      # seconds
+    python3 tagfirst_contracts_check.py                                       # the consensus library alone
 """
+import hashlib
 import os
+import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import pins_lock_check  # noqa: E402,F401  (puts multisig/research/scripts on the path)
+APP = os.path.join(HERE, '..', '..', 'pqai-btc-everything', 'implementation-app')
+sys.path.insert(0, APP)
+from qsb2.script import push  # noqa: E402
+from qsb2.tx import Tx, Input, p2wsh_address  # noqa: E402
+from qsb2 import check  # noqa: E402
 
 OP = dict(OP_0=0x00, OP_1NEGATE=0x4f, OP_1=0x51, OP_2=0x52, OP_3=0x53, OP_DROP=0x75, OP_ROLL=0x7a, OP_SIZE=0x82,
           OP_EQUAL=0x87, OP_EQUALVERIFY=0x88, OP_HASH160=0xa9, OP_RIPEMD160=0xa6, OP_ADD=0x93, OP_SUB=0x94,
@@ -37,7 +49,6 @@ def enc(v):
 
 
 def cases():
-    from p2wsh_reveal import push
     o = lambda *names: bytes(OP[x] for x in names)
     num = lambda v: push(enc(v)) if v else o('OP_0')
     out = []
@@ -68,34 +79,63 @@ def cases():
     return out
 
 
+VALUE, PAID = 10_000, 1_000
+
+
+def spend(txid, vout, script):
+    tx = Tx(2, 0); tx.inputs.append(Input(txid, vout, witness=[script]))
+    tx.outputs.append((PAID, b'\x00\x14' + b'\x55' * 20))
+    return tx
+
+
+def library(script, tx):
+    if not os.path.exists(check.VERIFIER): return None
+    return check.consensus_output(tx.serialize().hex(), b'\x00\x20' + hashlib.sha256(script).digest(), VALUE)
+
+
+def have_node():
+    try: check.bitcoind(); return True
+    except SystemExit: return False
+
+
 def main():
-    import p2wsh_reveal
-    from gate_rules_check import Library
-    from p2wsh_reveal import Node, Tx
-    p2wsh_reveal.RPC_PORT = 18895
-    lib, node = Library(), Node()
+    cs = cases()
+    node = check.Node(port=18895) if have_node() else None
     rows, bad = [], []
     try:
-        cs = cases()
-        coins, _ = node.fund([s for _, s, _ in cs])
-        for (name, script, want), coin in zip(cs, coins):
-            tx = Tx(); tx.vin.append(coin); tx.wit.append([script])
-            tx.vout.append((1_000, b'\x00\x14' + b'\x55' * 20))
-            libv = lib.accepts(script, tx, 0)
-            core = 'hash' in node.call('generateblock', node.addr, [tx.full().hex()], False, ok_error=True)
+        coins = []
+        if node:
+            for _, script, _ in cs:
+                txid = node.call('sendtoaddress', p2wsh_address('regtest', script), VALUE / 1e8)
+                out = node.call('getrawtransaction', txid, True)['vout']
+                want = '0020' + hashlib.sha256(script).hexdigest()
+                coins.append((txid, next(o['n'] for o in out if o['scriptPubKey']['hex'] == want)))
+            node.call('generatetoaddress', 1, node.addr)
+        else:
+            coins = [(hashlib.sha256(script).hexdigest(), 0) for _, script, _ in cs]
+        for (name, script, want), (txid, vout) in zip(cs, coins):
+            tx = spend(txid, vout, script)
+            libv = library(script, tx)
+            core = None
+            if node:
+                try: core = 'hash' in node.call('generateblock', node.addr, [tx.serialize().hex()], False)
+                except RuntimeError: core = False           # an invalid block is refused with an error
             rows.append((name, want, core, libv))
-            if core != want or (libv is not None and libv != want): bad.append(name)
+            if (core is not None and core != want) or (libv is not None and libv != want): bad.append(name)
     finally:
-        node.stop()
-        if lib.proc: lib.proc.kill()
-    print('Contracts 7 and 8 and the opcodes of IOp on an unmodified node' +
-          (' and the consensus library.' if rows and rows[0][3] is not None else '; the consensus library was NOT built and not asked.'))
+        if node: node.stop()
+    asked = []
+    if rows and rows[0][2] is not None: asked.append('an unmodified node (block validity)')
+    if rows and rows[0][3] is not None: asked.append('the consensus library')
+    print('Contracts 7 and 8 and the opcodes of IOp, asked of ' + (' and '.join(asked) or 'NOTHING: no node and no library') + '.')
+    if not node: print('   No bitcoind was found: the node was NOT asked.')
     for name, want, core, libv in rows:
-        print(f"   {name:62} expected {'accept' if want else 'refuse':6}; node {'accept' if core else 'refuse':6}; library "
+        print(f"   {name:62} expected {'accept' if want else 'refuse':6}; node "
+              f"{'-' if core is None else 'accept' if core else 'refuse':6}; library "
               f"{'-' if libv is None else 'accept' if libv else 'refuse'}")
     print(f'{len(rows)} cases, {len(rows) - len(bad)} as expected')
-    print('FAILED' if bad else 'all checks passed')
-    sys.exit(1 if bad else 0)
+    print('FAILED' if bad or not asked else 'all checks passed')
+    sys.exit(1 if bad or not asked else 0)
 
 
 if __name__ == '__main__':
