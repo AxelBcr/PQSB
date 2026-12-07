@@ -108,7 +108,8 @@ scanner as a service, and publishing the page.
 
 **This is experimental software. Do not trust it with coins you cannot afford to lose.**
 
-* Nothing here has been audited.
+* Nothing here has been audited. The PQSB implementation and Lean formalizations are unaudited research code
+  provided "as is", without warranty, under the [MIT license](LICENSE), subject to its scope and exclusions.
 * The forgery figures rest on our security arguments and on the assumptions in
   [`docs/security.md`](pqai-btc-everything/implementation-app/docs/security.md). `pqsb-lean/` checks the paper's
   mathematics, not the scripts: no proof has been machine-checked for the scripts themselves.
@@ -118,6 +119,14 @@ scanner as a service, and publishing the page.
 * Secrets are stored in plaintext in this demo, so it should not be used to secure large sums.
 
 Run every step on regtest first, then lock a small amount.
+
+## License
+
+The PQSB implementation in `pqai-btc-everything/` and both Lean formalizations in `pqsb-lean/` and
+`Paper/introspection-lean/` are licensed under the [MIT license](LICENSE), with the explorer excluded.
+The paper and explorer remain unlicensed. See [LICENSE](LICENSE) for the precise scope and the list of
+excluded explorer files, including the scanner, its clients, tests and documentation.
+Third-party dependencies retain their own licenses.
 
 ## The locks and their levels
 
