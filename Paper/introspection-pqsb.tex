@@ -28,7 +28,6 @@
 \newtheorem{remark}{Remark}
 
 \newcommand{\F}{\mathbb F_q}
-\newcommand{\distq}{\operatorname{dist}_q}
 \newcommand{\Hcom}{H_{\mathrm{com}}}
 \newcommand{\Hmsg}{H_{\mathrm{msg}}}
 \newcommand{\KeyGen}{\mathsf{KeyGen}}
@@ -616,10 +615,7 @@ Fix an integer $0<L<q/2$. Use the fixed public constant
 \[
  \kappa=2^{-1}\bmod q=\frac{q+1}{2}.
 \]
-The committed entries are secret scalars $s_1,\ldots,s_N\in\F^\times$. For $x\in\F$, write $|x|$ for the absolute value of the representative of $x$ in $\{-(q-1)/2,\ldots,(q-1)/2\}$. The distance modulo $q$ of $a,b\in\F$ is
-\[
- \distq(a,b)=|a-b|.
-\]
+The committed entries are secret scalars $s_1,\ldots,s_N\in\{L+1,\ldots,(q-1)/2-L\}\subset\F^\times$. For $x\in\F$, write $\tilde x\in\{-(q-1)/2,\ldots,(q-1)/2\}$ for its centered representative and $|x|=|\tilde x|\in\{0,1,\ldots,(q-1)/2\}$ for its magnitude.
 
 Let $H^{(0)},H^{(1)}:\{0,1\}^*\to\F$ be independent random oracles and set
 \[
@@ -630,21 +626,20 @@ For a challenge $z=(z_0,z_1)$ and an index $j\in[N]$, put $d=(z_0-z_1)/\kappa$. 
 \[
  \boxed{P(z,j,s_j)=1
  \quad\Longleftrightarrow\quad
- \bigl(0<\distq(s_j,d)\le L\bigr)
- \lor\bigl(0<\distq(s_j,-d)\le L\bigr).}
+ 0<\bigl|\,|d|-s_j\,\bigr|\le L.}
 \]
 
-Let $W_L=\{-L,\ldots,-1,1,\ldots,L\}$. For fixed $s_j$, the predicate accepts exactly when
+Let $W_L=\{-L,\ldots,-1,1,\ldots,L\}$. Because $L<s_j\le(q-1)/2-L$, the integers $s_j+w$ and $-s_j+w$ ($w\in W_L$) lie strictly inside $\{1,\ldots,(q-1)/2\}$ and $\{-(q-1)/2,\ldots,-1\}$, respectively, with no wraparound modulo $q$. For fixed $s_j$, the predicate therefore accepts exactly when
 \[
  d\in(W_L-s_j)\cup(W_L+s_j).
 \]
-If the two sets are disjoint, this gives $4L$ accepted values among the $q$ elements of $\F$. A uniform $d$ therefore satisfies the predicate with probability $p=4L/q$.
+These two sets are automatically disjoint, giving $4L$ accepted values among the $q$ elements of $\F$. A uniform $d$ therefore satisfies the predicate with probability $p=4L/q$.
 
 To ensure that all $2N$ sets $W_L\pm s_j$ are pairwise disjoint without rejection resampling (which can jam near dense packings such as $N=105$, $D=59$), key generation uses independent bucketed sampling: partition $\{L+1,\ldots,(q-1)/2-L\}$ into $N$ contiguous buckets of width $w_{\mathrm b}=\lfloor((q-1)/2-2L)/N\rfloor$, sample one scalar independently and uniformly from the first $w_{\mathrm b}-2L-1$ elements of each bucket (leaving a gap of at least $2L+2$ between buckets and at least $L+1$ from $0$ and $q/2$), and assign the $N$ scalars to indices in a uniformly random order. If positions use different thresholds, use the largest $L$. All displayed parameters satisfy $w_{\mathrm b}>2L+1$ (implied by $4N(L+1)<q$). Because the buckets are disjoint and sampled independently, every scalar has exact worst-case conditional min-entropy $\chi=\log_2(w_{\mathrm b}-2L-1)$ given all other $N-1$ scalars: $245.75$ bits for PQSB-segwit ($N=105,D=59$), and at least $249.36$ bits across all PQSB-legacy scalar lists. Then
 \[
  \alpha=p,\qquad\theta_0=Np.
 \]
-After sorting $\pm s_1,\ldots,\pm s_N$, we can use binary search to find entries within nonzero distance $L$ of $-d$ modulo $q$. This tests all $N$ choices in $O(\log N)$ comparisons after one digest-pair evaluation.
+After sorting $s_1,\ldots,s_N$, we can use binary search on $|d|$ to find entries with $0<\bigl|\,|d|-s_j\,\bigr|\le L$. This tests all $N$ choices in $O(\log N)$ comparisons after one digest-pair evaluation.
 
 \subsubsection{The predicate for \texorpdfstring{$h>1$}{h > 1}}\label{sec:distance-many}
 
@@ -659,12 +654,9 @@ For a challenge $z=(z_0,z_1)$, define
 
 For a selected subset $S$ of size $h$, the witness is $w=(s_S,\pi)$, where $\pi:[h]\to S$ is a bijection. Define
 \[
- \boxed{\begin{aligned}
- P(z,S,w)=1\quad\Longleftrightarrow\quad&
- \text{for every }\ell\in[h],\\
- &\bigl(0<\distq(s_{\pi(\ell)},d_\ell)\le L\bigr)
- \lor\bigl(0<\distq(s_{\pi(\ell)},-d_\ell)\le L\bigr).
- \end{aligned}}
+ \boxed{P(z,S,w)=1\quad\Longleftrightarrow\quad
+ \text{for every }\ell\in[h],\;\;
+ 0<\bigl|\,|d_\ell|-s_{\pi(\ell)}\,\bigr|\le L.}
 \]
 The sorted lookup takes $O(\log N)$ comparisons per position.
 
@@ -707,9 +699,9 @@ $T=(r,t)$ & $B$ & $z_1$\\
 There are $4h$ ECDSA checks in total.
 
 \textbf{Correctness for the signer.}
-Suppose the distance predicate holds at this position. Choose $e=-1$ if $0<\distq(s,d)\le L$, and $e=1$ otherwise. Set
+Suppose the distance predicate $0<\bigl|\,|d|-s\,\bigr|\le L$ holds at this position (so $\tilde d\ne 0$ since $s>L$). Choose $e=-1$ if $\tilde d>0$, and $e=1$ if $\tilde d<0$. Set
 \[
- t=|d+es|,
+ t=\bigl|\,|d|-s\,\bigr|=|d+es|,
 \]
 \[
  A=\frac{esR-z_1G}{r},\qquad
@@ -738,7 +730,7 @@ Subtracting cancels the public key:
  \quad\Longrightarrow\quad
  \boxed{d+es=at.}
 \]
-Since $1\le t\le L$, one of the two distance conditions holds for the same assigned secret. Applying this argument at every position gives the predicate of Section~\ref{sec:distance-many}. Conversely, the signer can turn any distance witness into an ECDSA witness, except when one of the keys is zero.
+Since $1\le t\le L$ and $s\in\{L+1,\ldots,(q-1)/2-L\}$, the centered representative of $d=-es+at$ has magnitude $|d|=s-eat$, so $0<\bigl|\,|d|-s\,\bigr|=t\le L$. Applying this argument at every position gives the predicate of Section~\ref{sec:distance-many}. Conversely, the signer can turn any distance witness into an ECDSA witness, except when one of the keys is zero.
 
 \subsubsection{The relaxed ECDSA predicate}\label{sec:ecdsa}
 
@@ -749,7 +741,7 @@ Our verifier therefore checks the total length and the four ECDSA relations, all
 \textbf{The commitment opening.}
 Key generation represents each secret $s_j$ by the encoded ECDSA signature
 $\Sigma_j=(r,s_j)$ with a fixed \texttt{SIGHASH\_ALL} byte. The vector commitment authenticates this entire byte string. Verification checks the supplied encoding against the selected commitment and uses the same encoding in the ECDSA checks. The unforgeability of the base signature (Proposition~\ref{prop:hash}) accounts for any substituted encoding. The acceptance-probability analysis below fixes an authentic key-generation opening.
-Script need not contain $\kappa$ or $r$ as separate constants. Both concrete versions choose the representative $1\le s_j\le(q-1)/2$, so the authentic opening has low $s$. Replacing $s_j$ by $-s_j$ leaves the distance predicate unchanged.
+Script need not contain $\kappa$ or $r$ as separate constants. Both concrete versions choose the low-$s$ representative $s_j\in\{L+1,\ldots,(q-1)/2-L\}$; replacing $s_j$ by $-s_j\bmod q$ merely flips the sign $e$ in the ECDSA checks and leaves the accepted set $(W_L-s_j)\cup(W_L+s_j)$ unchanged.
 
 \textbf{The predicate.}
 Let $\Len(x)$ denote the DER integer-payload length of a positive scalar.
@@ -1403,7 +1395,7 @@ Write $U=aR$ with $a\in\{-1,1\}$. The first equation gives
 \[
  d+es=at,\qquad d=(z_0-z_1)/\kappa.
 \]
-The total length limit leaves $\omega=D-7-\Len(r)$ bytes for $t$, so $1\le t\le L_\omega=2^{8\omega-1}-1$. This is precisely one of the two nonzero distance conditions. The accepted differences belong to a set of size at most $4L_\omega$.
+The total length limit leaves $\omega=D-7-\Len(r)$ bytes for $t$, so $1\le t\le L_\omega=2^{8\omega-1}-1$. This gives $d\in(W_{L_\omega}-s)\cup(W_{L_\omega}+s)$, which is precisely the distance condition $0<\bigl|\,|d|-s\,\bigr|\le L_\omega$ whenever $s\in\{L_\omega+1,\ldots,(q-1)/2-L_\omega\}$; in all cases, the accepted differences belong to a set of size at most $4L_\omega$.
 
 \textbf{Case $x=q-r$.}
 If no point has this first component, the case is impossible. Otherwise write its two points as $R_-,-R_-$. Equation~\eqref{eq:eliminate} gives
