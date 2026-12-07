@@ -2453,6 +2453,13 @@ statement was changed.
   the scripts, the transactions, the consensus library and the node.
 * The levels themselves, what was counted, measured and estimated, are
   in `research/tagfirst/levels/README.md` there.
+* Since then that repository's `qsb2/p2wsh_tags.py` makes the ten locks
+  nearest the levels of the lock with pins as SegWit PQSB's lock
+  (`docs/tags.md` there). **[tested, not proved]** Its `tests/tags.py`
+  builds the test lock of each level with that module and finds its
+  bytes in the level's file here: `TagFirstNear64`, `72`, `77`, `79`,
+  `85`, `87`, `93`, and `TagFirstLevel79`, `87` and `95` for levels 80,
+  88 and 95. Nothing in Lean refers to that module.
 
 ### Search hints
 

@@ -1,9 +1,14 @@
-# SegWit PQSB: the P2WSH lock with pins
+# SegWit PQSB: the earlier P2WSH lock, with pins
 
-SegWit PQSB's lock. It is the P2WSH lock of [`p2wsh.md`](p2wsh.md), the first SegWit PQSB, with pins: the same gates,
-digests, search and solver jobs, fewer commitments, and four pinned positions. The lock without pins is no longer
-built; its mainnet spends are still checked by `check-mainnet`. `p2wsh new`, `p2wsh spend`, `p2wsh demo` and the PQSB
-builder all make this lock. One lock of level 88 was funded and spent on mainnet (below).
+**This lock is no longer made.** SegWit PQSB's lock is now the lock with tags over groups ([`tags.md`](tags.md)),
+which needs 6.9 to 20 times fewer signer's tries at the level of the same name. A lock with pins that is already
+funded is spent as before: `p2wsh spend` and the PQSB builder load its `LOCK.json` as the lock it is, with the figures
+below, and `p2wsh demo --pins` runs it on regtest ([`tags.md`](tags.md), "Locks made before"). The rest of this page
+describes the lock with pins as it was shipped.
+
+It is the P2WSH lock of [`p2wsh.md`](p2wsh.md), the first SegWit PQSB, with pins: the same gates, digests, search and
+solver jobs, fewer commitments, and four pinned positions. The lock without pins was dropped before it; its mainnet
+spends are still checked by `check-mainnet`. One lock with pins of level 88 was funded and spent on mainnet (below).
 
 Marks: **[tested]** ran through the model of the script and Bitcoin Core's consensus library; **[counted]** comes from a
 formula or from counting simulated spends; **[measured]** ran on the machine named, with a node; **[estimated]** comes
@@ -86,8 +91,9 @@ comparison, the lock without pins asked the signer for 2^37.89 tries at level 80
   tags exchanged, with the tag of a gate's own opening, with the tag of another entry, and with a pinned index moved.
 * The spend on mainnet, from its two transactions alone (see "On mainnet" below).
 
-`tests/run.py` checks every level's figures and lock files, and `tests/run.py --regtest` runs `p2wsh demo` at test
-lengths, with the solver and in Python, and at level 64's real lengths. **[tested]**
+`tests/run.py` checks every level's figures, `tests/tags.py` that its lock files are still loaded and spent, and
+`tests/run.py --regtest` runs `p2wsh demo --pins` at test lengths, in Python at the layout of level 87, and at level
+64's real lengths. **[tested]** before the lock with tags; the `--pins` runs on regtest were not rerun since.
 
 Spends at level 80's real lengths, found by the solver's CPU build on 4 cores of a cloud machine, each accepted by the
 model and the consensus library and refused with one satoshi less: see the table below. **[tested]**
@@ -230,7 +236,7 @@ tries.
 * **[open] Levels 64 and 72** keep the layout of 80 and 88 with other lengths. Their figures are counted and
   tested; level 64 was spent on regtest at its real lengths (`tests/run.py --regtest`), 72 was not.
 * **[open] Levels 87 and 95**, 8 positions and 6 pins. Their figures are counted and tested, and the layout was spent
-  on regtest at test lengths (`p2wsh demo --level 87` in `tests/run.py --regtest`); neither was spent at its real
+  on regtest at test lengths (`p2wsh demo --pins --level 87` in `tests/run.py --regtest`); neither was spent at its real
   lengths. Nobody has reviewed the bound with 6 pins.
 * **[open] Levels 77, 79, 85 and 93.** Their figures are counted and tested here (`tests/pins.py`, `tests/run.py`); none
   was spent at its real lengths in this repository. The scripts of all ten levels, as test locks from a public label,
@@ -241,9 +247,11 @@ tries.
 
 ```sh
 python3 tests/pins.py                                    # the tests, a minute
-python3 -m qsb2 p2wsh demo                               # regtest, test lengths
-python3 -m qsb2 p2wsh demo --level 64 --real             # regtest, level 64's lengths: a second on a CPU
-python3 -m qsb2 p2wsh demo --level 80 --real             # level 80's lengths, found by the solver
-python3 -m qsb2 p2wsh demo --level 88 --real             # level 88's: minutes on a GPU, hours on a CPU
-python3 -m qsb2 p2wsh new lock.json --level 80           # a lock to fund; then p2wsh spend, as in the README
+python3 -m qsb2 p2wsh demo --pins                        # regtest, test lengths
+python3 -m qsb2 p2wsh demo --pins --level 64 --real      # regtest, level 64's lengths: a second on a CPU
+python3 -m qsb2 p2wsh demo --pins --level 80 --real      # level 80's lengths, found by the solver
+python3 -m qsb2 p2wsh demo --pins --level 88 --real      # level 88's: minutes on a GPU, hours on a CPU
+python3 -m qsb2 p2wsh spend lock.json ...                # a lock with pins made before, spent as in the README
 ```
+
+`p2wsh new` no longer makes this lock: it makes the lock with tags ([`tags.md`](tags.md)).

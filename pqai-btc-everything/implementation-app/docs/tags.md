@@ -1,0 +1,179 @@
+# SegWit PQSB: the P2WSH lock with tags over groups
+
+SegWit PQSB's lock (`qsb2/p2wsh_tags.py`). It is the P2WSH lock of [`p2wsh.md`](p2wsh.md) with tags over groups of
+positions: the same gates, digests, search and solver jobs. `p2wsh new`, `p2wsh spend`, `p2wsh demo` and the PQSB
+builder make this lock. The lock with pins ([`pins.md`](pins.md)) came before it. It is no longer made, and a lock of
+it that is already funded is still spent: see "Locks made before".
+
+No lock with tags has been funded on mainnet, and none has been spent on a node from this branch: see "What has not
+run".
+
+Marks: **[proved]** Lean's kernel checked it (`lake build` in `gate-proof/lean`); **[tested]** ran through the model of
+the script and Bitcoin Core's consensus library; **[computed]** a formula or a count of this repository;
+**[simulated]** random draws of `research/tagfirst/count.cc`; **[measured]** ran on the machine named; **[estimated]**
+from a rate measured on another lock or other hardware; **[extrapolated]** expected tries at the level's lengths over a
+rate measured at other lengths; **[assumed]** an assumption of the proofs; **[open]** not established.
+
+## The idea
+
+A spend shows one opening for each position. A forger who saw it may place those openings at the positions in any
+order. The lock with pins takes most of that away with one tag for each pinned position. Here one tag covers a group
+of two or three positions.
+
+A commitment is `HASH160(opening)`, which is `RIPEMD160(SHA256(opening))`. `SHA256(opening)` is the tag of an entry.
+
+1. Each position takes its commitment out of the pool by a number in the witness, and tests its opening.
+2. The numbers of a group's positions are joined into one number: `|w0 - w1|` for a group of two, `w0 + w1 - w2` or
+   `w0 - w1 + w2` for a group of three.
+3. The joined number takes a further commitment out of the pool, which has to be opened by its tag, tested with
+   `OP_RIPEMD160`.
+
+The opening behind a tag stays secret, so a tag gives nobody an opening for a gate. A forger that moves the openings
+of a group changes the group's numbers, and needs the tag of the entry the joined number then points at. It has the
+tags of one spend.
+
+The tags are checked first: a group's tag is checked before the group's lookups, and the lookups of another group may
+come between them. A schedule is the order of those events: `A`, `B`, `C` check a group's tag, `l` is a lookup of the
+group on top, `f` a lookup in no group. A digit for each group gives its join: 2, 3 and 4 for the three joins above.
+
+Not every solution of the search has tags that fit, and a spend with tags may still leave a forger more than one
+arrangement of its openings and tags. Each level has a cap: the signer publishes a spend only if it leaves at most
+that many arrangements, and the bound of the level is for such a spend. `TagLock.witness` refuses any other.
+
+## The levels
+
+| level | schedule, joins | positions | commitments | cap | lengths of T | script | spend, to P2WPKH | forger's bound a try | part kept | signer's tries |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 64 | `AllBlCllllf 422` | 8 | 113 | 1 | 58, then seven of 59 | 2,686 bytes | 1,180 vB | 2^-64.00 | 32.7% | 2^11.46 |
+| 72 | `AllBlCllllf 422` | 8 | 113 | 1 | 57, then seven of 59 | 2,686 bytes | 1,180 vB | 2^-72.00 | 32.7% | 2^19.46 |
+| 77 | `AllBlClllllf 424` | 9 | 82 | 4 | 57, then eight of 59 | 2,036 bytes | 1,065 vB | 2^-77.00 | 18.8% | 2^24.90 |
+| 79 | `AlBllCllllf 224` | 8 | 113 | 2 | 56, then seven of 59 | 2,686 bytes | 1,180 vB | 2^-79.00 | 45.3% | 2^26.99 |
+| 80 | `AllBlCllllf 422` | 8 | 113 | 1 | 56, then seven of 59 | 2,686 bytes | 1,180 vB | 2^-80.00 | 32.7% | 2^27.46 |
+| 85 | `AllBlClllllf 424` | 9 | 82 | 4 | 56, then eight of 59 | 2,036 bytes | 1,065 vB | 2^-85.00 | 18.8% | 2^32.90 |
+| 87 | `AlBllCllllf 224` | 8 | 113 | 2 | 55, then seven of 59 | 2,686 bytes | 1,180 vB | 2^-87.00 | 45.3% | 2^34.99 |
+| 88 | `AllBlCllllf 422` | 8 | 113 | 1 | 55, then seven of 59 | 2,686 bytes | 1,180 vB | 2^-88.00 | 32.7% | 2^35.46 |
+| 93 | `AllBlClllllf 424` | 9 | 82 | 4 | 55, then eight of 59 | 2,036 bytes | 1,065 vB | 2^-93.00 | 18.8% | 2^40.90 |
+| 95 | `AlBllCllllf 224` | 8 | 113 | 2 | 54, then seven of 59 | 2,686 bytes | 1,179 vB | 2^-95.00 | 45.3% | 2^42.99 |
+
+Every script has 201 operations and three groups. A witness has 44 items with 8 positions and 49 with 9, none over 73
+bytes: within the standard P2WSH relay limits.
+
+* **The levels have the names of the lock with pins'.** For each level of that lock, this is the layout with the
+  fewest signer's tries whose bound is within half a bit of that level's, from a search over 2 to 4 groups, 7 to 10
+  positions and caps 1 to 6 (`research/tagfirst/levels/near.md`, `levels_near.py`).
+* **Forger's bound.** `A prod p_i + sum_l (h)_l (prod_{j<l} p_j) delta_l` for a spend that leaves `A` arrangements,
+  `A` at the cap (`TagLock.forgery_bound`). The form is that of `chain_party_tag_first` **[proved]**; the numbers are
+  **[computed]**. The second part is 17 bits or more under the first. See "What is proved".
+* **Part kept.** The part of the signer's solutions that have tags and leave at most the cap. **[simulated]**: 60,000
+  draws of `count.cc` for 8 positions, 8,000 for 9 (`p2wsh_tags.DRAWS`). Not proved.
+* **Signer's tries.** `1 / ((N)_h prod p_exact(D_i) kept)`. **[computed]** from the part kept.
+
+Against the lock with pins at the level of the same name (`tests/tags.py` checks the ratios):
+
+| levels | bound, tags | bound, pins | signer's tries, tags over pins | spend, tags | spend, pins |
+|---|---|---|---|---|---|
+| 64, 72, 80, 88 | 2^-level.00 | 2^-level.09 | 20 times fewer | 1,180 vB | 1,061 vB |
+| 77, 85, 93 | 2^-level.00 | 2^-level.42 | 9.2 times fewer | 1,065 vB | 1,125 vB |
+| 79, 87, 95 | 2^-level.00 | 2^-level.00 | 6.9 times fewer | 1,179 or 1,180 vB | 1,077 vB |
+
+So the tries are 6.9 to 20 times fewer. The bound is the same at 79, 87 and 95, a tenth of a bit weaker at 64, 72, 80
+and 88, and four tenths weaker at 77, 85 and 93. A spend with 8 positions is about 100 to 120 vB larger than the
+earlier lock's, and one with 9 positions is 60 vB smaller.
+
+## Times
+
+**[estimated]** The signer's tries over the rates of `qsb2/estimates.py`, which were measured on the lock with pins:
+4.05 billion tries a second on an RTX 5090 and 51.2 million on a MacBook M3's GPU. `python3 -m qsb2 count` prints them.
+
+| level | RTX 5090 | MacBook M3, GPU |
+|---|---|---|
+| 64, 72, 77 | under a second | under a second |
+| 79 | under a second | 3 s |
+| 80 | under a second | 4 s |
+| 85 | 2 s | 3 min |
+| 87 | 8 s | 11 min |
+| 88 | 12 s | 15 min |
+| 93 | 8 min | 11 hours |
+| 95 | 36 min | 2 days |
+
+The solver runs the same mode as for the lock with pins (every position with an opening of its own); the tags and the
+cap are then tested in Python on its hits. **[measured]** On the CPU build here (4 cores with the SHA extensions), the
+search ran at 0.96 to 1.18 times the rate of the lock with pins at level 80 (`research/tagfirst/levels/
+cpu_ratio.json`). No GPU run of this lock has been made: the GPU times are **[estimated]**.
+
+## What is proved
+
+In `gate-proof/lean` (Lean 4, `lake build`), for the model of the script stated there and under its assumptions and
+contracts (`gate-proof/README.md`, "Tags over groups, checked first, interleaved" and "The levels of tags over
+groups"):
+
+* **[proved]** The script of any schedule, from any witness: what an accepting run forces (claim 1), the cases of a
+  party that holds one spend (claim 3, `tag_party`), and the chance (claim 4, `chain_party_tag_first`), whose form is
+  the bound above.
+* **[proved]** For a test lock of each level's schedule, joins, commitments and lengths, given as bytes: the bytes
+  parse to the modelled program, the commitments are distinct and 20 bytes long, and the lock meets the conditions of
+  the claims (`bytes_eq`, `parse_eq`, `nodup`, `len20`, `chain`, `shape`, `ok`, `cover`, `sound`). The files are
+  `TagFirstNear64.lean`, `Near72`, `Near77`, `Near79`, `TagFirstLevel79` (level 80), `Near85`, `Near87`,
+  `TagFirstLevel87` (level 88), `Near93` and `TagFirstLevel95`.
+* **[tested]** `tests/tags.py` builds that test lock of every level with `p2wsh_tags.script_of` and finds its bytes
+  in the level's Lean file; `script_of` gives the bytes of `research/tagfirst/ilock.py`'s builder on every layout. A
+  real lock differs from the test lock in its commitments and its key.
+* **[assumed]** The assumptions of `gate-argument.md` named there, and contracts 1 to 3 and 5 to 8; contracts 7
+  (numbers of four bytes, signed) and 8 (digests of 20 bytes) are new with this lock and were checked on a node.
+* **Not proved:** the part of the signer's solutions kept **[simulated]**, the signer's tries **[computed]**, the
+  numbers of the bound **[computed]**, and the Python that makes and spends a lock **[tested]**.
+
+## What was tested
+
+`python3 tests/tags.py` **[tested]**, with `verifier/` built:
+
+* The figures of every level against the table above, and against the lock with pins.
+* The count of arrangements against trying every order of the openings and every aim of the tags, on a pool of 12.
+* The tag checks and lookups of the script against the model of the picks, on every order a forger could try (a
+  pool of 14); 6,000 damaged witnesses, where every one the script takes is an arrangement the model allows.
+* A whole lock of each of the three layouts at test lengths (59 bytes at every position): found by Python, accepted
+  by the model and by Bitcoin Core's consensus library, within the relay limits, at most the cap left; refused with
+  one satoshi less, with two tags exchanged, with the tag of a gate's own opening or of another entry, and with any
+  one number moved by one. A solution with no tags, and one over the cap, are refused by `witness`.
+* Lock files: written, loaded, a changed script refused; the files of the lock with pins at levels 64 and 87 loaded
+  and spent through `p2wsh spend`.
+
+`python3 tests/run.py` runs the solver against this lock: its hits are exactly the locktimes Python accepts before
+the tags are tested. `python3 tests/scan.py` classifies every level and checks a spend of each layout.
+
+**[measured]** `research/tagfirst/runs/`: ten spends of each level's layout with the CPU solver, from test locks of a
+public label, each accepted by the consensus library, refused with one satoshi less, within the relay limits and
+within the cap. Levels 64, 72, 77, 79 and 80 ran at their own lengths. Levels 85, 87, 88, 93 and 95 ran with the
+first position at 56 or 57 bytes, where a spend takes about 30 seconds on 4 cores; their own lengths are
+**[extrapolated]**.
+
+## What has not run
+
+* **[open]** No spend of this lock on a node: `p2wsh demo` needs `bitcoind`, which the machine of this work did not
+  have. The consensus library accepted every spend above; relay through a mempool was not tried.
+* **[open]** No GPU run. The CUDA and Metal builds run the same solver mode as for the lock with pins, with other
+  sizes (113 or 82 commitments, 8 or 9 positions).
+* **[open]** No spend at the real lengths of levels 85 to 95.
+* Nothing has been funded on mainnet.
+
+## Locks made before
+
+A lock is told by its file. `LOCK.json` of this lock says `"lock": "p2wsh-tags"`, with its schedule, joins and cap.
+A file of the lock with pins says `"lock": "p2wsh-pins"`, and a file of the first lock has no pins at all.
+`p2wsh_tags.from_json` loads all three as the lock they are, each checked by its script.
+
+* **The coins of an earlier lock are not affected.** Its script, its address and its secrets are what they were; the
+  new lock changes nothing on the chain.
+* **`p2wsh spend` spends an earlier lock as before**, with a line that says which lock it is. Its level, tries and
+  times are the earlier lock's ([`pins.md`](pins.md)).
+* **The PQSB builder opens an earlier vault as before.** The vault is listed with "earlier lock", shows the earlier
+  lock's figures, sizes and times at its level, and is funded and spent as before. Its record `LOCK.kind.txt` is
+  unchanged: the kind of lock is read from `LOCK.json`. A new vault always gets the lock with tags.
+* **`p2wsh demo --pins`** runs the earlier lock on regtest, to check that it is still spent.
+* **An older copy of this software** refuses a file of the lock with tags ("the secrets do not give the script of
+  this file"): it cannot spend one, and loses nothing.
+* **The explorer** lists both: layouts `p2wsh-tags-422`, `p2wsh-tags-224` and `p2wsh-tags-424`, beside `p2wsh-pins`
+  and the others ([`explorer.md`](explorer.md)).
+
+Level names are shared: a vault "SegWit 80" made before holds the lock with pins at 2^-80.09 and 2^31.79 tries, and
+one made now holds the lock with tags at 2^-80.00 and 2^27.46.

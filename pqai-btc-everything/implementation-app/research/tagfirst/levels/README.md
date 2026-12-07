@@ -2,7 +2,12 @@
 
 The candidate of [`../README.md`](../README.md) (tags over groups, checked first, groups interleaved), taken from the
 branch `pqai-btc-tagfirst` at 33dbd7b of `post-quantum-bitcoin-multisig` onto this repository's builder (branch
-`tagfirst-import`), searched for the levels of SegWit PQSB. Branch `tagfirst-levels`. It is not a lock of `qsb2/`.
+`tagfirst-import`), searched for the levels of SegWit PQSB. Branch `tagfirst-levels`. When this was written it was not a lock of `qsb2/`.
+
+**Since then:** the ten locks of "Near each shipped level" are SegWit PQSB's lock, `qsb2/p2wsh_tags.py`
+([`docs/tags.md`](../../../docs/tags.md)), and the lock with pins is no longer made. "Shipped" below means the lock
+with pins, as it did when this was written. The exact ratio of tries at 79, 87 and 95 is 6.9, which the tables below
+print as 7.0 from rounded tries.
 
 Marks: **[proved]** Lean's kernel checked it (`lake build` in `gate-proof/lean`); **[computed]** a formula or a count
 of this repository; **[simulated]** `count.cc`'s random draws; **[measured]** ran here, on 4 cores of a cloud machine
@@ -83,7 +88,7 @@ bound, either side, which lock needs the fewest tries? The answer is in [`near.m
 | 2^-95.00 | `AlBllCllllf 224`, 54, cap 2 (row 95) | 2^-95.000 (±0.00) | 2^42.99 (2^45.79) | 7.0× | 7.0× | 32 min / 40 hours |
 
 Lengths: the first position; the others are at 59. "At equal strength" credits each bit of difference as a factor 2
-of tries. Near every shipped level, within half a bit, the candidate needs 7 to 20 times fewer tries [computed].
+of tries. Near every shipped level, within half a bit, the candidate needs 6.9 to 20 times fewer tries [computed].
 
 The seven locks that are not rows of the table above have their own Lean files, `TagFirstNear{64,72,77,79,85,87,93}.lean`
 (`tagfirst_instance.py --near`), with the same theorems as the others; `lake build` passes with them **[proved]**,
