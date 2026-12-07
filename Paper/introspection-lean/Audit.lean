@@ -77,3 +77,21 @@ import Introspection
 #print axioms Introspection.Malleable.Chain.Redraw.advantage_redrawA_le
 #print axioms Introspection.Malleable.Chain.Redraw.advantage_redrawA_le_paper
 #print axioms Introspection.Malleable.Chain.Redraw.advantage_redraw_capA_le_paper
+#check @Introspection.PQSB.legacy_at_rest_real
+#print axioms Introspection.PQSB.legacy_at_rest_real
+#print axioms Introspection.PQSB.legacy_at_rest_script_real
+#print axioms Introspection.PQSB.segwit_at_rest_real
+#print axioms Introspection.Malleable.Chain.Unbounded.advantageOpt_redraw_eq
+#print axioms Introspection.Malleable.Chain.Unbounded.advantageOpt_rerun_eq
+#print axioms Introspection.Malleable.Chain.Unbounded.tendsto_advantageReal
+#check @Introspection.PQSB.segwit_script_at_rest
+#print axioms Introspection.PQSB.segwit_script_at_rest
+#check @Introspection.PQSB.legacy_script_at_rest
+#print axioms Introspection.PQSB.legacy_script_at_rest
+#print axioms Introspection.PQSB.Script.segwit_opening
+#print axioms Introspection.PQSB.Script.legacy_opening
+#check @Introspection.PQSB.favilla_key_at_rest
+#print axioms Introspection.PQSB.favilla_key_at_rest
+#print axioms Introspection.PQSB.favilla_key_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key_made
+#print axioms Introspection.PQSB.favilla_key_made_key

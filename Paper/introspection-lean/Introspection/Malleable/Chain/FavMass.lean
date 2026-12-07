@@ -29,7 +29,7 @@ private theorem prEvent_eq_sum {α : Type} [Fintype α] (mx : ProbComp α) (p : 
 
 /-- Linearity: a weighted sum of event probabilities is the average of the weighted sum of the
     events that hold. -/
-private theorem sum_prEvent_mul {α β : Type} [Fintype α] [Fintype β] (mx : ProbComp α)
+theorem sum_prEvent_mul {α β : Type} [Fintype α] [Fintype β] (mx : ProbComp α)
     (p : β → α → Prop) [∀ b a, Decidable (p b a)] (g : β → ℝ≥0∞) :
     ∑ b, Pr{let x ← mx}[p b x] * g b =
       ∑ a, Pr{let x ← mx}[x = a] * ∑ b, if p b a then g b else 0 := by
@@ -55,7 +55,7 @@ variable {Y Γ I Λb : Type} [Fintype Y] [DecidableEq Y] [SampleableType Y] [Fin
 omit [DecidableEq Y] [SampleableType Y] [Fintype Λb] in
 /-- The values of a set `F` weighted by one over the size of their block weigh at most the
     number of blocks that meet `F`. -/
-private theorem sum_inv_card_fibre_le (F : Finset Y) :
+theorem sum_inv_card_fibre_le (F : Finset Y) :
     ∑ y ∈ F, ((fibre blk (blk y)).card : ℝ≥0∞)⁻¹ ≤ (F.image blk).card := by
   rw [← Finset.sum_fiberwise_of_maps_to (g := blk) (t := F.image blk)
     fun y hy => Finset.mem_image_of_mem blk hy]

@@ -19,3 +19,9 @@ import Introspection.PQSB.Favilla
 import Introspection.Malleable.CommitRevealChainAlias
 import Introspection.Malleable.CommitRevealChainRedrawAlias
 import Introspection.PQSB.AtRestScript
+import Introspection.PQSB.AtRestReal
+import Introspection.PQSB.ScriptBasic
+import Introspection.PQSB.ScriptLock
+import Introspection.PQSB.ScriptBridge
+import Introspection.PQSB.ScriptAtRest
+import Introspection.PQSB.FavillaKey
