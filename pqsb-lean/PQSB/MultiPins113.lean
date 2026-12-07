@@ -929,7 +929,8 @@ Vectors exported from `qsb2/p2wsh_tags.py` (`N = 113`, schedule `'AllBlCllllf'`,
 Vectors 1 to 20 are the first 20 draws of `random.Random(113).sample(range(113), 8)`. Vector 21
 is selected: the first draw from `random.Random(7)` for which `solve_tags` finds tags and
 `arrangements` returns three or more. Among 20,000 draws from `random.Random(7)`, no order had
-two or more consistent tag triples, so no vector has that property.
+two or more consistent tag triples, so no vector has that property. The script
+`scripts/tag113_vectors.py` draws the vectors and writes the body of this section.
 
 For each vector the Lean model gives the same answers as the script.
 
