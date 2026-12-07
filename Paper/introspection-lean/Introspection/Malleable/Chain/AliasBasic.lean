@@ -16,8 +16,7 @@ import Introspection.Malleable.CommitRevealChainRedrawCap
     * `ValidA`, `schemeA`: `Valid` and `scheme` with the alias openings allowed in
       every component. Allowing them in every component only helps the adversary.
       Signing, the oracle and the keys are those of `scheme`, so the run, the queries
-      and the decisive component of a run are those of `scheme`
-      (`run_schemeA`, `experiment_schemeA`).
+      and the decisive component of a run are those of `scheme` (`run_schemeA`).
     * `AliasOK`: what the proof uses about the alias, for every entry `e` that has one. The
       alias reads an answer as the last link of `e` does (`dec_last`). A programmed chain
       point that equals the alias point of `e` is the first link of an entry `e'`, read
@@ -135,12 +134,6 @@ theorem run_schemeA (H : D → Y) (k : (Fin E → B) × (Fin E → B)) (a : Tree
     simp only [run]
     rw [ih]
     rfl
-
-/-- The game against `schemeA` is the game against `scheme`: only the event differs. -/
-theorem experiment_schemeA [Fintype D] [DecidableEq D] [SampleableType Y]
-    (adv : Adversary D Y (Fin E → B) (Sel E) B t) :
-    experiment (schemeA len enc dec al secrets allowed adm ht) adv =
-      experiment (scheme len enc dec secrets allowed adm ht) adv := rfl
 
 /-- A win against `scheme` is a win against `schemeA`: the alias openings only add valid
     pairs, and a variant of the requests is a variant under both. -/

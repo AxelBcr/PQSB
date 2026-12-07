@@ -27,7 +27,7 @@ import Introspection.Malleable.CommitRevealChainRedraw
 
     Facts: a secret equals a given value with probability at most `2^-200` given
     the auxiliary choices (`legacy_hguess`, `segwit_hguess`), so `GuessBound` holds
-    with `2^-200` (`legacy_guessBound`, `segwit_guessBound`); no secret has 20 bytes
+    with `2^-200` (`segwit_guessBound`); no secret has 20 bytes
     (`legacy_length_ne`, `segwit_length_ne`), which gives `hdisj` (`legacy_hdisj`,
     `segwit_hdisj`); the segwit secrets are pairwise distinct, being in distinct
     cells (`segwit_injective`). -/
@@ -57,9 +57,6 @@ def freeWidth (n : ℕ) : ℕ := width Lw n - 2 * Lw - 1
 
 /-- The scalar with the offset `o` in cell `c` of `n`: `lo + c·width + o`. -/
 def scalar (n c o : ℕ) : ℕ := lo Lw + c * width Lw n + o
-
-theorem neZero_freeWidth {n : ℕ} (h : 2 ^ 200 ≤ freeWidth Lw n) : NeZero (freeWidth Lw n) :=
-  ⟨Nat.pos_iff_ne_zero.mp (lt_of_lt_of_le (by positivity) h)⟩
 
 /-- A scalar lies below `hi < 2^256`. -/
 theorem scalar_lt {n c o : ℕ} (hc : c < n) (ho : o < freeWidth Lw n) :
@@ -196,14 +193,6 @@ theorem legacy_hguess [∀ j, NeZero (freeWidth Lw (n j))] (hm : ∀ j, 2 ^ 200 
     · rw [show Fintype.card (Fin 32 → Byte) = 2 ^ 256 from card_answer]
       exact ENNReal.inv_le_inv.mpr
         (by exact_mod_cast Nat.pow_le_pow_right (by norm_num) (by norm_num))
-
-/-- `GuessBound` with `2^-200` for the PQSB-legacy secrets drawn once. -/
-theorem legacy_guessBound [∀ j, NeZero (freeWidth Lw (n j))]
-    (hm : ∀ j, 2 ^ 200 ≤ freeWidth Lw (n j)) (aux : ProbComp A)
-    (cell : A → (j : Fin S) → Fin (n j)) :
-    CommitReveal.GuessBound (Redraw.oneShot aux (legacyF (K := K) Lw n cell))
-      (2 ^ 200 : ℝ≥0∞)⁻¹ :=
-  Redraw.guessBound_oneShot aux _ _ (legacy_hguess Lw n hm cell)
 
 /-- No PQSB-legacy secret has 20 bytes. -/
 theorem legacy_length_ne [∀ j, NeZero (freeWidth Lw (n j))] (aux : ProbComp A)

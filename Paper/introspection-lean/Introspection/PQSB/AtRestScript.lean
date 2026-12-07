@@ -1,4 +1,5 @@
 import Introspection.PQSB.AtRest
+import Introspection.PQSB.Numeric
 import Introspection.PQSB.AliasLayout
 import Introspection.Malleable.CommitRevealChainRedrawAlias
 
@@ -34,14 +35,6 @@ import Introspection.Malleable.CommitRevealChainRedrawAlias
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
-
-/-- Proves an inequality between finite values of `ℝ≥0∞` built from numerals and casts
-    of natural numbers by reading it in `ℝ` (as in `AtRest.lean`). -/
-local macro "toReal_le" : tactic => `(tactic| (
-  refine (ENNReal.toReal_le_toReal (by simp [ENNReal.mul_eq_top, ENNReal.div_eq_top])
-    (by simp [ENNReal.mul_eq_top, ENNReal.div_eq_top])).mp ?_
-  simp [ENNReal.toReal_add, ENNReal.mul_eq_top, ENNReal.div_eq_top]
-  linarith))
 
 /-- PQSB-legacy at rest with the script's cross-kind SHA1 openings: about 150 bits.
 

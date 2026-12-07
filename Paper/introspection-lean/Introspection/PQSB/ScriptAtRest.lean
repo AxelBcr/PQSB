@@ -196,14 +196,6 @@ theorem segwitChain_pk_length {E : ℕ} (Lw : ℕ) [NeZero (freeWidth Lw E)]
   rw [walk_segwit]
   exact length_read_of_ne (by decide) _
 
-/-- Every commitment of a PQSB-segwit key has 20 bytes. -/
-theorem segwit_pk_length {E : ℕ} (Lw : ℕ) [NeZero (freeWidth Lw E)]
-    (aux : ProbComp (Equiv.Perm (Fin E))) (N : ℕ) (H : Point → Answer)
-    {k : (Fin E → Bytes) × (Fin E → Bytes)}
-    (hk : k ∈ support ((segwitScheme Lw aux N).keygen H)) (e : Fin E) :
-    ((segwitScheme Lw aux N).pk k e).val.length = 20 :=
-  segwitChain_pk_length Lw aux H (mem_support_retry hk) e
-
 theorem segwit_hext {E : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ) [NeZero (freeWidth Lw E)]
     (aux : ProbComp (Equiv.Perm (Fin E))) (pub : Bytes) (lims : List ℕ) {c : ℕ}
     (hc : 0 < c) (hh : 0 < lims.length) (H : Point → Answer)

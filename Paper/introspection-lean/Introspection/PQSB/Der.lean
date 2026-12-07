@@ -12,8 +12,7 @@ import Mathlib.Data.Nat.Digits.Lemmas
     * `isStrictDer` is `script.is_strict_der`, BIP 66's
       `IsValidSignatureEncoding`. `Dset` is the 20-byte strings that pass it:
       the commitments that the PQSB-legacy builder refuses. Such a string starts
-      with `0x30 0x11 0x02`, so `|Dset| ≤ 256^17` (`card_Dset_le`) and
-      `|Dset|·2^96/2^256 ≤ 2^-24` (`card_Dset_mul_le`). -/
+      with `0x30 0x11 0x02`, so `|Dset| ≤ 256^17` (`card_Dset_le`). -/
 namespace Introspection.PQSB
 open scoped ENNReal
 
@@ -187,18 +186,5 @@ theorem card_Dset_le : Dset.card ≤ 256 ^ 17 := by
     · have := congrFun heq ⟨i - 3, by omega⟩
       simpa [show i - 3 + 3 = i by omega] using this
   · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
-
-/-- `ρ`'s first term for PQSB-legacy: `|Dset|·F/|Y| ≤ 2^-24` with `F = 2^96`. -/
-theorem card_Dset_mul_le :
-    (Dset.card : ℝ≥0∞) * ((2 ^ 96 : ℕ) : ℝ≥0∞) / (Fintype.card Answer : ℝ≥0∞) ≤
-      (2 ^ 24 : ℝ≥0∞)⁻¹ := by
-  rw [card_answer]
-  refine ENNReal.div_le_of_le_mul ?_
-  have h2 : ((2 ^ 256 : ℕ) : ℝ≥0∞) = 2 ^ 24 * 2 ^ 232 := by
-    rw [← pow_add]; norm_num
-  rw [h2, ← mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
-  have hc : Dset.card * 2 ^ 96 ≤ 2 ^ 232 :=
-    (Nat.mul_le_mul_right _ card_Dset_le).trans (by norm_num)
-  exact_mod_cast hc
 
 end Introspection.PQSB

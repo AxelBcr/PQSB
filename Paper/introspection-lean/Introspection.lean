@@ -15,6 +15,7 @@ import Introspection.Malleable.CommitRevealChainRedrawCap
 import Introspection.Malleable.CommitRevealChainRerun
 import Introspection.Malleable.CommitRevealChainKdf
 import Introspection.PQSB.AtRest
+import Introspection.PQSB.Numeric
 import Introspection.PQSB.Favilla
 import Introspection.Malleable.CommitRevealChainAlias
 import Introspection.Malleable.CommitRevealChainRedrawAlias

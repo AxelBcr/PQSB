@@ -1,4 +1,5 @@
 import Introspection.PQSB.Sampling
+import Introspection.PQSB.Numeric
 import Introspection.Malleable.CommitRevealChainRedrawCap
 import Introspection.Malleable.CommitRevealChainRerun
 
@@ -89,15 +90,6 @@ open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
 
 /-! ## Numbers -/
-
-/-- Proves an inequality between finite values of `ℝ≥0∞` built from numerals and casts
-    of natural numbers by reading it in `ℝ`. Powers of 2 above `2^256` are not
-    evaluated (`exponentiation.threshold`), so the bounds below use none. -/
-local macro "toReal_le" : tactic => `(tactic| (
-  refine (ENNReal.toReal_le_toReal (by simp [ENNReal.mul_eq_top, ENNReal.div_eq_top])
-    (by simp [ENNReal.mul_eq_top, ENNReal.div_eq_top])).mp ?_
-  simp [ENNReal.toReal_add, ENNReal.mul_eq_top, ENNReal.div_eq_top]
-  linarith))
 
 /-- Bernoulli's inequality for `2^-23` and at most 400 factors: `(1 - 2^-23)^-n ≤ 1 + 2^-13`. -/
 theorem inv_one_sub_pow_le {n : ℕ} (hn : n ≤ 400) :

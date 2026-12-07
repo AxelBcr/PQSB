@@ -53,11 +53,6 @@ theorem step_equalVerify_some {env : Env} {pc : ℕ} {s s' : Stack}
     cases h
     exact ⟨a, by rw [hab]⟩
 
-theorem step_over_some {env : Env} {pc : ℕ} {s s' : Stack} (h : step env pc .over s = some s') :
-    ∃ x y r, s = x :: y :: r ∧ s' = y :: x :: y :: r := by
-  match s, h with
-  | x :: y :: r, h => exact ⟨x, y, r, rfl, (Option.some.inj h).symm⟩
-
 theorem step_pick3_some {env : Env} {pc : ℕ} {s s' : Stack}
     (h : step env pc .pick (encode ((3 : ℕ) : ℤ) :: s) = some s') :
     ∃ x0 x1 x2 x3 r, s = x0 :: x1 :: x2 :: x3 :: r ∧ s' = x3 :: s := by

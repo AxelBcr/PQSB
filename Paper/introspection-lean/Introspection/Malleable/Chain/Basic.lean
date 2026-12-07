@@ -269,16 +269,6 @@ theorem table_of_not_programmed (x : Fin E → B) (ℓ : Fin E → Fin L → Y) 
     exact fun h' => hy ⟨e, k, hk, h, h'.symm⟩
   simp [table, hl]
 
-theorem table_programmed_eq (x : Fin E → B) (ℓ : Fin E → Fin L → Y) (g g' : D → Y) {y : D}
-    (hy : Programmed len enc dec x ℓ y) :
-    table len enc dec x ℓ g y = table len enc dec x ℓ g' y := by
-  obtain ⟨e, k, hk, h, rfl⟩ := hy
-  have hs : ((pairs len enc dec x ℓ).lookup (enc e k (chainVal dec x ℓ e k))).isSome := by
-    rw [List.lookup_isSome_iff]
-    exact ⟨_, (mem_pairs len enc dec).mpr ⟨e, k, h, hk, rfl⟩, by simp⟩
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs
-  simp only [table, hv, Option.getD_some]
-
 variable {enc}
 
 /-- With distinct chain values below the commitments, and encodings that
