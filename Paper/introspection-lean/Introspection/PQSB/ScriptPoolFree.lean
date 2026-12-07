@@ -87,7 +87,6 @@ private theorem free_run {n k : ℕ} {env : Env} {pc : ℕ} {p : Fin n → Bytes
   · obtain ⟨rfl, -⟩ := run_check (by omega) h5
     exact Or.inr ⟨hle, y', hy', rfl⟩
 
--- SLICE F1
 /-- A free position from the exact state: exact again, or a deficit if its pick took a
     witness item. Needs the five items of the group of position `j` (`hw`) and depths that
     decode (`hD`); nothing about the signature checks or the commitments' bytes.
@@ -147,7 +146,6 @@ theorem free_exact {n c j : ℕ} (env : Env) (p : Fin n → Bytes) (w : Stack) (
     exact Or.inr ⟨pool, _, by simp only [used] at hlen; omega,
       by simp only [used] at hlen ⊢; omega, hs'⟩
 
--- SLICE F2
 /-- A free position from a deficit: still a deficit. The fixed depths reach below the pool
     (at most `n` commitments), and the variable `OP_ROLL` takes at most one commitment. -/
 theorem free_deficit {n c j : ℕ} (env : Env) (p : Fin n → Bytes) (hcj : c ≤ j)

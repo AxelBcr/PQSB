@@ -150,7 +150,6 @@ private theorem pin_rest_deficit {n j : ℕ} {env : Env} {p : Fin n → Bytes} {
   obtain ⟨rest'', rfl⟩ := pin_tail_deficit (by omega) (by omega) h
   exact ⟨pool', rest'', h1, h2, rfl⟩
 
--- SLICE P1
 /-- A pinned position from the exact state: exact again, or a deficit. Needs the six items of
     the group of position `j` (`hw`), depths that decode (`hD`) and commitments of more than 4
     bytes (`hp`, for the exception at `j = 0`); nothing about the signature checks.
@@ -277,7 +276,6 @@ theorem pin_exact {n c j : ℕ} (env : Env) (p : Fin n → Bytes) (hp : ∀ e, 4
       · rw [decode_encode_nat (by omega), Option.some.injEq] at hd5
         omega
 
--- SLICE P2
 /-- A pinned position from a deficit: still a deficit. `Deficit` before `j` forces `j ≥ 1`
     (the pool has at most `n` commitments), so every fixed depth reaches below the pool, and
     the two variable `OP_ROLL`s take at most two commitments. -/

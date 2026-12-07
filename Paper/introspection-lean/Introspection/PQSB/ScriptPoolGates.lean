@@ -18,26 +18,6 @@ namespace Introspection.PQSB.Script
 
 /-! ## One gate -/
 
-/-- `OP_CHECKSIGVERIFY` that does not fail: its key is the top item, its signature the next. -/
-private theorem step_checkSigVerify_ok {env : Env} {pc : ℕ} {s s' : Stack}
-    (h : step env pc .checkSigVerify s = some s') :
-    ∃ pub sig, s = pub :: sig :: s' ∧ env.sigOk pc sig pub = true := by
-  match s, h with
-  | pub :: sig :: r, h =>
-    simp only [step] at h
-    split_ifs at h with hs
-    cases h
-    exact ⟨pub, sig, rfl, hs⟩
-
-/-- `OP_OVER` that does not fail copies the second item. -/
-private theorem step_over_some {env : Env} {pc : ℕ} {s s' : Stack}
-    (h : step env pc .over s = some s') :
-    ∃ x y r, s = x :: y :: r ∧ s' = y :: x :: y :: r := by
-  match s, h with
-  | x :: y :: r, h =>
-    simp only [step, Option.some.injEq] at h
-    exact ⟨x, y, r, rfl, h.symm⟩
-
 /-- A gate that does not fail runs on a stack `B, Σ, A, T, ...`: its four signature checks and
     its length check pass, and the run goes on from the stack under the four items. -/
 private theorem run_gate {env : Env} {pc lim : ℕ} {tail : List Op} {s0 s : Stack}
