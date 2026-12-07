@@ -117,3 +117,138 @@ import Introspection
 #check @Introspection.PQSB.segwit_lock_at_rest_any
 #print axioms Introspection.PQSB.segwit_lock_at_rest_any
 #print axioms Introspection.PQSB.segwit_lock_at_rest_any_real
+#check @Introspection.PQSB.Script.legacy_impl
+#print axioms Introspection.PQSB.Script.legacy_impl
+#print axioms Introspection.PQSB.Script.Legacy.legacyRest_eq
+#check @Introspection.PQSB.legacy_bridge
+#print axioms Introspection.PQSB.legacy_bridge
+#check @Introspection.PQSB.legacy_lock_at_rest_impl
+#print axioms Introspection.PQSB.legacy_lock_at_rest_impl
+#check @Introspection.PQSB.legacy_lock_at_rest_impl_real
+#print axioms Introspection.PQSB.legacy_lock_at_rest_impl_real
+#print axioms Introspection.Malleable.Chain.Unbounded.redrawFuel_fresh
+#check @Introspection.PQSB.favilla_key64_code_at_rest
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key64_at_rest
+#print axioms Introspection.PQSB.favilla_key64_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key64_made
+#print axioms Introspection.PQSB.favilla_key64_made_key
+#check @Introspection.PQSB.favilla_key64_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key64_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key64_lock_at_rest_joint
+#check @Introspection.PQSB.favilla_key_at_rest_hmac
+#print axioms Introspection.PQSB.favilla_key_at_rest_hmac
+#print axioms Introspection.PQSB.favilla_key_made_hmac_key
+#print axioms Introspection.PQSB.favilla_key_at_rest_hmac_key
+#print axioms Introspection.PQSB.hmacAdvA_isQueryBoundP
+#print axioms Introspection.PQSB.hmacAdvMade_isQueryBoundP
+#print axioms Introspection.PQSB.keyPrfComp_isQueryBoundP
+#print axioms Introspection.PQSB.keyMadeComp_isQueryBoundP
+#print axioms Introspection.PQSB.prfAdvantage_keyPrfDistLazy
+#print axioms Introspection.PQSB.prfAdvantage_keyMadeDistLazy
+#print axioms Introspection.PQSB.favilla_key_at_rest_prf_ro
+#print axioms Introspection.PQSB.favilla_key_at_rest_prf_ro_key
+#print axioms Introspection.PQSB.favilla_key_made_prf_ro_key
+#print axioms Introspection.PQSB.favilla_key_at_rest_prf
+#print axioms Introspection.Malleable.Chain.Derive.prf_le
+#print axioms Introspection.Malleable.Chain.Derive.keyEvent_prf_le
+#print axioms Introspection.Malleable.Chain.Derive.prfAdvantage_map
+#print axioms Introspection.Malleable.Chain.Derive.prfAdvantage_eq_std
+#print axioms Introspection.Malleable.Chain.Derive.prfAdvantage_prfDistLazy
+#print axioms Introspection.Malleable.Chain.Derive.lazyComp_isQueryBoundP
+#print axioms Introspection.Malleable.Chain.Derive.rootDist_ge
+#check @Introspection.PQSB.favilla_key64_at_rest_hmac
+#print axioms Introspection.PQSB.favilla_key64_at_rest_hmac
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest_hmac
+#print axioms Introspection.PQSB.favilla_key64_made_hmac_key
+#print axioms Introspection.PQSB.favilla_key64_at_rest_hmac_key
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest_hmac_key
+#print axioms Introspection.PQSB.prfAdvantage_hmacItem64
+#print axioms Introspection.PQSB.favilla_key64_at_rest_prf_ro
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest_prf_ro
+#print axioms Introspection.PQSB.favilla_key64_made_prf_ro_key
+#print axioms Introspection.PQSB.favilla_key64_at_rest_prf_ro_key
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest_prf_ro_key
+#print axioms Introspection.PQSB.keyMsgI_injective
+#print axioms Introspection.PQSB.keyMsgI_ne_scalMsg
+#print axioms Introspection.Malleable.Chain.Derive.prfAdvantage_key_equiv
+#print axioms Introspection.Malleable.Chain.Derive.rootDist_pairDraw
+#print axioms Introspection.PQSB.keyTry_factor
+#print axioms Introspection.PQSB.favilla_key_timing_joint
+#print axioms Introspection.PQSB.favilla_key_timing
+#print axioms Introspection.PQSB.favilla_key_timing_made_key
+#print axioms Introspection.PQSB.keyTry_cmp_leak
+#print axioms Introspection.PQSB.offGenObs_le
+#print axioms Introspection.PQSB.favilla_key_cmp_joint
+#print axioms Introspection.PQSB.favilla_key_cmp
+#print axioms Introspection.PQSB.favilla_key_cmp_made_key
+#print axioms Introspection.PQSB.favilla_key_timing_lock_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key_timing_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key_cmp_lock_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key_cmp_lock_at_rest
+#check @Introspection.PQSB.favilla_key_multi_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key_multi_made_key
+#check @Introspection.PQSB.favilla_key_multi_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_lock_at_rest_joint
+#check @Introspection.PQSB.favilla_key_multi_per_vault_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_per_vault_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_per_vault_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key_multi_refused_key
+#check @Introspection.PQSB.favilla_key_multi_per_vault_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_per_vault_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key_multi_per_vault_lock_at_rest_joint
+#print axioms Introspection.Script.Construction.ofLock_accepts
+#check @Introspection.Script.Construction.unforgeable_le_of_base
+#print axioms Introspection.Script.Construction.unforgeable_le_of_base
+#print axioms Introspection.Script.Construction.unforgeable_joint_le_of_base
+#print axioms Introspection.Script.Construction.flight_le_of_base
+#print axioms Introspection.Script.Construction.flight_joint_le_of_base
+#print axioms Introspection.Script.Construction.flight_le_of_base_split
+#print axioms Introspection.Script.Construction.simulatable_publicSearch
+#check @Introspection.PQSB.segwit_lock_in_flight
+#print axioms Introspection.PQSB.segwit_lock_in_flight
+#check @Introspection.PQSB.legacy_lock_in_flight
+#print axioms Introspection.PQSB.legacy_lock_in_flight
+#check @Introspection.PQSB.favilla_key_lock_in_flight_joint
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_joint
+#check @Introspection.PQSB.favilla_key_lock_in_flight
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight
+#check @Introspection.PQSB.segwit_bridge
+#print axioms Introspection.PQSB.segwit_bridge
+#print axioms Introspection.PQSB.segwitFill_read
+#print axioms Introspection.PQSB.segwitExtAll_pad
+#check @Introspection.PQSB.segwit_lock_in_flight_keys
+#print axioms Introspection.PQSB.segwit_lock_in_flight_keys
+#check @Introspection.PQSB.favilla_key_lock_in_flight_joint_keys
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_joint_keys
+#check @Introspection.PQSB.favilla_key_lock_in_flight_keys
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_keys
+#check @Introspection.Script.Construction.flightAdvantageJointAbort_le
+#print axioms Introspection.Script.Construction.flightAdvantageJointAbort_le
+#print axioms Introspection.Script.Construction.flightWinsAbort_cover
+#print axioms Introspection.Script.Construction.aborted_le
+#print axioms Introspection.PQSB.favillaStop_le
+#check @Introspection.PQSB.favilla_key_lock_in_flight_stop
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_stop
+#check @Introspection.PQSB.favilla_key_lock_in_flight_stop_num
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_stop_num
+#print axioms Introspection.PQSB.pqvExact_of_coarse
+#print axioms Introspection.PQSB.pqv_len_of_exact
+#print axioms Introspection.PQSB.pqv_loop_iff
+#check @Introspection.PQSB.favStops_eq_false_iff
+#print axioms Introspection.PQSB.favStops_eq_false_iff
+#check @Introspection.PQSB.segwit_lock_in_flight_real
+#print axioms Introspection.PQSB.segwit_lock_in_flight_real
+#check @Introspection.PQSB.legacy_lock_in_flight_real
+#print axioms Introspection.PQSB.legacy_lock_in_flight_real
+#print axioms Introspection.PQSB.segwit_lock_in_flight_real_keys
+#print axioms Introspection.PQSB.legacy_lock_in_flight_real_impl
+#print axioms Introspection.Malleable.Chain.Unbounded.prEvent_redrawFuel
+#print axioms Introspection.Script.Construction.flightAdvantageReal_le
+#print axioms Introspection.Script.Construction.flightAdvantageOpt_untilOk_le
+#print axioms Introspection.Script.Construction.flightAdvantageOpt_redrawFuel_le
+#print axioms Introspection.Script.Construction.simulatable_of_congr
