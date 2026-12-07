@@ -36,10 +36,10 @@ on top. The three old commits are no longer in the branch; `d021ad9` still is. W
   changes to `solver/` and the ARM tests as the old ones. Sections 1 (as far as the solver goes), 2 and 5 hold for the
   branch as it is.
 * `qsb2/` is not the same. `d826438` changes the SegWit hybrid search (a report the lock refuses no longer ends the
-  solver's run, so the GPU build is not started again for it), `bd3ca3d` changes how a run that reads reports as they arrive builds its command line, and
-  `p2wsh rate` and `p2wsh demo` now use the lock with tags at level 80, not the lock with pins. The SegWit halves of
-  sections 3 and 4 were measured on the code of `39949ac` and the lock with pins; on the branch as it is they would
-  have to be run again.
+  solver's run, so the GPU build is not started again for it), `bd3ca3d` changes how a run that reads reports as
+  they arrive builds its command line, and `p2wsh rate` and `p2wsh demo` now use the lock with tags at level 80, not
+  the lock with pins. The SegWit halves of sections 3 and 4 were measured on the code of `39949ac` and the lock with
+  pins; section 6 has a short pass of them on the branch as it is.
   The single SegWit search changed too (`b93fb7c`, from the new base: a report the lock refuses no longer ends the
   run), so the SegWit demos alone are of the old code as well.
 * The legacy searches, single and hybrid, are the same code at `bd3ca3d` (`legacy_four_solver.py` unchanged, and the
@@ -344,6 +344,43 @@ On the subsets, 128 is ahead of 64 in all nine pairs, by 0.8 to 3.2%: full runs 
 (`macbook-m3-metal.md`, an older build, one round, 2^25 tries) had 64 ahead of 128 by 3%, within its spread; 256 was
 not tried here.
 
+## 6. SegWit again, on the branch at `bd3ca3d` [measured]
+
+A short pass on the branch as it is after the rewrite (`bd3ca3d` and this report; `solver/` unchanged, so the same
+binaries), with the lock with tags that `p2wsh rate` and `p2wsh demo` now use, and the SegWit searches of
+`b93fb7c` and `d826438`. About five minutes in all, 17:18 to 17:22, on mains.
+
+`p2wsh rate --hybrid --seconds 20`, two rounds, 8 CPU threads, millions of tries a second (round 1 / round 2):
+
+| | GPU alone | CPU alone | GPU at once | CPU at once | sum | sum / GPU alone | sum / faster alone |
+|---|---|---|---|---|---|---|---|
+| lock with tags, level 80 | 57.1 / 57.1 | 85.0 / 84.7 | 55.9 / 55.9 | 85.5 / 85.5 | **141.4 / 141.4** | **2.48 / 2.48** | 1.66 / 1.67 |
+
+The GPU build keeps 98% of its rate at once and the CPU build 101%; the CPU runs covered 97% of the GPU run. The
+GPU figures of the two rounds are the same to the last digit: a fixed number of tries timed to 0.01 s, as in
+section 5. Each try of this lock is cheaper than one of the lock with pins: 57.1 against 54.4 million alone on the
+GPU, 85.0 against 69.5 on the CPU.
+
+The lock with tags at level 80 expects 2^27.46 tries, against 2^31.79 for the lock with pins
+(`p2wsh_tags.TagLock.level(80)`): 3.2 s on the GPU build alone, 2.2 s on the CPU build alone, 1.3 s both at once
+**[estimate]**. Level 85, 2^32.90: 140 s, 94 s and 57 s; level 88, 2^35.46: 14 min, 9.3 min and 5.6 min
+**[estimate]**.
+
+`p2wsh demo --level 80 --real --hybrid` three times, then `p2wsh demo --level 80 --real` (`search_metal` alone)
+three times. The lock: 113 commitments, 8 positions in 3 groups with a tag each, a 2,686-byte script. Every spend
+(45 witness items, 1,179 or 1,180 vB) was accepted by the model and by the mempool under the default relay rules and
+mined; the same witness paying one satoshi less was refused by the model; no consensus library.
+
+| run | hybrid: search | wall | found by | tries counted | not counted | starts, GPU / CPU | alone: search | wall | tries |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 2 s | 3.89 s | `search_armsha_cpu` | 90,177,536 | 2 runs, at least 0, no estimate | 1 / 1 | 1 s | 3.63 s | 62,914,560 |
+| 2 | 1 s | 3.52 s | `search_armsha_cpu` | 69,206,016 | 2 runs, at least 0, no estimate | 1 / 1 | 2 s | 4.12 s | 100,663,296 |
+| 3 | 1 s | 3.25 s | `search_armsha_cpu` | 54,525,952 | 2 runs, at least 0, no estimate | 1 / 1 | 3 s | 5.10 s | 150,994,944 |
+
+At level 80 a search now lasts a second or two and the wall time is mostly the node and Python; these six say
+that the new hybrid SegWit search works end to end with one start of each build, and nothing about speed. A level
+whose search lasts a minute or more (85 and up) would; none was run.
+
 ## Not done
 
 * The M5 and Apple clang 21 of the original `-O3` report: not at hand. Whether `-O3` is safe for arm64 there is not
@@ -360,8 +397,9 @@ not tried here.
   of the two builds on this machine for SegWit (54.4 against 69.5 million). Not changed: no code was to change here.
 * Xcode's ahead-of-time `search.metallib`: no Xcode.
 * The x86-64 side of `39949ac` and the CUDA build: nothing x86 or CUDA here.
-* The SegWit halves of sections 3 and 4 on the branch as it now is (`bd3ca3d`: the SegWit searches of `b93fb7c` and
-  `d826438`, the lock with tags).
+* On the branch as it now is (`bd3ca3d`), only the short pass of section 6: two rate rounds, no 4- or 7-thread
+  rows, no long window, and demos at level 80 only, which are too short to time. Hybrid SegWit demos at level 85 or
+  higher, against the single search, were not run.
 
 ## Verdicts
 
@@ -371,7 +409,9 @@ not tried here.
   `-O3` is 1.025 times on mode 4 and 1.05 times on the nonce, the subsets the same, and its hits pass. But the
   regression it was written for did not reproduce here at all, even with the old header, so this says nothing about
   Apple clang 21. Keeping `-O2` in `build.sh` until an M5 or clang 21 run costs 2.5 to 5% here.
-* **Hybrid, SegWit: worth using on this machine** (measured at `39949ac`, on the lock with pins), with the default 8 CPU threads: 120 million tries a second, 2.2
+* **Hybrid, SegWit: worth using on this machine**, with the default 8 CPU threads. On the branch as it is (section 6,
+  the lock with tags): 141 million tries a second, 2.48 times the GPU build alone and 1.66 times the CPU build alone,
+  each build at 98 to 101% of its rate alone. Measured at `39949ac` on the lock with pins: 120 million, 2.2
   times the GPU build alone and 1.7 times the CPU build alone, steady over 180 s, and 118.6 million over the demos'
   own tries. The five demos by the clock do not show it, for the luck of the draw given above.
 * **Hybrid, legacy: not shown, so not as the default at level 124.** The rates say 1.8 to 2.0 times; the five
