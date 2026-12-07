@@ -10,7 +10,7 @@ introspection signature of Construction 1. The companion development `introspect
 Theorem 1, as `Introspection.theorem_five`.
 
 - Lean 4.36.0 with Mathlib v4.36.0.
-- 21 Lean files in `PQSB/` (plus `PQSB.lean`), 8,058 lines, 417 theorems, counted by the keyword `theorem`.
+- 22 Lean files in `PQSB/` (plus `PQSB.lean`), 10,055 lines, 558 theorems, counted by the keyword `theorem`.
 - No `sorry`, no `native_decide`, no added axioms. Every declaration depends on at most the three
   standard axioms `propext`, `Classical.choice` and `Quot.sound`. This was checked over every
   declaration of this project in the `PQSB` namespace with `Lean.collectAxioms`.
@@ -30,6 +30,11 @@ The paper has two constructions.
   `N = 110, h = 8, c = 4, μ = 24`, measured in Section 8.1) carry the prefix `segwit` and
   remain in `Pins*.lean`. The still earlier results with the prefix `segwit_nopins` are about
   the lock without pins (`N = 90, h = 10` and `N = 121, h = 9`).
+- **The 113-commitment lock with tags** (not in the paper; `docs/tags.md` of the
+  implementation): `N = 113` commitments, `h = 8` positions and `c = 3` pins that take their
+  tags from the pool, binding positions `{1, 2, 7}`, `{3, 6}` and `{4, 5}`. Its results carry
+  the prefix `tag` / `tag113` and are in `MultiPins113.lean`, which states for this lock what
+  `MultiPins.lean` states for the 105-commitment one.
 
 The statements about the distance predicate, Lemma 1 and the chained-digest bound of Appendix B
 do not depend on the lock. The chained-digest bound is proved with the factor `h!`.
@@ -102,6 +107,11 @@ about the earlier lock without pins, which the paper does not contain.
 | Appendix B, last paragraph; Section 7.3 ("Security") | Chained-digest bound with `μ` arrangements in place of `h!`: `α ≤ μ ∏ p_i + ∑_i (h)_i (∏_{j<i} p_j) Δ_i` | `shared_bound_assign`, `relaxed_alpha_arranged`, `relaxed_alpha_multipinned`, `relaxed_alpha_arranged_prob`, `multipinned_secp` | `PinsAlpha`, `PinsParams`, `MultiPins` |
 | Section 7.4, Table 1, Table 2 | For the 105-commitment multi-position pin lock (`h = 8, c = 3`): forgery targets 80.00, 88.00, 95.00 (`μ = 2`), and 96.00 (`μ = 1`) bits, exceptional terms `2^-102.94`, `2^-110.63`, `2^-118.37`, packing condition for `N = 105`, `(105)_8 ≈ 2^53.32`, and raw nonce counts before the empirical factor `p_tot` | `ppt_target_80`, `ppt_target_88`, `ppt_target_95`, `ppt_target_96`, `ppt_exc_terms`, `ppt_forgery_80`, `ppt_forgery_88`, `ppt_forgery_95`, `ppt_forgery_96`, `ppt_packing_condition`, `ppt_falling_factorial`, `ppt_raw_nonce_counts` | `MultiPins` |
 | Section 7.3 ("Resources"), Appendix D ("Resource counts", "Transaction size", "Stack soundness") | 201 operations (maximal `N = 105`), 2,526 script bytes, 44 witness items, 33 checks, witness/weight/vsize bounds (1,182 and 1,183 vbytes), symbolic verification of all 26 fixed fetch depths, pool-isolation margins (`≥ 105 + t_top`, `≤ 127`), and cleanup/`CLEANSTACK` arithmetic | `ppt_ops_table`, `ppt_max_commitments`, `ppt_bytes`, `ppt_witness_items`, `ppt_witness_sizes`, `ppt_symbolic_depths`, `ppt_stack_soundness_arith` | `MultiPins` |
+| Not in the paper: 113-commitment lock with tags (`N = 113, h = 8, c = 3`) | Pool rule: the check over the openings and the tags (`p_1 = w_7 - w_2 + w_1 - 3`, `p_2 = |w_6 - w_3| - 3`, `p_3 = |w_5 - w_4| - 4`, `w_ℓ = j_ℓ + u_ℓ`), equivalence to the depth-driven `OP_ROLL` rule as a function of `w`, permutation invariant (11 distinct commitments, 8 openings disjoint from 3 tags, 102 left), arrangements as pairs of an order and an aim (orders ≤ pairs, the released pair is one), invariance under exposing tags, and a concrete disclosure with `μ = 1` | `tagPoolRun`, `tagPoolRunDepth`, `tagPoolRun_of_depth`, `tagPoolRunDepth_of_tagPoolRun`, `tagPoolRun_perm`, `injective_of_tagAccepts`, `disjoint_of_tagAccepts`, `card_used_of_tagAccepts`, `rest_length_of_tagAccepts`, `tagOrderCount_le`, `one_le_tagArrangementCount`, `isTagArrangement_iff_union`, `tagArrangementCount_example`, `tagOrderCount_example` | `MultiPins113` |
+| Not in the paper: 113-commitment lock with tags | Kernel searches over the arrangements of a disclosure and over the tags of an order, and a cross-check of the model against `p2wsh_tags.py` on 21 vectors (`run`, `solve_tags`, `arrangements`; 11 orders without tags, arrangement counts 1, 2 and 3) | `tagSearch_sound`, `tagArrangementCount_eq_of_search`, `tagSolve_sound`, `tagAccepts_filter_of_solve`, `tagExample_tags`, `tagVec01_run` to `tagVec21_count` | `MultiPins113` |
+| Not in the paper: 113-commitment lock with tags | Chained-digest bound with `μ` pairs in place of `h!`, over orders and over pairs, and its probability form; forgery targets 64.00 and 72.00 bits (`μ = 1`), with exceptional terms `2^-87.12` and `2^-95.03`, and 80.00, 88.00, 95.00 (`μ ≤ 2`) and 96.00 bits from the certificates of the 105-commitment lock | `relaxed_alpha_tagged_orders`, `relaxed_alpha_tagged`, `relaxed_alpha_tagged_prob`, `tagged_secp`, `tag113_target_64`, `tag113_target_72`, `tag113_exc_terms`, `tag113_forgery_64`, `tag113_forgery_72`, `tag113_forgery_80`, `tag113_forgery_88`, `tag113_forgery_95`, `tag113_forgery_96` | `MultiPins113` |
+| Not in the paper: 113-commitment lock with tags | Packing condition for `N = 113` (0.179 bits of room), `(113)_8 ≈ 2^54.20`, and raw nonce counts `2^9.85` to `2^41.85` before the empirical factor `p_tot` | `tag113_packing_condition`, `tag113_falling_factorial`, `tag113_raw_nonce_counts` | `MultiPins113` |
+| Not in the paper: 113-commitment lock with tags | 201 operations (maximal `N = 113`), 2,686 script bytes, 44 witness items, 33 checks, 19 fixed depths in 107 bytes of pick code, witness numbers below 128, sizes of 1,222 and 1,223 vbytes (1,179 without the `OP_RETURN` output), fees of 2,811 and 2,813 satoshis, a symbolic run of all 19 fixed fetches with pool-isolation margins (`≥ P + t`, `≥ 113 + n`, `≤ 155`), and cleanup/`CLEANSTACK` arithmetic | `tag113_blocks`, `tag113_ops_table`, `tag113_max_commitments`, `tag113_bytes`, `tag113_witness_items`, `tag113_numbers_lt`, `tag113_witness_sizes`, `tag113_fees`, `tag113_symbolic_depths`, `tag113_rolls_shape`, `tag113_stack_soundness_arith` | `MultiPins113` |
 | Section 8.1 (earlier single-position-pin layout: `N = 79, h = 9, c = 4`) | Pool rule, `W = 45407401354224000 ≈ 2^55.33`, arrangements in multiples of 120, 88.093- and 80.093-bit forgery targets, nonce counts without `0.95`, 201 ops, 1,985 script bytes, 1,103 vbytes | `picks`, `card_picks_isSome`, `arrangementCount_eq`, `segwit_target_88`, `segwit_forgery_88`, `segwit_nonce_88`, `segwit_ops`, `segwit_bytes` | `Pins`, `PinsParams`, `PinsResources` |
 | Section 8.1 (earlier single-position-pin layout: `N = 110, h = 8, c = 4`) | 91.415-bit lock: `W = 12137418536760000 ≈ 2^53.43`, arrangements in multiples of 24, forgery target, nonce count, 201 ops, 45 witness items, 33 checks | `pinWays_segwit91`, `card_picks_segwit91`, `arrangementCount_segwit91`, `segwit_target_91`, `segwit_forgery_91`, `segwit_nonce_91`, `segwit91_resources` | `PinsLevel91` |
 | Not in the paper: earlier lock without pins | Expected position lookups `Q_lookup`, and `Q_nonce = 1/θ`, for `N` commitments and `h` positions | `segwit_nopins_lookups` | `Work` |
@@ -194,6 +204,11 @@ paper's informal statement have to be compared by a reader.
   `0.8547` (`μ = 2`) for the 105-commitment PPT lock (and the earlier `0.95` factor for the
   79-commitment layout); consensus Script interpreter execution of the pool rule; and hashes
   and tags, which are not modelled, entries being indices.
+- **The 113-commitment lock** (`MultiPins113.lean`): the Monte Carlo fraction `p_tot`, the
+  Script interpreter, and a variable `OP_ROLL` argument outside the pool. The model rejects such
+  an argument. In the script, an argument below the pool brings a witness number to the top, and
+  its exclusion rests on the byte-length contracts 7 and 8 of `gate-proof`, which this project
+  does not contain. The exclusion of an argument past the pool is likewise left to that model.
 - **Proposition 3**: its last sentence, that the factors of the slots multiply, and the case of
   equal subset sizes, which the paper leaves open.
 - **Appendix E**: the reused-subset-hash correction (`δ`, `W_+`) and the moments of `T_ρ`.
@@ -228,4 +243,5 @@ paper's informal statement have to be compared by a reader.
 | `PinsResources.lean` | resource counts of the earlier 79-commitment single-position-pin lock |
 | `PinsLevel91.lean` | earlier 110-commitment 91.42-bit single-position-pin lock |
 | `MultiPins.lean` | 105-commitment multi-position pin (PPT) lock: pool rule, `μ = 1` witness, Table 1 forgery targets (80/88/95/96 bits), resources, fees, and Appendix D fixed depths (Section 7, Appendix D) |
+| `MultiPins113.lean` | 113-commitment lock with tags (`docs/tags.md`): pool rule, arrangements as pairs, `μ = 1` witness, searches over arrangements and tags, cross-check with `p2wsh_tags.py`, forgery targets (64/72/80/88/95/96 bits), resources, sizes, fees, and the 19 fixed depths |
 | `Toy.lean` | a model of the hypotheses |
