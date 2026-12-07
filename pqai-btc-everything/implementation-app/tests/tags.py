@@ -342,6 +342,67 @@ def earlier_lock_spends():
              and ('consensus library: accepted' in r.stdout or not LIBRARY), (r.stdout.strip().splitlines() or [''])[-1][:100])
 
 
+def solver_search():
+    print('The search on the solver: a report the lock refuses does not end the run')
+    from qsb2 import solver
+    path = solver.default_solver()
+    if not path:
+        print('  skip the search on the solver   [solver/ not built]'); return
+    name = os.path.basename(path)
+    lock = tags.TagLock.level(72)                                       # its real lengths: 2^19.46 expected tries
+    batch = solver.launch_tries(lock.owner_tries(), path, solver.CPU_FULL_BATCH if solver.is_cpu(path) else solver.FULL_LOAD_BATCH)
+    run, starts = solver._run_until, []
+    solver._run_until = lambda *a: starts.append(1) or run(*a)
+    good = first = counted = True; refused = runs = 0
+    try:
+        for i in range(12):
+            tx = Tx(2, 0); tx.inputs.append(Input('%064x' % (i + 1), 0)); tx.outputs.append((99_000, b'\x00\x14' + bytes(20)))
+            log = []; del starts[:]
+            sol, tries, secs = solver.search(lock, tx, AMOUNT, path, log=log.append)
+            seq, lt = tx.inputs[0].sequence, tx.locktime
+            good &= both(lock.script, tx, lock.witness(tx, AMOUNT, sol), True) and secs >= 0
+            refused += sum('does not pass' in x for x in log); runs += len(starts)
+            if seq != 0x80000000 | 1: continue                                   # found past the first sequence number: not recounted
+            n = lt - solver.LOCKTIME_START + 1                                    # every report up to it, from a run of its own
+            tx.inputs[0].sequence = seq
+            lines = solver._run(path, [solver.job(lock, tx, AMOUNT, count=n)], ['--max-hits', 1 << 30] + ([] if solver.is_cpu(path) else ['--batch', batch]), cpu_batch=batch)
+            hits = [int(x[1].split('=')[1]) for x in lines if x and x[0] == 'HIT']
+            passing = []
+            for h in hits:
+                tx.locktime = h
+                got = lock.try_tx(tx, AMOUNT)
+                if got and lock.items_ok(tx, AMOUNT, got): passing.append(h)
+            first &= passing[:1] == [lt] and len(hits) - 1 == sum('does not pass' in x for x in log)
+            counted &= n <= tries < n + batch and tries % batch == 0
+    finally:
+        solver._run_until = run
+    test(f'{name}: 12 spends of level 72 at its real lengths, each accepted', good)
+    test(f'{name}: one start of the solver a spend, the refused reports included', runs == 12 and refused > 0,
+         f'{runs} starts for 12 spends; {refused} reports refused on the way')
+    test(f'{name}: the solution is the first report in the order searched that the lock takes, and every report before it was refused', first)
+    test(f'{name}: the tries are the launches up to the one with the solution', counted, f'launches of {batch:,}')
+    tx = new_tx()
+    got = solver._run_until(path, [solver.job(lock, tx, AMOUNT, count=4096)], ['--max-hits', 1 << 30] + ([] if solver.is_cpu(path) else ['--batch', 1024]), 1024,
+                            lambda k, d: None)
+    test(f'{name}: a run in which nothing passes ends by itself, with the solver\'s own count', got[:2] == (None, 4096) and got[2] >= 0, str(got))
+    easy = tags.TagLock.level(64, test=True)                              # every position at 59 bytes: reports at once
+    held, was, popen = tempfile.mkdtemp(), tempfile.tempdir, subprocess.Popen
+    made = []
+    tempfile.tempdir = held
+    subprocess.Popen = lambda *a, **k: made.append(popen(*a, **k)) or made[-1]
+
+    def stop(k, d): raise KeyError('stopped by the test')
+    try:
+        try: solver._run_until(path, [solver.job(easy, new_tx(), AMOUNT)], ['--max-hits', 1 << 30] + ([] if solver.is_cpu(path) else ['--batch', 4096]), 4096, stop)
+        except KeyError: pass
+        solver.search(easy, new_tx(), AMOUNT, path)
+    finally:
+        tempfile.tempdir, subprocess.Popen = was, popen
+    test(f'{name}: after a stop, by an error or by a solution, no solver is left running and no job file is left',
+         len(made) == 2 and all(p.poll() is not None for p in made) and not os.listdir(held), f'{len(made)} solvers started')
+    os.rmdir(held)
+
+
 def Tx_witness(path):
     from qsb2.tx import parse_tx
     return parse_tx(bytes.fromhex(open(path).read().strip())).inputs[0].witness
@@ -349,6 +410,6 @@ def Tx_witness(path):
 
 if __name__ == '__main__':
     figures(); proved_bytes(); arrangements_by_hand(); picks_against_the_script(); damaged_witnesses(); whole_locks()
-    spend_sizes(); lock_files(); earlier_lock_spends()
+    spend_sizes(); lock_files(); earlier_lock_spends(); solver_search()
     print(f'\n{FAILED} failed' + ('' if LIBRARY else '; the consensus library was not built, so only the model judged'))
     sys.exit(1 if FAILED else 0)
