@@ -1,31 +1,44 @@
 """Expected time to sign, from the expected tries of each search and rates measured before. Estimates only.
 
-The rates are of the optimised builds (docs/opt-cuda.md, docs/opt-cpu.md, docs/bench-macbook-metal.md, "A faster
-search_metal"); the spends of docs/legacy.md, docs/p2wsh.md and docs/bench-macbook-metal.md ran on the builds before.
+The SegWit rates are of the lock the tools make, the lock with tags over groups (docs/tags.md), at level 80's
+lengths. The same rate is taken for a vault of an earlier lock, whose tries cost a little more: on the M3 the lock
+with pins did 54.4 million tries a second on the GPU and 69.5 million on the CPU build, 5% and 18% under the figures
+here (benchmarks/macbook-m3-hybrid.md, section 3). The legacy rates are of the optimised builds (docs/opt-cuda.md,
+docs/opt-cpu.md, docs/bench-macbook-metal.md, "A faster search_metal"); the spends of docs/legacy.md, docs/p2wsh.md
+and docs/bench-macbook-metal.md ran on the builds before.
 
-RTX 5090, the CUDA build of solver/search.cu (docs/opt-cuda.md):
-  P2WSH      4.05 billion tries a second over a fixed 2^35 tries at level 80's lengths (3.36 billion for the build
-             before, measured beside it; that build did 3.6 billion over whole spends another day)
+RTX 5090, the CUDA build of solver/search.cu:
+  P2WSH      5.46 billion tries a second: 5,458,778,973, one figure reported from one run of `p2wsh rate --solver
+             solver/search --seconds 20`, on the lock with tags at level 80. The run's output is not kept in this
+             repository. Before, on the lock without pins: 4.05 billion over a fixed 2^35 tries at level 80's lengths
+             (docs/opt-cuda.md)
   legacy     modes 7 and 8 at level 124's sizes: 4.34 billion nonce tries a second, and 624, 580 and 582 million subset
              tries a second for components 1, 2 and 3 in launches of 2^21, the size the search asks at that level.
-             Taken here for every level
+             Taken here for every level (docs/opt-cuda.md)
 
-MacBook Pro M3, its 10-core GPU through Metal (search_metal; docs/bench-macbook-metal.md, "A faster search_metal"):
-  P2WSH      51.2 million tries a second over 2^30 tries at level 72's lengths (38.9 million for the build before,
-             whose spends at levels 64 and 68 gave 39.2 million)
+MacBook Pro M3, its 10-core GPU through Metal (search_metal):
+  P2WSH      57.1 million tries a second, two rounds of 20 s on the lock with tags at level 80
+             (benchmarks/macbook-m3-hybrid.md, section 6). Before, on the lock without pins: 51.2 million over 2^30
+             tries at level 72's lengths (docs/bench-macbook-metal.md, "A faster search_metal")
   legacy     `legacy rate --solver solver/search_metal` at level 124: 53.3 million nonce tries a second, and 12.1, 12.0
-             and 11.8 million subset tries a second
+             and 11.8 million subset tries a second (docs/bench-macbook-metal.md)
 
-MacBook Pro M3, its 8 CPU cores, measured before the CPU builds were optimised (no ARM core measured since):
-  P2WSH      the ARM build with the SHA-256 instructions (search_armsha_cpu): 16 to 18 million; 17 million taken here
-  legacy     the Python search on 8 processes: 2.18 million, and 1.95, 1.80 and 1.70 million
+MacBook Pro M3, its 8 CPU cores:
+  P2WSH      the ARM build with the SHA-256 instructions (search_armsha_cpu), 8 threads: 85.0 and 84.7 million tries a
+             second, two rounds of 20 s on the lock with tags at level 80; 85.0 million taken here
+             (benchmarks/macbook-m3-hybrid.md, section 6). Before the CPU builds were optimised: 16 to 18 million.
+             With search_metal at the same time (--hybrid) the two did 141.4 million; no machine here stands for that
+  legacy     the Python search on 8 processes: 2.18 million, and 1.95, 1.80 and 1.70 million. search_armsha_cpu has
+             since done 52.7 million nonce tries a second and 10.3, 9.9 and 9.5 million subset tries a second
+             (benchmarks/macbook-m3-hybrid.md, section 2b); those are not taken here
 
 Four cores of an Intel Xeon at 2.1 GHz with the SHA extensions and AVX-512, search_shani_cpu (docs/opt-cpu.md):
-  P2WSH      42.1 million tries a second at level 64's lengths
+  P2WSH      42.1 million tries a second at level 64's lengths, on an earlier lock; not measured on the lock with
+             tags
   legacy     33.4 million nonce tries a second, and 7.19, 6.61 and 6.59 million subset tries a second, at level 124
 """
-P2WSH_GPU, P2WSH_M3 = 4.05e9, 51.2e6
-P2WSH_M3_CPU = 17e6
+P2WSH_GPU, P2WSH_M3 = 5.46e9, 57.1e6
+P2WSH_M3_CPU = 85.0e6
 P2WSH_X86_CPU = 42.1e6
 FOUR_GPU = (4.34e9, 624e6, 580e6, 582e6)
 FOUR_M3_METAL = (53.3e6, 12.1e6, 12.0e6, 11.8e6)

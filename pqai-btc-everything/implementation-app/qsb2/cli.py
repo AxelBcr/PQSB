@@ -194,13 +194,13 @@ def cmd_count(a):
     print(f'  forger: 2^{math.log2(lk.forgery_bound()):.3f} a try (expected: 2^-80.00)')
     print(f'  the correction delta: 2^{math.log2(pr.delta(58)):.3f} at 58 bytes, 2^{math.log2(pr.delta(59)):.3f} at 59 '
           f'(expected: 2^-90.197 and 2^-82.304)')
-    print('\nSegWit PQSB levels: the lock with tags [built]; times at the rates of qsb2/estimates.py, measured on the earlier lock [estimate]')
+    print('\nSegWit PQSB levels: the lock with tags [built]; times at the rates of qsb2/estimates.py, measured on this lock [estimate]')
     print('  level  positions  commitments  schedule      joins  cap  lengths                         bytes  signer      forger a try  RTX 5090        MacBook M3')
     for b in sorted(p2wsh_tags.LEVELS):
         lk = p2wsh_tags.TagLock.level(b); g, m = estimates.p2wsh(lk)
         print(f'  {b:<5}  {lk.h:<9}  {lk.n:<11}  {lk.sched:<12}  {lk.sizes:<5}  {lk.cutoff:<3}  {" ".join(map(str, lk.D)):<30}  {len(lk.script):,}  2^{math.log2(lk.owner_tries()):5.2f}    '
               f'2^{math.log2(lk.forgery_bound()):7.2f}     {estimates.when(g):<15} {estimates.when(m)}')
-    print('\nThe earlier SegWit PQSB, the lock with pins: no longer made, still spent [built]; times [estimate]')
+    print('\nThe earlier SegWit PQSB, the lock with pins: no longer made, still spent [built]; times at the same rates [estimate]')
     print('  level  positions  commitments  pins  lengths                         bytes  signer      forger a try  RTX 5090        MacBook M3')
     for b in sorted(p2wsh_pins.LEVELS):
         lk = p2wsh_pins.PinLock.level(b); g, m = estimates.p2wsh(lk)
