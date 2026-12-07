@@ -10,7 +10,9 @@ import Introspection.Malleable.CommitRevealChainRedrawAlias
     result after `N + 1` refusals (least fixed point); a run that never stops contributes no
     win. `Unbounded.advantageReal sch kg adv` is the supremum over `N` of the probability
     `Unbounded.advantageOpt sch (kg N) adv` that the fuel-`N` builder returns a key and the
-    adversary wins against it.
+    adversary wins against it. The loops of PQSB-legacy's builder share the fuel `N`; one
+    fuel per loop gives the same supremum (`Unbounded.advantageReal_redrawFuel_eq_iSup`,
+    `Chain/RealFuel.lean`).
 
     * `advantageOpt_monotone`, `tendsto_advantageReal`: when every win of the fuel-`N`
       builder is at most a win of the fuel-`N + 1` builder, the fuel-`N` advantages

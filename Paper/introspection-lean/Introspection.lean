@@ -25,3 +25,5 @@ import Introspection.PQSB.ScriptLock
 import Introspection.PQSB.ScriptBridge
 import Introspection.PQSB.ScriptAtRest
 import Introspection.PQSB.FavillaKey
+import Introspection.PQSB.LockReal
+import Introspection.PQSB.FavillaKeyLock

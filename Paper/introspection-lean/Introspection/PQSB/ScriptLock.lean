@@ -17,8 +17,10 @@ import Introspection.PQSB.ScriptBasic
 
     `Op.code` and `serialize` give the bytes, as `script.push` and `script.num` write them. The
     script `scripts/script_bytes.py` compares them with the Python builders for every level of
-    `LEVELS`, and runs `run` on an honest stack of each level (a toy oracle, signature checks
-    that pass), which must accept; `ofHex` and `toHex` serve it. -/
+    `LEVELS` and the deployed 91-bit layout, and runs `run` on an honest stack of each level (a
+    toy oracle, signature checks that pass), which must accept; it also compares them with the
+    lock scripts of the mainnet spends (`scripts/script_bytes_mainnet.json`). `ofHex` and
+    `toHex` serve it. -/
 namespace Introspection.PQSB.Script
 
 /-! ## Bytes of a script -/
@@ -99,7 +101,11 @@ def segwitGate (lim : ℕ) : List Op :=
     .over, .checkSigVerify, .codeSep, .checkSigVerify, .checkSigVerify]
 
 /-- The P2WSH lock of PQSB-segwit: the pool `C_n, ..., C_1` (`C_1` on top), the positions,
-    the drops of the `n - h - c` commitments left, the gates, the ordinary key. -/
+    the drops of the `n - h - c` commitments left, the gates, the ordinary key.
+
+    It assumes `c ≤ h` (every pin is a position), as every layout has. For `c > h` it is not
+    `p2wsh_pins.script_of`, which pins only the `h` positions and drops `n - 2h` commitments
+    where this definition drops `n - h - c`. -/
 def segwitLock {n : ℕ} (p : Fin n → Bytes) (pub : Bytes) (lims : List ℕ) (c : ℕ) : List Op :=
   pushes (List.ofFn p) ++ (List.range lims.length).flatMap (segwitPos n c) ++
     List.replicate ((n - lims.length - c) / 2) .twoDrop ++

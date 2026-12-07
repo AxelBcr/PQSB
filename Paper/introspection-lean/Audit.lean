@@ -84,10 +84,10 @@ import Introspection
 #print axioms Introspection.Malleable.Chain.Unbounded.advantageOpt_redraw_eq
 #print axioms Introspection.Malleable.Chain.Unbounded.advantageOpt_rerun_eq
 #print axioms Introspection.Malleable.Chain.Unbounded.tendsto_advantageReal
-#check @Introspection.PQSB.segwit_script_at_rest
-#print axioms Introspection.PQSB.segwit_script_at_rest
-#check @Introspection.PQSB.legacy_script_at_rest
-#print axioms Introspection.PQSB.legacy_script_at_rest
+#check @Introspection.PQSB.segwit_lock_at_rest
+#print axioms Introspection.PQSB.segwit_lock_at_rest
+#check @Introspection.PQSB.legacy_lock_at_rest
+#print axioms Introspection.PQSB.legacy_lock_at_rest
 #print axioms Introspection.PQSB.Script.segwit_opening
 #print axioms Introspection.PQSB.Script.legacy_opening
 #check @Introspection.PQSB.favilla_key_at_rest
@@ -95,3 +95,12 @@ import Introspection
 #print axioms Introspection.PQSB.favilla_key_at_rest_joint
 #print axioms Introspection.PQSB.favilla_key_made
 #print axioms Introspection.PQSB.favilla_key_made_key
+#check @Introspection.PQSB.legacy_at_rest_real_per_loop
+#print axioms Introspection.PQSB.legacy_at_rest_real_per_loop
+#print axioms Introspection.Malleable.Chain.Unbounded.advantageReal_redrawFuel_eq_iSup
+#check @Introspection.PQSB.segwit_lock_at_rest_real
+#print axioms Introspection.PQSB.segwit_lock_at_rest_real
+#print axioms Introspection.PQSB.legacy_lock_at_rest_real
+#check @Introspection.PQSB.favilla_key_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key_lock_at_rest
+#print axioms Introspection.PQSB.favilla_key_lock_at_rest_joint

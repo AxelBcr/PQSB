@@ -1,9 +1,18 @@
 """Compare the lock scripts of Introspection/PQSB/ScriptLock.lean with the Python builders.
 
-Bytes. For every level of p2wsh_pins.LEVELS (and the old layout of p2wsh.py without pins) the
-script of p2wsh_pins.script_of on random commitments and key, and for every level of
-legacy_four.LEVELS the script of a lock that legacy_four.Lock.level generates, are written next
-to the bytes that Lean computes from the same public data (segwitLock, legacyLock).
+Bytes. For every level of p2wsh_pins.LEVELS, the deployed 91-bit layout of the paper (DEPLOYED)
+and the old layout of p2wsh.py without pins, the script of p2wsh_pins.script_of on random
+commitments and key, and for every level of legacy_four.LEVELS the script of a lock that
+legacy_four.Lock.level generates, are written next to the bytes that Lean computes from the same
+public data (segwitLock, legacyLock).
+
+Mainnet. The lock scripts of the mainnet spends (script_bytes_mainnet.json, fetched once from
+mempool.space, so the check runs offline): the witness scripts of the PQSB-segwit spends and the
+bare scriptPubKey of the PQSB-legacy spend. The public data (commitments, keys, dummy signatures)
+is read from the script, the Python builder must give the script back, and Lean must give the
+same bytes. The first spend (no pins, c = 0) is a byte check only: the theorems need c >= 1. For
+the legacy spend both the prefix (legacyPrefix, through repetition 0's selection) and the whole
+lock (legacyLock) are compared.
 
 Honest runs. For the same levels, Lean's interpreter (Script.run) runs the Lean script on an
 honest stack laid out as the Python signer lays it out (p2wsh.Lock.witness with the picks and
@@ -16,6 +25,7 @@ Introspection.PQSB.ScriptLock (check.sh Introspection/PQSB/ScriptLock.lean --bui
 
     python Paper/introspection-lean/scripts/script_bytes.py
 """
+import json
 import os
 import pathlib
 import random
@@ -27,6 +37,10 @@ sys.path.insert(0, str(ROOT / 'pqai-btc-everything' / 'implementation-app'))
 from qsb2 import p2wsh, p2wsh_pins, legacy_four  # noqa: E402
 
 GEN = '.script_bytes/Gen.lean'      # in the WSL build tree, not in the sources
+DATA = pathlib.Path(__file__).with_name('script_bytes_mainnet.json')
+
+# The deployed 91-bit layout of the paper, not a level of p2wsh_pins.LEVELS: limits, n, pins.
+DEPLOYED = {91: ((54,) + (59,) * 7, 110, 4)}
 
 # The toy oracle, the signature checks that always pass, and the honest items, in Lean.
 PRELUDE = r'''
@@ -58,13 +72,16 @@ def hexes(bs):
     return lean_list('"%s"' % b.hex() for b in bs)
 
 
+def segwit_lean(coms, pub, limits, k):
+    return ('toHex (serialize (segwitLock (n := %d) '
+            '(fun j => ofHex ((%s : List String).getD j "")) (ofHex "%s") %s %d))'
+            % (len(coms), hexes(coms), pub.hex(), lean_list(map(str, limits)), k))
+
+
 def segwit_bytes(limits, n, k, build):
     coms = [os.urandom(20) for _ in range(n)]
     pub = b'\x02' + os.urandom(32)
-    lean = ('toHex (serialize (segwitLock (n := %d) '
-            '(fun j => ofHex ((%s : List String).getD j "")) (ofHex "%s") %s %d))'
-            % (n, hexes(coms), pub.hex(), lean_list(map(str, limits)), k))
-    return build(coms, pub).hex(), lean
+    return build(coms, pub).hex(), segwit_lean(coms, pub, limits, k)
 
 
 def segwit_honest(limits, n, k):
@@ -88,19 +105,27 @@ def segwit_honest(limits, n, k):
     return 'true', lean
 
 
-def legacy_lean(bits, lock):
+def legacy_lean(bits):
     D, t, K, Ns = legacy_four.LEVELS[bits]
     nat4 = lambda xs: '(fun i => (%s : List Nat).getD i 0)' % lean_list(map(str, xs))
     return '({ D := %s, t := %s, N := %s, K := %d } : Legacy)' % (nat4(D), nat4(t), nat4(Ns), K)
 
 
+def legacy_lean_lock(bits, pub, J, allcoms, prefix=False):
+    """legacyLock, or with prefix=True its legacyPrefix, of the level and the public data."""
+    L = legacy_lean(bits)
+    p = '(fun e => ofHex ((%s : List String).getD e ""))' % hexes(allcoms)
+    if prefix:
+        return ('toHex (serialize (legacyPrefix %s.items (%s.D 0) (ofHex "%s") (%s.P0 %s)))'
+                % (L, L, pub.hex(), L, p))
+    return ('toHex (serialize (legacyLock %s (ofHex "%s") '
+            '(fun e => ofHex ((%s : List String).getD e "")) %s))'
+            % (L, pub.hex(), hexes(J), p))
+
+
 def legacy_bytes(bits, lock):
     allcoms = [c for v in lock.scoms for c in v] + lock.coms
-    lean = ('toHex (serialize (legacyLock %s (ofHex "%s") '
-            '(fun e => ofHex ((%s : List String).getD e "")) '
-            '(fun e => ofHex ((%s : List String).getD e ""))))'
-            % (legacy_lean(bits, lock), lock.pub.hex(), hexes(lock.J), hexes(allcoms)))
-    return lock.script.hex(), lean
+    return lock.script.hex(), legacy_lean_lock(bits, lock.pub, lock.J, allcoms)
 
 
 def legacy_honest(bits, lock):
@@ -125,15 +150,73 @@ def legacy_honest(bits, lock):
     coms += ['hash160 Hc (sha256 Hc (xs %d))' % e for e in range(1, K + 1)]
     lean = ('toString (accB (legacyLock %s (filler 33) (fun e => ofHex ((%s : List String).getD e '
             '"")) (fun e => at! %s e)) %s)'
-            % (legacy_lean(bits, lock), hexes(lock.J), lean_list(coms), lean_list(items[::-1])))
+            % (legacy_lean(bits), hexes(lock.J), lean_list(coms), lean_list(items[::-1])))
     return 'true', lean
+
+
+def parse(b):
+    """The operations of a script: (start, data, None) for a push, (start, None, opcode)
+    otherwise."""
+    ops, i = [], 0
+    while i < len(b):
+        o, start = b[i], i
+        i += 1
+        if o in (0x4c, 0x4d):
+            n = b[i] if o == 0x4c else b[i] | b[i + 1] << 8
+            i += 1 if o == 0x4c else 2
+        else:
+            n = o if 1 <= o <= 75 else None
+        if n is None: ops.append((start, None, o))
+        else: ops.append((start, b[i:i + n], None)); i += n
+    return ops
+
+
+def segwit_mainnet(spend):
+    """The witness script of a PQSB-segwit spend: C_n first, C_1 on top, the ordinary key last."""
+    ws = bytes.fromhex(spend['script'])
+    n, limits, k = spend['n'], tuple(spend['limits']), spend['pins']
+    pushes = [d for _, d, _ in parse(ws) if d is not None]
+    coms, pub = pushes[:n][::-1], pushes[-1]
+    py = p2wsh_pins.script_of(coms, pub, limits, k) if k else p2wsh.script_of(coms, pub, limits)
+    if py != ws: sys.exit('the Python builder does not give the script of ' + spend['txid'])
+    return ws.hex(), segwit_lean(coms, pub, limits, k)
+
+
+def legacy_mainnet(spend):
+    """The bare scriptPubKey of a PQSB-legacy spend: legacyPrefix (20 operations, the N0
+    commitments of vector 0, the 9 of the selection), then vectors 3, 2, 1, the floor 0x42, and
+    the dummy signature and commitment of each list entry, the last first."""
+    spk = bytes.fromhex(spend['script'])
+    bits = spend['level']
+    D, t, K, Ns = legacy_four.LEVELS[bits]
+    ops = parse(spk)
+    pre = 20 + Ns[0] + 9
+    pub = ops[3][1]
+    v0 = [d for _, d, _ in ops[20:20 + Ns[0]]][::-1]
+    rest = [d for _, d, _ in ops[pre:] if d is not None]
+    m = Ns[1] + Ns[2] + Ns[3]
+    sc, pairs = rest[:m], rest[m + 1:m + 1 + 2 * K]
+    v3, v2, v1 = sc[:Ns[3]][::-1], sc[Ns[3]:Ns[3] + Ns[2]][::-1], sc[Ns[3] + Ns[2]:][::-1]
+    J, coms = pairs[0::2][::-1], pairs[1::2][::-1]
+    lock = legacy_four.Lock.__new__(legacy_four.Lock)
+    lock.D, lock.t, lock.Ns, lock.K = tuple(D), tuple(t), tuple(Ns), K
+    lock.scoms, lock.coms, lock.J, lock.pub = [v0, v1, v2, v3], coms, J, pub
+    t1, t2 = t[0], t[1]
+    first = ([0, 0, 0, 0], [list(range(1, t1 + 1)), list(range(t1 + 1, t1 + t2 + 1)),
+                            list(range(t1 + t2 + 1, sum(t) + 1))])
+    if lock._layout(first)[0] != spk:
+        sys.exit('the Python builder does not give the script of ' + spend['txid'])
+    allcoms = v0 + v1 + v2 + v3 + coms
+    return [(spk[:ops[pre][0]].hex(), legacy_lean_lock(bits, pub, J, allcoms, prefix=True)),
+            (spk.hex(), legacy_lean_lock(bits, pub, J, allcoms))]
 
 
 def main():
     cases = []
-    for bits, (limits, n, k) in sorted(p2wsh_pins.LEVELS.items()):
+    for bits, (limits, n, k) in sorted(p2wsh_pins.LEVELS.items()) + sorted(DEPLOYED.items()):
         build = lambda coms, pub: p2wsh_pins.script_of(coms, pub, limits, k)
-        name = 'p2wsh_pins level %d (n=%d, h=%d, pins=%d)' % (bits, n, len(limits), k)
+        kind = 'p2wsh_pins level' if bits in p2wsh_pins.LEVELS else 'deployed layout'
+        name = '%s %d (n=%d, h=%d, pins=%d)' % (kind, bits, n, len(limits), k)
         cases.append((name + ' bytes',) + segwit_bytes(limits, n, k, build))
         cases.append((name + ' honest run',) + segwit_honest(limits, n, k))
     build = lambda coms, pub: p2wsh.script_of(coms, pub, p2wsh.LIMITS)
@@ -144,6 +227,14 @@ def main():
         lock = legacy_four.Lock.level(bits)
         cases.append(('legacy_four level %d bytes' % bits,) + legacy_bytes(bits, lock))
         cases.append(('legacy_four level %d honest run' % bits,) + legacy_honest(bits, lock))
+    for spend in json.loads(DATA.read_text())['spends']:
+        name = 'mainnet %s %s' % (spend['txid'][:8], spend['layout'])
+        if spend['kind'] == 'segwit':
+            cases.append((name + ' bytes',) + segwit_mainnet(spend))
+        else:
+            prefix, whole = legacy_mainnet(spend)
+            cases.append((name + ' prefix',) + prefix)
+            cases.append((name + ' bytes',) + whole)
     src = PRELUDE + ''.join('  IO.println (%s)\n' % lean for _, _, lean in cases)
     cmd = ('export PATH=$HOME/.elan/bin:$PATH && cd ~/pqsb-build/introspection-lean && '
            'mkdir -p .script_bytes && cat > %s && '
@@ -157,7 +248,7 @@ def main():
     for (name, want, _), got in zip(cases, lines):
         ok = got == want
         bad += not ok
-        print('%-56s %s' % (name, 'ok' if ok else 'FAILED: ' + got[:60]))
+        print('%-72s %s' % (name, 'ok' if ok else 'FAILED: ' + got[:60]))
     sys.exit(1 if bad else 0)
 
 

@@ -18,14 +18,23 @@ import Introspection.Malleable.Retry
     probability: `advantageOpt sch (kg N) adv` is the probability that the fuel-`N`
     builder `kg N` returns a key and the adversary wins against it, and a run that
     returns `none` counts as a loss. PQSB-legacy has one loop per entry, and all get the
-    same fuel `N`: this loses nothing, since the probability of each key increases in the
-    fuel of each loop, so the supremum over all vectors of fuels is the supremum over the
-    diagonal (a remark on paper; Lean defines the law through the common fuel). The
-    supremum is also the limit, as the win probability increases with `N`
-    (`tendsto_advantageReal`). VCVio's `PFunctor.Resumption.returnedMeasure` takes the same
-    supremum, with the fuel counted in queries; VCVio has no law for it on a bind (the
+    same fuel `N`: this loses nothing, since the supremum over the vectors of fuels, one per
+    loop, is the supremum over the common fuel (`advantageReal_redrawFuel_eq_iSup`,
+    `RealFuel.lean`). The supremum is also the limit, as the win probability increases with
+    `N` (`tendsto_advantageReal`). VCVio's `PFunctor.Resumption.returnedMeasure` takes the
+    same supremum, with the fuel counted in queries; VCVio has no law for it on a bind (the
     adversary runs after the builder), so it is not used here.
 
+    On paper, not in Lean:
+    * the semantics itself: Lean defines the law of a loop as the supremum over the fuel
+      (`advantageReal`); it has no unbounded loop to derive it from;
+    * the list loop `while len(xs) < K` of `legacy_four.py`, whose fuel is a total budget of
+      draws for the `K` list secrets, against one loop per list secret here: the suprema
+      agree (the remark in `RealFuel.lean`);
+    * the cell shuffles, all drawn before the secrets here and those of each vector just
+      before its scalars in `legacy_four.py` (`PQSB/AtRestReal.lean`).
+
+    Definitions.
     * `untilOk draw ok n`: draw with `draw` until `ok` accepts, at most `n + 1` times.
     * `rerunFuel sch acc N`: PQSB-segwit's builder, `sch.keygen` run again under the same
       oracle until `acc` accepts the public key, with fuel `N`.
@@ -48,7 +57,9 @@ import Introspection.Malleable.Retry
       front (`prEvent_drawUpTo`), and `drawUpTo_mono`.
     * `CommitRevealChainReal`: the fuel-`N` win probability is that of a win without
       exhaustion in the capped game, so at most the capped advantage; it increases in `N`;
-      so the supremum is at most any bound that holds for every cap `N ≥ T`. -/
+      so the supremum is at most any bound that holds for every cap `N ≥ T`.
+    * `RealFuel`: one fuel per loop of PQSB-legacy's builder (`redrawFuelV`) gives the same
+      supremum (`advantageReal_redrawFuel_eq_iSup`). -/
 namespace Introspection.Malleable.Chain
 open OracleComp OracleSpec
 open scoped ENNReal
