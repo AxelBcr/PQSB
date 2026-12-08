@@ -106,9 +106,6 @@ private theorem exists_nth {S : Finset (ZMod qS)} {x : ZMod qS} (hx : x ∈ S) :
 
 /-! ## The simulated digests -/
 
-/-- The size of an exact acceptance set at the length `D`: `4 (L_{D-28} - L_{D-29})`. -/
-private def accCard (D : ℕ) : ℕ := 4 * (_root_.PQSB.Lmax (D - 28) - _root_.PQSB.Lmax (D - 29))
-
 /-- The 256-bit value of the residue `x` that the simulator outputs: `x + q` when `b` is set and
     it fits in 256 bits, `x` otherwise. -/
 private def liftN (x : ZMod qS) (b : Bool) : ℕ :=
@@ -148,54 +145,54 @@ private theorem liftN_of_lt {y : ℕ} (hy : y < 2 ^ 256) :
     simp [hyq]
 
 /-- The map `(z_0, ..., z_h) ↦ (z_0, d_1, ..., d_h)` of `pqsb-lean` as an equivalence. -/
-private noncomputable def diffsEquiv (hq : Fact (Nat.Prime qS)) (h : ℕ) :
+private noncomputable def diffsEquiv (h : ℕ) :
     (Fin (h + 1) → ZMod qS) ≃ ZMod qS × (Fin h → ZMod qS) :=
-  @Equiv.ofBijective _ _ (@_root_.PQSB.diffs qS hq h)
-    (@_root_.PQSB.diffs_bijective qS hq h _root_.PQSB.secpQ_ne_two)
+  @Equiv.ofBijective _ _ (@_root_.PQSB.diffs qS _ h)
+    (@_root_.PQSB.diffs_bijective qS _ h _root_.PQSB.secpQ_ne_two)
 
 /-- The residues `z_0, ..., z_h` with first residue `z0` and challenges `d`. -/
-private noncomputable def zRes (hq : Fact (Nat.Prime qS)) {h : ℕ} (z0 : ZMod qS)
+private noncomputable def zRes {h : ℕ} (z0 : ZMod qS)
     (d : Fin h → ZMod qS) : Fin (h + 1) → ZMod qS :=
-  (diffsEquiv hq h).symm (z0, d)
+  (diffsEquiv h).symm (z0, d)
 
-private theorem zRes_spec (hq : Fact (Nat.Prime qS)) {h : ℕ} (z0 : ZMod qS) (d : Fin h → ZMod qS) :
-    zRes hq z0 d 0 = z0 ∧
-      (fun ℓ : Fin h => 2 * (zRes hq z0 d ℓ.succ - zRes hq z0 d ℓ.castSucc)) = d :=
-  Prod.ext_iff.mp ((diffsEquiv hq h).apply_symm_apply (z0, d))
+private theorem zRes_spec {h : ℕ} (z0 : ZMod qS) (d : Fin h → ZMod qS) :
+    zRes z0 d 0 = z0 ∧
+      (fun ℓ : Fin h => 2 * (zRes z0 d ℓ.succ - zRes z0 d ℓ.castSucc)) = d :=
+  Prod.ext_iff.mp ((diffsEquiv h).apply_symm_apply (z0, d))
 
-private theorem zRes_dAt (hq : Fact (Nat.Prime qS)) {h : ℕ} (z : Fin (h + 1) → ZMod qS) :
-    zRes hq (z 0) (fun ℓ : Fin h => 2 * (z ℓ.succ - z ℓ.castSucc)) = z :=
-  (diffsEquiv hq h).symm_apply_apply z
+private theorem zRes_dAt {h : ℕ} (z : Fin (h + 1) → ZMod qS) :
+    zRes (z 0) (fun ℓ : Fin h => 2 * (z ℓ.succ - z ℓ.castSucc)) = z :=
+  (diffsEquiv h).symm_apply_apply z
 
 /-- The challenges of a draw: the `u ℓ`-th element of the acceptance set of the scalar `sc ℓ`. -/
 private noncomputable def dOf {h : ℕ} (D : Fin h → ℕ)
-    (u : (ℓ : Fin h) → Fin (accCard (D ℓ) - 1 + 1)) (sc : Fin h → ZMod qS) : Fin h → ZMod qS :=
+    (u : (ℓ : Fin h) → Fin (legA (D ℓ) - 1 + 1)) (sc : Fin h → ZMod qS) : Fin h → ZMod qS :=
   fun ℓ => nth (accExact (D ℓ) (sc ℓ)) (u ℓ)
 
 /-- The digests that the simulator outputs: at the hash-type byte `1` the lifts (bits `b`) of the
     residues `zRes z0 (dOf D u sc)`, at the other bytes the digests `rest`. -/
-private noncomputable def wFrom (hq : Fact (Nat.Prime qS)) {h : ℕ} (D : Fin h → ℕ)
-    (u : (ℓ : Fin h) → Fin (accCard (D ℓ) - 1 + 1)) (z0 : ZMod qS) (b : Fin (h + 1) → Bool)
+private noncomputable def wFrom {h : ℕ} (D : Fin h → ℕ)
+    (u : (ℓ : Fin h) → Fin (legA (D ℓ) - 1 + 1)) (z0 : ZMod qS) (b : Fin (h + 1) → Bool)
     (rest : Digests h) (sc : Fin h → ZMod qS) : Digests h :=
-  fun j v => if v = 1 then ⟨liftN (zRes hq z0 (dOf D u sc) j) (b j), liftN_lt _ _⟩ else rest j v
+  fun j v => if v = 1 then ⟨liftN (zRes z0 (dOf D u sc) j) (b j), liftN_lt _ _⟩ else rest j v
 
-private theorem zOf_wFrom (hq : Fact (Nat.Prime qS)) {h : ℕ} (D : Fin h → ℕ)
-    (u : (ℓ : Fin h) → Fin (accCard (D ℓ) - 1 + 1)) (z0 : ZMod qS) (b : Fin (h + 1) → Bool)
+private theorem zOf_wFrom {h : ℕ} (D : Fin h → ℕ)
+    (u : (ℓ : Fin h) → Fin (legA (D ℓ) - 1 + 1)) (z0 : ZMod qS) (b : Fin (h + 1) → Bool)
     (rest : Digests h) (sc : Fin h → ZMod qS) :
-    zOf (wFrom hq D u z0 b rest sc) = zRes hq z0 (dOf D u sc) := by
+    zOf (wFrom D u z0 b rest sc) = zRes z0 (dOf D u sc) := by
   funext j
   simp only [zOf, digAt, wFrom, ↓reduceIte]
   exact liftN_cast _ _
 
-private theorem chalAt_wFrom (hq : Fact (Nat.Prime qS)) {h : ℕ} (D : Fin h → ℕ)
-    (u : (ℓ : Fin h) → Fin (accCard (D ℓ) - 1 + 1)) (z0 : ZMod qS) (b : Fin (h + 1) → Bool)
+private theorem chalAt_wFrom {h : ℕ} (D : Fin h → ℕ)
+    (u : (ℓ : Fin h) → Fin (legA (D ℓ) - 1 + 1)) (z0 : ZMod qS) (b : Fin (h + 1) → Bool)
     (rest : Digests h) (sc : Fin h → ZMod qS) :
-    chalAt (wFrom hq D u z0 b rest sc) = dOf D u sc := by
+    chalAt (wFrom D u z0 b rest sc) = dOf D u sc := by
   funext ℓ
-  have h1 : chalAt (wFrom hq D u z0 b rest sc) ℓ = (fun ℓ : Fin h =>
-      2 * (zRes hq z0 (dOf D u sc) ℓ.succ - zRes hq z0 (dOf D u sc) ℓ.castSucc)) ℓ := by
+  have h1 : chalAt (wFrom D u z0 b rest sc) ℓ = (fun ℓ : Fin h =>
+      2 * (zRes z0 (dOf D u sc) ℓ.succ - zRes z0 (dOf D u sc) ℓ.castSucc)) ℓ := by
     simp only [chalAt, zOf_wFrom]
-  rw [h1, (zRes_spec hq z0 (dOf D u sc)).2]
+  rw [h1, (zRes_spec z0 (dOf D u sc)).2]
 
 /-! ## The order, the selection and the search -/
 
@@ -298,36 +295,36 @@ private theorem segwitSearch_isSome {E : ℕ} (hE : 0 < E) (Lw : ℕ) [NeZero (f
     each position, the residue `z₀`, one lift bit for each digest, and the digests of the other
     hash-type bytes (zero at the byte `1`). -/
 private abbrev SDraw (E c h μ : ℕ) (D : Fin h → ℕ) : Type :=
-  ↥(segwitRel E c h μ) × ((ℓ : Fin h) → Fin (accCard (D ℓ) - 1 + 1)) × ZMod qS ×
+  ↥(segwitRel E c h μ) × ((ℓ : Fin h) → Fin (legA (D ℓ) - 1 + 1)) × ZMod qS ×
     (Fin (h + 1) → Bool) × {w : Digests h // ∀ j, w j 1 = 0}
 
 /-- The digests that the draw `r` outputs against the key `k`: the scalar of position `ℓ` is that
     of the entry `r.1.1 ℓ`. -/
-private noncomputable def drawOut (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} (D : Fin h → ℕ)
+private noncomputable def drawOut {E c h μ : ℕ} (D : Fin h → ℕ)
     (k : (Fin E → Bytes) × (Fin E → Bytes)) (r : SDraw E c h μ D) : Digests h :=
-  wFrom hq D r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 fun ℓ => segwitScalar k.1 (r.1.1 ℓ)
+  wFrom D r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 fun ℓ => segwitScalar k.1 (r.1.1 ℓ)
 
 /-- What the simulator outputs from the openings `σ` that it received: the digests, with the
     scalar of each position read from its opening, and the payload that the KEY writes. -/
-private noncomputable def drawFill (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 < E) (c h μ : ℕ)
+private noncomputable def drawFill {E : ℕ} (hE : 0 < E) (c h μ : ℕ)
     (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes)
     (p : Fin E → Bytes) (r : SDraw E c h μ D) (σ : Fin (h + c) → Bytes) :
     Script.Stack × Digests h :=
-  let w := wFrom hq D r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 fun ℓ =>
+  let w := wFrom D r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 fun ℓ =>
     (((scalarOf (σ (Fin.castAdd c ℓ))).getD 0 : ℕ) : ZMod qS)
   (segwitFill hE h c gate p w (selOf hE h c r.1.1) σ, w)
 
 /-- The tree of the simulator for the draw `r`: request the components of the selection of its
     order one by one, then output `drawFill`. -/
-private noncomputable def drawTree (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 < E) (c h μ : ℕ)
+private noncomputable def drawTree {E : ℕ} (hE : 0 < E) (c h μ : ℕ)
     (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes)
     (p : Fin E → Bytes) (r : SDraw E c h μ D) :
     Script.SimTree Point Answer (Sel E) Bytes (h + c) (Script.Stack × Digests h) :=
-  Script.SimTree.requestAll (selOf hE h c r.1.1) (h + c) id (drawFill hq hE c h μ D gate p r)
+  Script.SimTree.requestAll (selOf hE h c r.1.1) (h + c) id (drawFill hE c h μ D gate p r)
 
 /-- Running a tree that requests the components of `n` one by one: it outputs `f` of the honest
     components, and has answered exactly these requests. -/
@@ -361,75 +358,75 @@ private theorem requests_of_read {E : ℕ} (hE : 0 < E) (Lw : ℕ) [NeZero (free
   dsimp only
   rw [hdone i, hread]
 
-private theorem drawFill_honest (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 < E) (Lw : ℕ)
+private theorem drawFill_honest {E : ℕ} (hE : 0 < E) (Lw : ℕ)
     [NeZero (freeWidth Lw E)] (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ) (ht : 0 < h + c)
     (μ : ℕ) (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes)
     (r : SDraw E c h μ D) (H : Point → Answer) (k : (Fin E → Bytes) × (Fin E → Bytes)) :
-    drawFill hq hE c h μ D gate k.2 r
+    drawFill hE c h μ D gate k.2 r
         (fun i => (segwitBase Lw aux N (h + c) ht).sign H k i (selOf hE h c r.1.1 i)) =
-      (segwitFill hE h c gate k.2 (drawOut hq D k r) (selOf hE h c r.1.1)
+      (segwitFill hE h c gate k.2 (drawOut D k r) (selOf hE h c r.1.1)
         fun i => (segwitBase Lw aux N (h + c) ht).sign H k i (selOf hE h c r.1.1 i),
-        drawOut hq D k r) := by
+        drawOut D k r) := by
   simp only [drawFill, drawOut, selOf_castAdd, base_sign_zero, segwitScalar]
 
 /-- The payload of a draw reads back as the selection of its order with the openings. -/
-private theorem drawFill_read (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 < E) (hEb : E < 256 ^ 3)
+private theorem drawFill_read {E : ℕ} (hE : 0 < E) (hEb : E < 256 ^ 3)
     (c h μ : ℕ) (hch : c ≤ h) (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes)
     (p : Fin E → Bytes) (r : SDraw E c h μ D) (σ : Fin (h + c) → Bytes) :
-    segwitExtAll hE h c (drawFill hq hE c h μ D gate p r σ).1 = (selOf hE h c r.1.1, σ) :=
+    segwitExtAll hE h c (drawFill hE c h μ D gate p r σ).1 = (selOf hE h c r.1.1, σ) :=
   segwitFill_read hE hEb hch (fun (_ : Fin E → Bytes) (_ : Digests h) => some r.1.1) gate p _
     (selOf hE h c r.1.1) σ (orderSel_of hE r.1.2 _ _ _ rfl)
 
 /-! ## The fibres of the simulated digests -/
 
 /-- A draw outputs digests that its order accepts. -/
-private theorem drawOut_acc (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} {D : Fin h → ℕ}
+private theorem drawOut_acc {E c h μ : ℕ} {D : Fin h → ℕ}
     {k : (Fin E → Bytes) × (Fin E → Bytes)} (hk : SegwitKeyOk D k)
-    (hpos : ∀ ℓ, 0 < accCard (D ℓ)) (r : SDraw E c h μ D) (ℓ : Fin h) :
-    chalAt (drawOut hq D k r) ℓ ∈ accExact (D ℓ) (segwitScalar k.1 (r.1.1 ℓ)) := by
-  rw [drawOut, congrFun (chalAt_wFrom hq D r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 _) ℓ]
+    (hpos : ∀ ℓ, 0 < legA (D ℓ)) (r : SDraw E c h μ D) (ℓ : Fin h) :
+    chalAt (drawOut D k r) ℓ ∈ accExact (D ℓ) (segwitScalar k.1 (r.1.1 ℓ)) := by
+  rw [drawOut, congrFun (chalAt_wFrom D r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 _) ℓ]
   refine nth_mem ?_
-  have h4 : (accExact (D ℓ) (segwitScalar k.1 (r.1.1 ℓ))).card = accCard (D ℓ) :=
+  have h4 : (accExact (D ℓ) (segwitScalar k.1 (r.1.1 ℓ))).card = legA (D ℓ) :=
     (hk.2.2 ℓ).1 (r.1.1 ℓ)
   have h2 := (r.2.1 ℓ).isLt
   have h3 := hpos ℓ
   omega
 
-private theorem drawOut_ord (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} {D : Fin h → ℕ}
+private theorem drawOut_ord {E c h μ : ℕ} {D : Fin h → ℕ}
     {k : (Fin E → Bytes) × (Fin E → Bytes)} (hk : SegwitKeyOk D k)
-    (hpos : ∀ ℓ, 0 < accCard (D ℓ)) (r : SDraw E c h μ D) :
-    segwitOrd c h μ D k (drawOut hq D k r) = some r.1.1 :=
-  segwitOrd_eq hk r.1.2 (drawOut_acc hq hk hpos r)
+    (hpos : ∀ ℓ, 0 < legA (D ℓ)) (r : SDraw E c h μ D) :
+    segwitOrd c h μ D k (drawOut D k r) = some r.1.1 :=
+  segwitOrd_eq hk r.1.2 (drawOut_acc hk hpos r)
 
 /-- A draw is determined by its digests and its bits. -/
-private theorem drawOut_inj (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} {D : Fin h → ℕ}
+private theorem drawOut_inj {E c h μ : ℕ} {D : Fin h → ℕ}
     {k : (Fin E → Bytes) × (Fin E → Bytes)} (hk : SegwitKeyOk D k)
-    (hpos : ∀ ℓ, 0 < accCard (D ℓ)) {r r' : SDraw E c h μ D}
-    (hw : drawOut hq D k r = drawOut hq D k r') (hb : r.2.2.2.1 = r'.2.2.2.1) : r = r' := by
-  have hes : r.1.1 = r'.1.1 := funext fun ℓ => acc_unique hk ℓ (drawOut_acc hq hk hpos r ℓ)
-    (hw ▸ drawOut_acc hq hk hpos r' ℓ)
+    (hpos : ∀ ℓ, 0 < legA (D ℓ)) {r r' : SDraw E c h μ D}
+    (hw : drawOut D k r = drawOut D k r') (hb : r.2.2.2.1 = r'.2.2.2.1) : r = r' := by
+  have hes : r.1.1 = r'.1.1 := funext fun ℓ => acc_unique hk ℓ (drawOut_acc hk hpos r ℓ)
+    (hw ▸ drawOut_acc hk hpos r' ℓ)
   obtain ⟨⟨es, hes1⟩, u, z0, b, rest, hrest⟩ := r
   obtain ⟨⟨es', hes2⟩, u', z0', b', rest', hrest'⟩ := r'
   change es = es' at hes
   change b = b' at hb
   subst hes hb
-  have hz : zRes hq z0 (dOf D u fun ℓ => segwitScalar k.1 (es ℓ)) =
-      zRes hq z0' (dOf D u' fun ℓ => segwitScalar k.1 (es ℓ)) := by
+  have hz : zRes z0 (dOf D u fun ℓ => segwitScalar k.1 (es ℓ)) =
+      zRes z0' (dOf D u' fun ℓ => segwitScalar k.1 (es ℓ)) := by
     have := congrArg zOf hw
     simpa only [drawOut, zOf_wFrom] using this
   have hz0 : z0 = z0' := by
     have := congrArg (fun z => z 0) hz
-    rwa [(zRes_spec hq _ _).1, (zRes_spec hq _ _).1] at this
+    rwa [(zRes_spec _ _).1, (zRes_spec _ _).1] at this
   have hd : dOf D u (fun ℓ => segwitScalar k.1 (es ℓ)) =
       dOf D u' fun ℓ => segwitScalar k.1 (es ℓ) := by
     have := congrArg (fun z => fun ℓ : Fin h => 2 * (z ℓ.succ - z ℓ.castSucc)) hz
-    simpa only [(zRes_spec hq _ _).2] using this
+    simpa only [(zRes_spec _ _).2] using this
   have hu : u = u' := funext fun ℓ => Fin.ext <| by
-    have h4 : (accExact (D ℓ) (segwitScalar k.1 (es ℓ))).card = accCard (D ℓ) :=
+    have h4 : (accExact (D ℓ) (segwitScalar k.1 (es ℓ))).card = legA (D ℓ) :=
       (hk.2.2 ℓ).1 (es ℓ)
     have h2 := (u ℓ).isLt
     have h2' := (u' ℓ).isLt
@@ -445,15 +442,15 @@ private theorem drawOut_inj (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} {D : Fin
   subst hz0 hu hr
   rfl
 
-private theorem drawOut_surj (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} {D : Fin h → ℕ}
+private theorem drawOut_surj {E c h μ : ℕ} {D : Fin h → ℕ}
     {k : (Fin E → Bytes) × (Fin E → Bytes)} (hk : SegwitKeyOk D k) {w : Digests h}
     {es : Fin h → Fin E} (hes : es ∈ segwitRel E c h μ)
     (hacc : ∀ ℓ, chalAt w ℓ ∈ accExact (D ℓ) (segwitScalar k.1 (es ℓ))) :
-    ∃ r : SDraw E c h μ D, drawOut hq D k r = w := by
+    ∃ r : SDraw E c h μ D, drawOut D k r = w := by
   choose uu huu hnth using fun ℓ => exists_nth (hacc ℓ)
-  have hlt : ∀ ℓ, uu ℓ < accCard (D ℓ) - 1 + 1 := fun ℓ => by
+  have hlt : ∀ ℓ, uu ℓ < legA (D ℓ) - 1 + 1 := fun ℓ => by
     have h1 := huu ℓ
-    have h4 : (accExact (D ℓ) (segwitScalar k.1 (es ℓ))).card = accCard (D ℓ) :=
+    have h4 : (accExact (D ℓ) (segwitScalar k.1 (es ℓ))).card = legA (D ℓ) :=
       (hk.2.2 ℓ).1 (es ℓ)
     omega
   refine ⟨(⟨es, hes⟩, fun ℓ => ⟨uu ℓ, hlt ℓ⟩, zOf w 0, fun j => decide (qS ≤ (w j 1 : ℕ)),
@@ -468,49 +465,49 @@ private theorem drawOut_surj (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} {D : Fi
   · simp [drawOut, wFrom, hv]
 
 /-- At most `2^(h+1)` draws give the same digests: the bits are the only freedom. -/
-private theorem drawOut_fibre (hq : Fact (Nat.Prime qS)) {E c h μ : ℕ} {D : Fin h → ℕ}
+private theorem drawOut_fibre {E c h μ : ℕ} {D : Fin h → ℕ}
     {k : (Fin E → Bytes) × (Fin E → Bytes)} (hk : SegwitKeyOk D k)
-    (hpos : ∀ ℓ, 0 < accCard (D ℓ)) (w : Digests h) :
-    Nat.card {r : SDraw E c h μ D // drawOut hq D k r = w} ≤ 2 ^ (h + 1) := by
+    (hpos : ∀ ℓ, 0 < legA (D ℓ)) (w : Digests h) :
+    Nat.card {r : SDraw E c h μ D // drawOut D k r = w} ≤ 2 ^ (h + 1) := by
   have hinj : Function.Injective
-      (fun r : {r : SDraw E c h μ D // drawOut hq D k r = w} => r.1.2.2.2.1) := fun r r' hb =>
-    Subtype.ext (drawOut_inj hq hk hpos (r.2.trans r'.2.symm) hb)
-  calc Nat.card {r : SDraw E c h μ D // drawOut hq D k r = w}
+      (fun r : {r : SDraw E c h μ D // drawOut D k r = w} => r.1.2.2.2.1) := fun r r' hb =>
+    Subtype.ext (drawOut_inj hk hpos (r.2.trans r'.2.symm) hb)
+  calc Nat.card {r : SDraw E c h μ D // drawOut D k r = w}
       ≤ Nat.card (Fin (h + 1) → Bool) := Nat.card_le_card_of_injective _ hinj
     _ = 2 ^ (h + 1) := by simp [Nat.card_eq_fintype_card]
 
 /-! ## The simulator -/
 
 /-- The simulator: draw, then request the components of the selection. -/
-private noncomputable def simMain (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 < E) (c h μ : ℕ)
+private noncomputable def simMain {E : ℕ} (hE : 0 < E) (c h μ : ℕ)
     (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes) [SampleableType (SDraw E c h μ D)] :
     Script.Simulator Point Answer (Fin E → Bytes) (Sel E) Bytes (h + c) Script.Stack
       (Digests h) :=
-  fun p => drawTree hq hE c h μ D gate p <$> ($ᵗ (SDraw E c h μ D))
+  fun p => drawTree hE c h μ D gate p <$> ($ᵗ (SDraw E c h μ D))
 
 /-- The tree of a draw, run against the key `k`, outputs the payload and the digests of the draw
     and has answered the honest components of its selection. -/
-private theorem drawTree_run (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 < E) (Lw : ℕ)
+private theorem drawTree_run {E : ℕ} (hE : 0 < E) (Lw : ℕ)
     [NeZero (freeWidth Lw E)] (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ) (ht : 0 < h + c)
     (μ : ℕ) (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes)
     (r : SDraw E c h μ D) (H : Point → Answer) (k : (Fin E → Bytes) × (Fin E → Bytes)) :
-    (drawTree hq hE c h μ D gate k.2 r).run (segwitBase Lw aux N (h + c) ht) H k
+    (drawTree hE c h μ D gate k.2 r).run (segwitBase Lw aux N (h + c) ht) H k
         Requests.empty =
-      some ((segwitFill hE h c gate k.2 (drawOut hq D k r) (selOf hE h c r.1.1)
+      some ((segwitFill hE h c gate k.2 (drawOut D k r) (selOf hE h c r.1.1)
           fun i => (segwitBase Lw aux N (h + c) ht).sign H k i (selOf hE h c r.1.1 i),
-        drawOut hq D k r),
+        drawOut D k r),
         fun i => some (selOf hE h c r.1.1 i,
           (segwitBase Lw aux N (h + c) ht).sign H k i (selOf hE h c r.1.1 i))) := by
   obtain ⟨τ', hrun, hdone⟩ := run_read Lw aux N h c ht (selOf hE h c r.1.1)
-    (drawFill hq hE c h μ D gate k.2 r) H k
-  rw [drawTree, hrun, drawFill_honest hq hE Lw aux N h c ht μ D gate r H k, funext hdone]
+    (drawFill hE c h μ D gate k.2 r) H k
+  rw [drawTree, hrun, drawFill_honest hE Lw aux N h c ht μ D gate r H k, funext hdone]
 
 /-- The simulator dominates a round with the loss `2^(h+1)`. -/
-private theorem simMain_dominates (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 < E) (Lw : ℕ)
+private theorem simMain_dominates {E : ℕ} (hE : 0 < E) (Lw : ℕ)
     [NeZero (freeWidth Lw E)] (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ) (ht : 0 < h + c)
     (μ : ℕ) (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
@@ -520,35 +517,35 @@ private theorem simMain_dominates (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 <
         (g, w) ∈ Ev] ≤
       2 ^ (h + 1) * Pr{let w ← $ᵗ Digests h}[
           (segwitSearch hE Lw aux N h c ht μ D gate H k w).isSome = true] *
-        Pr{let s ← simMain hq hE c h μ D gate k.2}[∃ o ∈
+        Pr{let s ← simMain hE c h μ D gate k.2}[∃ o ∈
           (s.run (segwitBase Lw aux N (h + c) ht) H k Requests.empty).map Prod.fst, o ∈ Ev] := by
   by_cases hsucc : ∃ w, (segwitSearch hE Lw aux N h c ht μ D gate H k w).isSome = true
   · obtain ⟨w₀, hw₀⟩ := hsucc
     obtain ⟨es₀, hord₀⟩ := (segwitSearch_isSome hE Lw aux N h c ht μ D gate H k w₀).mp hw₀
     obtain ⟨hk, -, hacc₀⟩ := segwitOrd_some hord₀
-    have hpos : ∀ ℓ, 0 < accCard (D ℓ) := fun ℓ => by
-      have h4 : (accExact (D ℓ) (segwitScalar k.1 (es₀ ℓ))).card = accCard (D ℓ) :=
+    have hpos : ∀ ℓ, 0 < legA (D ℓ) := fun ℓ => by
+      have h4 : (accExact (D ℓ) (segwitScalar k.1 (es₀ ℓ))).card = legA (D ℓ) :=
         (hk.2.2 ℓ).1 (es₀ ℓ)
       have := Finset.card_pos.mpr ⟨_, hacc₀ ℓ⟩
       omega
-    have hev : ∀ r : SDraw E c h μ D, (∃ o ∈ ((drawTree hq hE c h μ D gate k.2 r).run
+    have hev : ∀ r : SDraw E c h μ D, (∃ o ∈ ((drawTree hE c h μ D gate k.2 r).run
         (segwitBase Lw aux N (h + c) ht) H k Requests.empty).map Prod.fst, o ∈ Ev) ↔
-        ∃ g, segwitSearch hE Lw aux N h c ht μ D gate H k (drawOut hq D k r) = some g ∧
-          (g, drawOut hq D k r) ∈ Ev := fun r => by
-      rw [drawTree_run hq hE Lw aux N h c ht μ D gate r H k,
-        segwitSearch_eq hE Lw aux N h c ht μ D gate H k _ _ (drawOut_ord hq hk hpos r)]
+        ∃ g, segwitSearch hE Lw aux N h c ht μ D gate H k (drawOut D k r) = some g ∧
+          (g, drawOut D k r) ∈ Ev := fun r => by
+      rw [drawTree_run hE Lw aux N h c ht μ D gate r H k,
+        segwitSearch_eq hE Lw aux N h c ht μ D gate H k _ _ (drawOut_ord hk hpos r)]
       simp
-    have key := dominates_of_fibres (W := Digests h) (Dr := SDraw E c h μ D) (drawOut hq D k)
+    have key := dominates_of_fibres (W := Digests h) (Dr := SDraw E c h μ D) (drawOut D k)
       (fun w => (segwitSearch hE Lw aux N h c ht μ D gate H k w).isSome = true)
       (fun w => ∃ g, segwitSearch hE Lw aux N h c ht μ D gate H k w = some g ∧ (g, w) ∈ Ev)
       (fun w ⟨g, hg, _⟩ => by rw [hg]; rfl) (2 ^ (h + 1))
       (fun r => (segwitSearch_isSome hE Lw aux N h c ht μ D gate H k _).mpr
-        ⟨r.1.1, drawOut_ord hq hk hpos r⟩)
+        ⟨r.1.1, drawOut_ord hk hpos r⟩)
       (fun w hw => by
         obtain ⟨es, hord⟩ := (segwitSearch_isSome hE Lw aux N h c ht μ D gate H k w).mp hw
         obtain ⟨-, hes, hacc⟩ := segwitOrd_some hord
-        exact drawOut_surj hq hk hes hacc)
-      (fun w => drawOut_fibre hq hk hpos w)
+        exact drawOut_surj hk hes hacc)
+      (fun w => drawOut_fibre hk hpos w)
     simp only [simMain, prEvent_map, hev]
     rw [Nat.cast_pow, Nat.cast_ofNat] at key
     exact key
@@ -559,32 +556,31 @@ private theorem simMain_dominates (hq : Fact (Nat.Prime qS)) {E : ℕ} (hE : 0 <
     exact zero_le
 
 /-- **`Γ = 2^(h+1)` for PQSB-segwit**: the signer is simulatable without queries. -/
-theorem segwit_simulatable (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+theorem segwit_simulatable {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (key : Bytes → Option Pt) {E : ℕ}
     (hE : 0 < E) (hEb : E < 256 ^ 3) (Lw : ℕ) [NeZero (freeWidth Lw E)]
-    (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ) (hch : c ≤ h) (ht : 0 < h + c)
-    (hhc : h + c ≤ E) (μ : ℕ) (D : Fin h → ℕ)
+    (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ) (hch : c ≤ h) (ht : 0 < h + c) (μ : ℕ)
+    (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes) (pub : Bytes) :
     ∃ sim : Script.Simulator Point Answer (Fin E → Bytes) (Sel E) Bytes (h + c) Script.Stack
         (Digests h),
-      (segwitConA hq C key hE hEb Lw aux N h c hch ht μ D gate pub).Simulatable sim
+      (segwitConA C key hE hEb Lw aux N h c hch ht μ D gate pub).Simulatable sim
           (2 ^ (h + 1)) ∧
         ∀ p, ∀ s ∈ support (sim p), s.Within 0 := by
-  have _ := hhc -- not needed: `segwitRel` is empty unless the pool rule takes `h + c` entries
   classical
   by_cases hR : (segwitRel E c h μ).Nonempty
   · have hne : Nonempty (SDraw E c h μ D) :=
       ⟨(⟨hR.choose, hR.choose_spec⟩, fun _ => ⟨0, Nat.succ_pos _⟩, 0, fun _ => false,
         ⟨fun _ _ => 0, fun _ => rfl⟩)⟩
     let _inst : SampleableType (SDraw E c h μ D) := SampleableType.ofFintype _
-    refine ⟨simMain hq hE c h μ D gate, ⟨fun H k s hs => ?_, fun H k Ev => ?_⟩, fun p s hs => ?_⟩
+    refine ⟨simMain hE c h μ D gate, ⟨fun H k s hs => ?_, fun H k Ev => ?_⟩, fun p s hs => ?_⟩
     · simp only [simMain, support_map, support_uniformSample, Set.image_univ,
         Set.mem_range] at hs
       obtain ⟨r, rfl⟩ := hs
       exact requests_of_read hE Lw aux N h c ht (selOf hE h c r.1.1)
-        (drawFill hq hE c h μ D gate k.2 r) (drawFill_read hq hE hEb c h μ hch D gate k.2 r) H k
-    · exact simMain_dominates hq hE Lw aux N h c ht μ D gate H k Ev
+        (drawFill hE c h μ D gate k.2 r) (drawFill_read hE hEb c h μ hch D gate k.2 r) H k
+    · exact simMain_dominates hE Lw aux N h c ht μ D gate H k Ev
     · simp only [simMain, support_map, support_uniformSample, Set.image_univ,
         Set.mem_range] at hs
       obtain ⟨r, rfl⟩ := hs

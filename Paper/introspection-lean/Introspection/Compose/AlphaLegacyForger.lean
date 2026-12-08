@@ -465,7 +465,7 @@ private theorem dig_self {y : Fin 256 → ZMod qS} (v : Fin 256) :
   · rfl
 
 section ecdsa
-variable (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
+variable {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
   (C : _root_.PQSB.CurveData qS Pt)
 
 /-- Four ECDSA checks of the opening `Σ` of `s` and of a signature `T` under two keys, at two
@@ -473,24 +473,22 @@ variable (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt] [Module (ZMod 
 private theorem relaxed_of_ecdsa (hr : C.r.val = _root_.PQSB.secpR) (key : Bytes → Option Pt)
     {s : ℕ} (hsq : s < qS) {D : ℕ} (y0 y1 : Fin 256 → ZMod qS)
     {Sg T A B : Bytes} (hSg : Sg = opening s) (hT : T.val.length ≤ D)
-    (h1 : EcdsaOk hq C key y1 Sg A) (h2 : EcdsaOk hq C key y0 Sg B)
-    (h3 : EcdsaOk hq C key y1 T B) (h4 : EcdsaOk hq C key y0 T A) :
+    (h1 : EcdsaOk C key y1 Sg A) (h2 : EcdsaOk C key y0 Sg B)
+    (h3 : EcdsaOk C key y1 T B) (h4 : EcdsaOk C key y0 T A) :
     _root_.PQSB.RelaxedAccepts C D (s : ZMod qS) y0 y1 (y0 1) (y1 1) := by
   have hq256 : qS < 2 ^ 256 := _root_.PQSB.secpQ_range.2
   have hrF : rFix < 2 ^ 256 := by norm_num [rFix]
   have hs256 : s < 2 ^ 256 := lt_trans hsq hq256
   have hop : (opening s).val = derSig rFix s 1 := opening_val hs256
-  obtain ⟨-, -, A1, x1, t1, v1, hA1, hs1, hx1, hx1q, ht1, ht1q, e1⟩ := h1
-  obtain ⟨-, -, B2, x2, t2, v2, hB2, hs2, hx2, hx2q, ht2, ht2q, e2⟩ := h2
+  obtain ⟨-, -, A1, x1, t1, v1, hA1, hs1, hx1, hx1q, ht1, -, e1⟩ := h1
+  obtain ⟨-, -, B2, x2, t2, v2, hB2, hs2, hx2, hx2q, ht2, -, e2⟩ := h2
   obtain ⟨-, -, B3, x3, t3, v3, hB3, hs3, hx3, hx3q, ht3, ht3q, e3⟩ := h3
-  obtain ⟨-, -, A4, x4, t4, v4, hA4, hs4, hx4, hx4q, ht4, ht4q, e4⟩ := h4
+  obtain ⟨-, -, A4, x4, t4, v4, hA4, hs4, hx4, hx4q, ht4, -, e4⟩ := h4
   subst hSg
-  obtain ⟨hx1', ht1', hv1'⟩ := derSig_inj hrF hs256 (lt_trans hx1q hq256)
-    (lt_trans ht1q hq256) (hop.symm.trans hs1)
-  obtain ⟨hx2', ht2', hv2'⟩ := derSig_inj hrF hs256 (lt_trans hx2q hq256)
-    (lt_trans ht2q hq256) (hop.symm.trans hs2)
-  obtain ⟨hx34, ht34, hv34⟩ := derSig_inj (lt_trans hx3q hq256) (lt_trans ht3q hq256)
-    (lt_trans hx4q hq256) (lt_trans ht4q hq256) (hs3.symm.trans hs4)
+  obtain ⟨hx1', ht1', hv1'⟩ := derSig_inj hrF (lt_trans hx1q hq256) (hop.symm.trans hs1)
+  obtain ⟨hx2', ht2', hv2'⟩ := derSig_inj hrF (lt_trans hx2q hq256) (hop.symm.trans hs2)
+  obtain ⟨hx34, ht34, hv34⟩ := derSig_inj (lt_trans hx3q hq256) (lt_trans hx4q hq256)
+    (hs3.symm.trans hs4)
   have hAA : A1 = A4 := Option.some.inj (hA1.symm.trans hA4)
   have hBB : B2 = B3 := Option.some.inj (hB2.symm.trans hB3)
   have hrC : ((rFix : ℕ) : ZMod qS) = C.r := by
@@ -501,8 +499,7 @@ private theorem relaxed_of_ecdsa (hr : C.r.val = _root_.PQSB.secpR) (key : Bytes
   rw [← hx34, ← ht34, ← hv34, ← hAA] at e4
   rw [← hBB] at e3
   refine ⟨A1, B2, x3, t3, v3, hx3, hx3q, ht3, ht3q, ?_, e1, e2, ?_, ?_⟩
-  · have := length_derSig (x := x3) (t := t3) hx3 ht3 (lt_trans hx3q hq256)
-      (lt_trans ht3q hq256) v3
+  · have := length_derSig (x := x3) (t := t3) hx3 ht3 v3
     rw [← hs3] at this
     omega
   · rw [dig_self]
@@ -514,12 +511,12 @@ end ecdsa
 
 /-- The first and the last signature of a multisig with the same digest. -/
 private theorem ms_ends {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
-    (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt) (key : Bytes → Option Pt)
+    (C : _root_.PQSB.CurveData qS Pt) (key : Bytes → Option Pt)
     (dg : Fin 256 → ZMod qS) (T σ B A : Bytes) (l pubs : List Bytes)
     (h : (T :: l ++ [σ]).length = (B :: pubs ++ [A]).length ∧
       ∀ (m : ℕ) (hs : m < (T :: l ++ [σ]).length) (hk : m < (B :: pubs ++ [A]).length),
-        EcdsaOk hq C key dg (T :: l ++ [σ])[m] (B :: pubs ++ [A])[m]) :
-    EcdsaOk hq C key dg T B ∧ EcdsaOk hq C key dg σ A := by
+        EcdsaOk C key dg (T :: l ++ [σ])[m] (B :: pubs ++ [A])[m]) :
+    EcdsaOk C key dg T B ∧ EcdsaOk C key dg σ A := by
   obtain ⟨hlen, hP⟩ := h
   simp only [List.length_append, List.length_cons] at hlen
   have hpl : pubs.length = l.length := by omega
@@ -596,16 +593,16 @@ private theorem dummiesIn_eq {L : Script.Legacy} {J : Fin L.K → Bytes} (hJ : l
     under `A_i` and `B_i` at the digests of `(1, X_i)` and `(i + 1, ∅)`, `X_i` the dummies of
     its list entries. -/
 private theorem slot_relaxed {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
-    (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+    (C : _root_.PQSB.CurveData qS Pt)
     (hr : C.r.val = _root_.PQSB.secpR) (key : Bytes → Option Pt) (L : Script.Legacy)
     (h0 : 0 < L.N 0) (J : Fin L.K → Bytes) (hJ : legacyDummyOk L J) (wd : LegacyDigests L.K)
     (H' : Point → Answer) {i : ℕ} (hi1 : 1 ≤ i) (hi3 : i ≤ 3)
     {p : Fin (L.S + L.K) → Bytes} {w : Script.Stack} {st : Script.Impl.XState} {ee : ℕ}
-    (hO : L.OrdOK p J ((legacyChecks hq C key L J).env H' wd) w st i (L.pcRep i) ee)
-    (hcr : ((legacyChecks hq C key L J).env H' wd).sigOk (L.pcRep 4 + 11 * (i - 1) + 9)
+    (hO : L.OrdOK p J ((legacyChecks C key L J).env H' wd) w st i (L.pcRep i) ee)
+    (hcr : ((legacyChecks C key L J).env H' wd).sigOk (L.pcRep 4 + 11 * (i - 1) + 9)
         (Script.Impl.fld (L.grp w i) (3 * L.ti i + 3))
         (Script.Impl.fld (L.grp w i) (3 * L.ti i)) = true ∧
-      ((legacyChecks hq C key L J).env H' wd).sigOk (L.pcRep 4 + 11 * (i - 1) + 10)
+      ((legacyChecks C key L J).env H' wd).sigOk (L.pcRep 4 + 11 * (i - 1) + 10)
         (Script.Impl.fld (L.grp w i) (3 * L.ti i + 2))
         (Script.Impl.fld (L.grp w i) (3 * L.ti i + 1)) = true)
     {s : ℕ} (hsq : s < qS)
@@ -617,7 +614,7 @@ private theorem slot_relaxed {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
   classical
   obtain ⟨-, -, -, hxK, -, -, hTlen, hms⟩ := hO
   have hms' := @of_decide_eq_true _ (Classical.propDecidable _) hms
-  obtain ⟨hTB, hSgA⟩ := ms_ends hq C key _ _ _ _ _ _ _ hms'
+  obtain ⟨hTB, hSgA⟩ := ms_ends C key _ _ _ _ _ _ _ hms'
   have hDJ : ∀ x, (J x).val.length ≠ L.Di i := by
     intro x
     have := (hJ.2 x).2.1 ⟨i, by omega⟩
@@ -635,7 +632,7 @@ private theorem slot_relaxed {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
   have hc2 := @of_decide_eq_true _ (Classical.propDecidable _) hcr.2
   rw [legacySeg_cross L h0 hi1 hi3 ι hι (Or.inl rfl)] at hc1
   rw [legacySeg_cross L h0 hi1 hi3 ι hι (Or.inr rfl)] at hc2
-  exact relaxed_of_ecdsa hq C hr key hsq (legDig wd ι ∅) (legDig wd 1 X) hSg
+  exact relaxed_of_ecdsa C hr key hsq (legDig wd ι ∅) (legDig wd 1 X) hSg
     (by rw [hD]; exact hTlen.le) hSgA hc1 hTB hc2
 
 /-! ## The released entries -/
@@ -730,7 +727,7 @@ private theorem disj_of_three {E1 E2 E3 : List ℕ} (d12 : ∀ x ∈ E2, x ∉ E
 
 /-- An accepted variant of a released signature passes the relaxed predicate in every slot, at
     the digests of `a0Of` and `a1Of`. -/
-private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+private theorem legacy_event {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
     (key : Bytes → Option Pt) (L : Script.Legacy) (hL : L.Ok) (h0 : 0 < L.N 0) (pub : Bytes)
     (J : Fin L.K → Bytes) (hJ : legacyDummyOk L J) (H : Point → Answer)
@@ -740,7 +737,7 @@ private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGrou
     (hxl : ∀ j, (xs j).length = L.t j) (hxnd : ∀ j, (xs j).Nodup)
     (hxK : ∀ j, ∀ x ∈ xs j, x < L.K) (wd : LegacyDigests L.K) (w : Script.Stack)
     (H' : Point → Answer)
-    (hacc : Script.AcceptsBare ((legacyChecks hq C key L J).env H' wd)
+    (hacc : Script.AcceptsBare ((legacyChecks C key L J).env H' wd)
       (Script.legacyLock L pub J k.2) w)
     (hva : ∀ i : Fin (4 + L.tsum),
       VA L H k.2 ((L.implExt h0 w).1 i) ((L.implExt h0 w).2 i))
@@ -758,7 +755,7 @@ private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGrou
   have hrel := relCases_legacySelOf L h0 e xs he0 hes hxK
   have helt := e_lt L e he0 hes
   have hcert := Script.legacy_impl L hL pub J k.2 (fun x => (hJ.2 x).1) hk.1 _
-    (legacyChecks_coreSig hq C key L J H' wd) w hacc
+    (legacyChecks_coreSig C key L J H' wd) w hacc
   have hQ0 := compQ_of_mem h0 (length_cert_le L w) hva hfol
   have hal : ∀ e' σ, e' < L.K →
       ¬ CompQ L h0 H k (legacySelOf L h0 e xs) ((L.S + e', 3), σ) :=
@@ -837,9 +834,9 @@ private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGrou
     intro x hxa hxb
     simp only [I, List.mem_toFinset, mem_vecs] at hxa hxb
     rcases lt_or_gt_of_ne (Fin.val_ne_of_ne hab) with h | h
-    · have := off_mono L (a := (a : ℕ) + 1) (b := b) (by omega)
+    · have := L.off_mono (a := (a : ℕ) + 1) (b := b) (by omega)
       omega
-    · have := off_mono L (a := (b : ℕ) + 1) (b := a) (by omega)
+    · have := L.off_mono (a := (b : ℕ) + 1) (b := a) (by omega)
       omega
   have heligAux : ∀ (i x : ℕ), 1 ≤ i → i ≤ 3 → L.off 1 ≤ x → x < L.off (i + 1) →
       ∃ j : Fin 4, (j : ℕ) ≤ i ∧ x ∈ I j := by
@@ -997,7 +994,7 @@ private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGrou
     rw [g15] at s15
     rw [g17] at s17
     rw [g19] at s19
-    exact relaxed_of_ecdsa hq C hr key hsq (legDig wd 1 ∅) (legDig wd 0 ∅) hSg
+    exact relaxed_of_ecdsa C hr key hsq (legDig wd 1 ∅) (legDig wd 0 ∅) hSg
       (le_of_eq hT0) s8 s19 s15 s17
   have F1 : _root_.PQSB.RelaxedAccepts C (L.D 1) ((svOf L h0 k e 1 : ℕ) : ZMod qS)
       (legDig wd (a0Of L 1).1 (a0Of L 1).2) (legDig wd (a1Of L xs 1).1 (a1Of L xs 1).2)
@@ -1006,7 +1003,7 @@ private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGrou
     rw [hsv]
     have hSg : Script.Impl.fld (L.grp w 1) (3 * L.ti 1 + 3) = opening s := by
       rw [hSg1, e1, hso]
-    exact slot_relaxed hq C hr key L h0 J hJ wd H' (i := 1) (by norm_num) (by norm_num)
+    exact slot_relaxed C hr key L h0 J hJ wd H' (i := 1) (by norm_num) (by norm_num)
       hO1 (hcross 1 (by simp)) hsq hSg (a1Of L xs 1).2 hX1 (a0Of L 1).1 rfl rfl
   have F2 : _root_.PQSB.RelaxedAccepts C (L.D 2) ((svOf L h0 k e 2 : ℕ) : ZMod qS)
       (legDig wd (a0Of L 2).1 (a0Of L 2).2) (legDig wd (a1Of L xs 2).1 (a1Of L xs 2).2)
@@ -1015,7 +1012,7 @@ private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGrou
     rw [hsv]
     have hSg : Script.Impl.fld (L.grp w 2) (3 * L.ti 2 + 3) = opening s := by
       rw [hSg2, e2, hso]
-    exact slot_relaxed hq C hr key L h0 J hJ wd H' (i := 2) (by norm_num) (by norm_num)
+    exact slot_relaxed C hr key L h0 J hJ wd H' (i := 2) (by norm_num) (by norm_num)
       hO2 (hcross 2 (by simp)) hsq hSg (a1Of L xs 2).2 hX2 (a0Of L 2).1 rfl rfl
   have F3 : _root_.PQSB.RelaxedAccepts C (L.D 3) ((svOf L h0 k e 3 : ℕ) : ZMod qS)
       (legDig wd (a0Of L 3).1 (a0Of L 3).2) (legDig wd (a1Of L xs 3).1 (a1Of L xs 3).2)
@@ -1024,7 +1021,7 @@ private theorem legacy_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGrou
     rw [hsv]
     have hSg : Script.Impl.fld (L.grp w 3) (3 * L.ti 3 + 3) = opening s := by
       rw [hSg3, e3, hso]
-    exact slot_relaxed hq C hr key L h0 J hJ wd H' (i := 3) (by norm_num) (by norm_num)
+    exact slot_relaxed C hr key L h0 J hJ wd H' (i := 3) (by norm_num) (by norm_num)
       hO3 (hcross 3 (by simp)) hsq hSg (a1Of L xs 3).2 hX3 (a0Of L 3).1 rfl rfl
   intro i
   fin_cases i
@@ -1039,7 +1036,7 @@ open LegacyForger
 
 /-- **`α` of PQSB-legacy**: the forger's bound of Theorem 2 for the lock with ECDSA checks,
     `∏_i (p_{D_i} + Δ_{D_i} + 2 modBias)`, at the keys and oracles with `LegacyKeyOk`. -/
-theorem legacy_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+theorem legacy_forgerBound {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
     (hc : C.c = _root_.PQSB.secpP - qS) (key : Bytes → Option Pt) {A : Type}
     (L : Script.Legacy) (hL : L.Ok) (h0 : 0 < L.N 0) (htpos : ∀ j, 0 < L.t j) (N Lw : ℕ)
@@ -1054,11 +1051,11 @@ theorem legacy_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup 
           ((L.implExt h0 (Script.empty :: g)).1 i))
     (hsearch : ∀ H k w g, search H k w = some g →
       LegacyShape L h0 (L.implExt h0 (Script.empty :: g)).1) :
-    ((legacyCon L N Lw n aux cell (4 + L.tsum) ht (legacyChecks hq C key L J) pub J search
+    ((legacyCon L N Lw n aux cell (4 + L.tsum) ht (legacyChecks C key L J) pub J search
       (fun g => L.implExt h0 (Script.empty :: g)) hs).guard
         fun H k => LegacyKeyOk L H k).ForgerBound (legacyAlpha L) := by
   classical
-  set c := ((legacyCon L N Lw n aux cell (4 + L.tsum) ht (legacyChecks hq C key L J) pub J search
+  set c := ((legacyCon L N Lw n aux cell (4 + L.tsum) ht (legacyChecks C key L J) pub J search
       (fun g => L.implExt h0 (Script.empty :: g)) hs).guard
         fun H k => LegacyKeyOk L H k) with hc'
   intro H k g₀ ⟨w₀, hw₀⟩
@@ -1081,7 +1078,7 @@ theorem legacy_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup 
     rw [hsg, hsel]
     rfl
   refine le_trans (prEvent_mono _ _ _ (fun wd hwd => ?_))
-    (prob_fixed_le hq C hr hc L.D (fun i => (svOf L h0 k e i : ZMod qS))
+    (prob_fixed_le C hr hc L.D (fun i => (svOf L h0 k e i : ZMod qS))
       (a0Of L) (a1Of L xs) (a_inj L htpos xs hxl hnd hxK))
   obtain ⟨g, hchk, -, hmall⟩ := hwd
   obtain ⟨H', cs, hacc⟩ := @of_decide_eq_true _ (Classical.propDecidable _) hchk
@@ -1108,7 +1105,7 @@ theorem legacy_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup 
     have h := hmf i
     rw [hfull] at h
     exact h
-  exact legacy_event hq C hr key L hL h0 pub J hJ H k hk e xs he0 hes hxl hxnd hxK wd (cs :: g)
+  exact legacy_event C hr key L hL h0 pub J hJ H k hk e xs he0 hes hxl hxnd hxK wd (cs :: g)
     H' hacc hva' hfol'
 
 end Introspection.PQSB

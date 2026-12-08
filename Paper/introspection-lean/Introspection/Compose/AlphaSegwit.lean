@@ -22,8 +22,9 @@ import Introspection.Compose.SegwitFlight
     `segwit_lock_in_flight_88`: the lock of the paper's 88-bit level (79 commitments, 9
     positions, 4 pins, lengths `(55, 59, ..., 59)`, at most 120 arrangements): `α ≤ 2^-88.093`.
 
-    What remains a hypothesis of the model: `q` (`secpQ`) is prime and the curve is a
-    `CurveData` with `r = xcoord(G/2) = rFix` and `c = p - q` (as in `pqsb-lean`); the key
+    What remains a hypothesis of the model: the curve is a `CurveData` of `pqsb-lean` with
+    `r = xcoord(G/2) = rFix` and `c = p - q` (that `q` (`secpQ`) is prime, the hypothesis of
+    `CurveData`, is proved: `secp256k1_order_prime`, `Secp256k1Prime.lean`); the key
     decoding `key` is any function; the 256-bit digests of the script codes and hash types are
     uniform and independent per label (Theorem 2's random oracle `chal`). Model departures
     (design note `stage2-alpha`): non-`ALL` hash types are part of the label's challenge (gap
@@ -37,7 +38,7 @@ local notation "qS" => _root_.PQSB.secpQ
 
 /-- **PQSB-segwit in flight, `α` and `Γ` discharged.** -/
 theorem segwit_lock_in_flight_ecdsa {M R : Type} [Fintype M] [Fintype R] [DecidableEq M]
-    [DecidableEq R] [SampleableType R] (hq : Fact (Nat.Prime qS)) {Pt : Type}
+    [DecidableEq R] [SampleableType R] {Pt : Type}
     [AddCommGroup Pt] [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt)
     (hr : C.r.val = _root_.PQSB.secpR) (hc : C.c = _root_.PQSB.secpP - qS)
     (key : Bytes → Option Pt) {E N h c : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ)
@@ -48,29 +49,29 @@ theorem segwit_lock_in_flight_ecdsa {M R : Type} [Fintype M] [Fintype R] [Decida
       Bytes × Bytes × Bytes) (pub : Bytes) (T Qc Qh : ℕ)
     (adv : Script.Adversary Point Answer (Fin E → Bytes) M R (Digests h) Script.Stack)
     (hadv : ∀ p, ∀ a ∈ support (adv p), a.Within Qc ∧ a.HashWithin Qh) :
-    (segwitConA hq C key (by omega) (by omega) Lw aux N h c hch (by omega) μ D gate
+    (segwitConA C key (by omega) (by omega) Lw aux N h c hch (by omega) μ D gate
         pub).flightAdvantage T
-        (segwitFlight (segwitChecks hq C key h (Script.gatePc E c (List.ofFn D))) pub
+        (segwitFlight (segwitChecks C key h (Script.gatePc E c (List.ofFn D))) pub
           (List.ofFn D) c) adv ≤
       (2 ^ (h + 1) + 1) * (((Qh + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹) +
         ((Qc * T + T * (T - 1) / 2 : ℕ) : ℝ≥0∞) / Fintype.card R + (Qc + 1) * segwitAlpha μ D := by
   have hE0 : 0 < E := by omega
   have hEb : E < 256 ^ 3 := by omega
-  obtain ⟨sim, hΓ, hsim⟩ := segwit_simulatable hq C key hE0 hEb Lw aux N h c hch (by omega) hhc
-    μ D gate pub
+  obtain ⟨sim, hΓ, hsim⟩ := segwit_simulatable C key hE0 hEb Lw aux N h c hch (by omega) μ D
+    gate pub
   refine (segwit_lock_in_flight_keys hE4 hE Lw hm aux hN hh hch hhc (by omega)
-    (segwitChecks hq C key h (Script.gatePc E c (List.ofFn D)))
-    (segwitChecks_keyLen hq C key h _) pub (List.ofFn D) List.length_ofFn
+    (segwitChecks C key h (Script.gatePc E c (List.ofFn D)))
+    (segwitChecks_keyLen C key h _) pub (List.ofFn D) List.length_ofFn
     (segwitSearch hE0 Lw aux N h c (by omega) μ D gate)
     (segwitSearch_sign hE0 hEb Lw aux N h c hch (by omega) μ D gate) sim _ _
-    (segwit_forgerBound hq C hr hc key hE0 hEb hE Lw aux N h c hch (by omega) hh hhc μ D hD
+    (segwit_forgerBound C hr hc key hE0 hEb hE Lw aux N h c hch (by omega) hh hhc μ D hD
       gate pub) hΓ T Qc Qh 0 hsim adv hadv).trans (le_of_eq ?_)
   simp only [Nat.add_zero, add_mul, one_mul]
 
 /-- **The 88-bit lock in flight** (`sec:segwit-inst`): 79 commitments, 9 positions, 4 pins, the
     lengths `(55, 59, ..., 59)` and at most 120 arrangements give `α ≤ 2^-88.093`. -/
 theorem segwit_lock_in_flight_88 {M R : Type} [Fintype M] [Fintype R] [DecidableEq M]
-    [DecidableEq R] [SampleableType R] (hq : Fact (Nat.Prime qS)) {Pt : Type}
+    [DecidableEq R] [SampleableType R] {Pt : Type}
     [AddCommGroup Pt] [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt)
     (hr : C.r.val = _root_.PQSB.secpR) (hc : C.c = _root_.PQSB.secpP - qS)
     (key : Bytes → Option Pt) {N : ℕ} (Lw : ℕ) [NeZero (freeWidth Lw 79)]
@@ -79,15 +80,15 @@ theorem segwit_lock_in_flight_88 {M R : Type} [Fintype M] [Fintype R] [Decidable
       ℕ → Bytes × Bytes × Bytes) (pub : Bytes) (T Qc Qh : ℕ)
     (adv : Script.Adversary Point Answer (Fin 79 → Bytes) M R (Digests 9) Script.Stack)
     (hadv : ∀ p, ∀ a ∈ support (adv p), a.Within Qc ∧ a.HashWithin Qh) :
-    (segwitConA hq C key (by norm_num) (by norm_num) Lw aux N 9 4 (by norm_num) (by norm_num)
+    (segwitConA C key (by norm_num) (by norm_num) Lw aux N 9 4 (by norm_num) (by norm_num)
         120 _root_.PQSB.segwitD88 gate pub).flightAdvantage T
         (segwitFlight
-          (segwitChecks hq C key 9 (Script.gatePc 79 4 (List.ofFn _root_.PQSB.segwitD88)))
+          (segwitChecks C key 9 (Script.gatePc 79 4 (List.ofFn _root_.PQSB.segwitD88)))
           pub (List.ofFn _root_.PQSB.segwitD88) 4) adv ≤
       (2 ^ 10 + 1) * (((Qh + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹) +
         ((Qc * T + T * (T - 1) / 2 : ℕ) : ℝ≥0∞) / Fintype.card R +
         (Qc + 1) * (2 : ℝ≥0∞) ^ (-(88093 / 1000 : ℝ)) := by
-  refine (segwit_lock_in_flight_ecdsa (E := 79) (h := 9) (c := 4) hq C hr hc key (by norm_num)
+  refine (segwit_lock_in_flight_ecdsa (E := 79) (h := 9) (c := 4) C hr hc key (by norm_num)
     (by norm_num) Lw hm aux hN (by norm_num) (by norm_num) (by norm_num) 120
     _root_.PQSB.segwitD88 (by decide) gate pub T Qc Qh adv hadv).trans ?_
   rw [show ((2 : ℝ≥0∞) ^ (9 + 1)) = 2 ^ 10 by norm_num]

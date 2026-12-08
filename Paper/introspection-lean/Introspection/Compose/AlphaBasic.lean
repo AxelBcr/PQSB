@@ -1,6 +1,7 @@
 import Introspection.Compose.SegwitBridge
 import Introspection.PQSB.LegacyImplBasic
 import PQSB.PinsParams
+import Introspection.PQSB.Secp256k1Prime
 
 /-! `α` and `Γ` of Theorem 2 for PQSB-segwit from `pqsb-lean`: definitions.
 
@@ -114,11 +115,11 @@ section ecdsa
 variable {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
 
 /-- Bitcoin Core's ECDSA check of the signature `sig` under the key `pub` with the digests
-    `dig` (one per hash-type byte), in the curve model `C` of `pqsb-lean` (`hq`: `q` is prime,
-    a hypothesis of that model) and for the decoding `key` of public keys: `sig` is strict DER,
-    `pub` is a key that `CPubKey` accepts, `sig` encodes `(x, t)` with the byte `v`,
-    `0 < x, t < q`, and `ECV` holds at `dig v`. -/
-def EcdsaOk (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+    `dig` (one per hash-type byte), in the curve model `C` of `pqsb-lean` (its hypothesis that
+    `q` is prime is `secp256k1_order_prime`) and for the decoding `key` of public keys: `sig`
+    is strict DER, `pub` is a key that `CPubKey` accepts, `sig` encodes `(x, t)` with the byte
+    `v`, `0 < x, t < q`, and `ECV` holds at `dig v`. -/
+def EcdsaOk (C : _root_.PQSB.CurveData qS Pt)
     (key : Bytes → Option Pt) (dig : Fin 256 → ZMod qS) (sig pub : Bytes) : Prop :=
   isStrictDer sig.val = true ∧ Script.Impl.IsPubKey pub ∧
     ∃ (A : Pt) (x t : ℕ) (v : Byte), key pub = some A ∧ sig.val = derSig x t v ∧
@@ -127,16 +128,16 @@ def EcdsaOk (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
 
 /-- The signature checks of a PQSB-segwit spend with the digests `w`, its gates starting at the
     opcode `g`: `EcdsaOk` at the digests of the script code of the opcode. -/
-noncomputable def segwitChecks (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+noncomputable def segwitChecks (C : _root_.PQSB.CurveData qS Pt)
     (key : Bytes → Option Pt) (h g : ℕ) : Checks (Digests h) where
   sigOk w pc sig pub :=
-    @decide (EcdsaOk hq C key (digAt w (segOf h g pc)) sig pub) (Classical.propDecidable _)
+    @decide (EcdsaOk C key (digAt w (segOf h g pc)) sig pub) (Classical.propDecidable _)
   msOk _ _ _ _ := false
 
 /-- The checks obey Core's key rule. -/
-theorem segwitChecks_keyLen (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+theorem segwitChecks_keyLen (C : _root_.PQSB.CurveData qS Pt)
     (key : Bytes → Option Pt) (h g : ℕ) (w : Digests h) :
-    Script.KeyLen ((segwitChecks hq C key h g).sigOk w) := by
+    Script.KeyLen ((segwitChecks C key h g).sigOk w) := by
   intro pc sig pub hs
   exact (@of_decide_eq_true _ (Classical.propDecidable _) hs).2.1.length
 
@@ -149,6 +150,16 @@ noncomputable def scalarOf (b : Bytes) : Option ℕ := by
   classical
   exact if h : ∃ s, 0 < s ∧ s < qS ∧ opening s = b then some h.choose else none
 
+/-- The scalar of an entry whose secret is the opening of one: it is that opening's. -/
+theorem scalarOf_spec {b : Bytes} (hb : (scalarOf b).isSome = true) :
+    ∃ s, scalarOf b = some s ∧ 0 < s ∧ s < qS ∧ opening s = b := by
+  classical
+  unfold scalarOf at hb ⊢
+  by_cases hs : ∃ s, 0 < s ∧ s < qS ∧ opening s = b
+  · simp only [hs, ↓reduceDIte]
+    exact ⟨_, rfl, hs.choose_spec⟩
+  · simp [hs] at hb
+
 /-- The scalar of entry `e` of the secrets `x`, in `ZMod q` (0 if none). -/
 noncomputable def segwitScalar {E : ℕ} (x : Fin E → Bytes) (e : Fin E) : ZMod qS :=
   ((scalarOf (x e)).getD 0 : ℕ)
@@ -159,6 +170,10 @@ noncomputable def segwitScalar {E : ℕ} (x : Fin E → Bytes) (e : Fin E) : ZMo
 def accExact (D : ℕ) (s : ZMod qS) : Finset (ZMod qS) :=
   _root_.PQSB.accSet qS (_root_.PQSB.Lmax (D - 28)) s \
     _root_.PQSB.accSet qS (_root_.PQSB.Lmax (D - 29)) s
+
+/-- `a_D = 4 (L_{D-28} - L_{D-29})`: the size of an honest acceptance set at the exact length
+    `D` (`pqsb-lean`'s `card_accSet_sdiff`; `a_i` of slot `i` of PQSB-legacy at `D = D_i`). -/
+def legA (D : ℕ) : ℕ := 4 * (_root_.PQSB.Lmax (D - 28) - _root_.PQSB.Lmax (D - 29))
 
 /-- The public rule of the signer: distinct entries at the `h` positions that the pool rule
     accepts, whose disclosure has at most `μ` arrangements (`sec:pins`, the cap `μ`). -/
@@ -173,8 +188,7 @@ noncomputable def segwitRel (E c h μ : ℕ) : Finset (Fin h → Fin E) := by
     `card_accSet_sdiff` gives) and pairwise disjoint. -/
 def SegwitKeyOk {E h : ℕ} (D : Fin h → ℕ) (k : (Fin E → Bytes) × (Fin E → Bytes)) : Prop :=
   (∀ e, (k.2 e).val.length = 20) ∧ (∀ e, (scalarOf (k.1 e)).isSome) ∧
-    ∀ ℓ, (∀ e, (accExact (D ℓ) (segwitScalar k.1 e)).card =
-        4 * (_root_.PQSB.Lmax (D ℓ - 28) - _root_.PQSB.Lmax (D ℓ - 29))) ∧
+    ∀ ℓ, (∀ e, (accExact (D ℓ) (segwitScalar k.1 e)).card = legA (D ℓ)) ∧
       ∀ e e', e ≠ e' →
         Disjoint (accExact (D ℓ) (segwitScalar k.1 e)) (accExact (D ℓ) (segwitScalar k.1 e'))
 

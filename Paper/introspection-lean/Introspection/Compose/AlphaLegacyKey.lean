@@ -20,8 +20,8 @@ import Introspection.Compose.AlphaKey
     at `(sha1, k.2 e)` is `w` there, uniform and independent of the key, so `first20` of it
     equals the 20-byte `k.2 e` with probability `2^96 / 2^256 = 2^-160` (`prEvent_first20_le`).
     The union bound over the `K` list entries (`prEvent_exists_finset_le_card_mul`) and the
-    average over the candidates (`bigSecrets_length_ne`) conclude. The hypothesis `hm` is not
-    needed. -/
+    average over the candidates (`bigSecrets_length_ne`) conclude. No bound on `freeWidth` is
+    needed: a scalar secret is an opening, never 20 bytes, whatever `n` and `Lw`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
@@ -181,14 +181,13 @@ private theorem bigSecrets_length_ne {A : Type} {S K N Lw : ℕ} {n : Fin S → 
 
 /-- An alias fixed point of a list commitment has probability at most `K · 2^-160`. -/
 theorem legacy_alias_le {A : Type} (L : Script.Legacy) (N Lw : ℕ) (n : Fin L.S → ℕ)
-    [∀ j, NeZero (freeWidth Lw (n j))] (hm : ∀ j, 2 ^ 200 ≤ freeWidth Lw (n j))
+    [∀ j, NeZero (freeWidth Lw (n j))]
     (aux : ProbComp A) (cell : A → (j : Fin L.S) → Fin (n j)) (t : ℕ) (ht : 0 < t) :
     Pr{let H ← $ᵗ (Point → Answer); let k ← (legacyBase L N Lw n aux cell t ht).keygen H}[
       ∃ e : Fin (L.S + L.K), L.S ≤ (e : ℕ) ∧
         AliasOpen (legacyLen L.S L.K) (legacyAlias L.S L.K) H k.2 (e, 3)
           (walk (enc (legacyTag L.S L.K)) (dec (legacyTag L.S L.K)) H e 0 3 (k.1 e))] ≤
       (L.K : ℝ≥0∞) * (2 ^ 160)⁻¹ := by
-  have _ := hm -- not needed: a scalar secret is an opening, never 20 bytes, whatever `n` and `Lw`
   have h1 :
       Pr{let H ← $ᵗ (Point → Answer);
           let k ← (legacyBase L N Lw n aux cell t ht).keygen H}[AliasEv L.S L.K H k] =
@@ -204,7 +203,7 @@ theorem legacy_alias_le {A : Type} (L : Script.Legacy) (N Lw : ℕ) (n : Fin L.S
 
 /-- A key and an oracle without `LegacyKeyOk`: at most `legacyDelta + K · 2^-160`. -/
 theorem prob_not_legacyKeyOk_le {A : Type} (L : Script.Legacy) (N Lw : ℕ) (n : Fin L.S → ℕ)
-    [∀ j, NeZero (freeWidth Lw (n j))] (hm : ∀ j, 2 ^ 200 ≤ freeWidth Lw (n j))
+    [∀ j, NeZero (freeWidth Lw (n j))]
     (aux : ProbComp A) (cell : A → (j : Fin L.S) → Fin (n j)) (ht : 0 < 4 + L.tsum) :
     Pr{let H ← $ᵗ (Point → Answer);
         let k ← (legacyBase L N Lw n aux cell (4 + L.tsum) ht).keygen H}[¬ LegacyKeyOk L H k] ≤
@@ -217,8 +216,8 @@ theorem prob_not_legacyKeyOk_le {A : Type} (L : Script.Legacy) (N Lw : ℕ) (n :
     fun k hk h => ?_).trans ?_
   · by_contra hn
     simp only [not_or, not_not, not_exists, not_and] at hn
-    exact h ⟨hn.1, legacy_scalar_of_support L N Lw n hm aux cell _ ht H k hk, hn.2⟩
+    exact h ⟨hn.1, legacy_scalar_of_support L N Lw n aux cell _ ht H k hk, hn.2⟩
   · exact (Lemmas.prEvent_bind_le_add _ _ _ _ fun H => prEvent_or_le _ _ _).trans
-      (add_le_add le_rfl (legacy_alias_le L N Lw n hm aux cell _ ht))
+      (add_le_add le_rfl (legacy_alias_le L N Lw n aux cell _ ht))
 
 end Introspection.PQSB

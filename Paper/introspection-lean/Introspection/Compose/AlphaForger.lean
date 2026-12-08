@@ -47,16 +47,6 @@ open scoped ENNReal
 
 local notation "qS" => _root_.PQSB.secpQ
 
-/-- The scalar of an entry whose secret is the opening of one: it is that opening's. -/
-private theorem forger_scalarOf {b : Bytes} (hb : (scalarOf b).isSome = true) :
-    ∃ s, scalarOf b = some s ∧ 0 < s ∧ s < qS ∧ opening s = b := by
-  classical
-  unfold scalarOf at hb ⊢
-  by_cases hs : ∃ s, 0 < s ∧ s < qS ∧ opening s = b
-  · simp only [hs, ↓reduceDIte]
-    exact ⟨_, rfl, hs.choose_spec⟩
-  · simp [hs] at hb
-
 /-- A relation of the signer: its order is injective and its disclosure has at most `μ`
     arrangements. -/
 private theorem forger_rel {E c h μ : ℕ} {es : Fin h → Fin E} (hes : es ∈ segwitRel E c h μ) :
@@ -80,7 +70,7 @@ private theorem forger_getD {α : Type} (l : List α) (d : α) {i : ℕ} (hi : i
 
 /-- An accepted variant of a released PQSB-segwit signature is an arrangement of its
     disclosure at which every position passes the relaxed predicate. -/
-theorem segwit_forger_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+theorem segwit_forger_event {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
     (key : Bytes → Option Pt) {E : ℕ} (hE : 0 < E) (hE110 : E ≤ 110) (Lw : ℕ)
     [NeZero (freeWidth Lw E)] (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ)
@@ -91,7 +81,7 @@ theorem segwit_forger_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup
     (hr₀ : Script.poolRun c 0 (List.finRange E) (List.ofFn es₀) = some r)
     (w : Digests h) (g : Script.Stack)
     (hacc : ∃ (H' : Point → Answer) (cs : Bytes), Script.AcceptsWitness
-      ((segwitChecks hq C key h (Script.gatePc E c (List.ofFn D))).env H' w)
+      ((segwitChecks C key h (Script.gatePc E c (List.ofFn D))).env H' w)
       (Script.segwitLock k.2 pub (List.ofFn D) c) (g ++ [cs]))
     (hfol : ∀ i, Follows (enc segwitTag) (dec segwitTag) H
       (fun j => some (segwitSel hE h c (List.ofFn es₀) r.1 j,
@@ -104,9 +94,9 @@ theorem segwit_forger_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup
   classical
   obtain ⟨H', cs, hacc⟩ := hacc
   have hlenD : (List.ofFn D).length = h := List.length_ofFn
-  have hkey := segwitChecks_keyLen hq C key h (Script.gatePc E c (List.ofFn D)) w
+  have hkey := segwitChecks_keyLen C key h (Script.gatePc E c (List.ofFn D)) w
   obtain ⟨hlen, es, ts, pool, hes, hts, hnd, hpr, hop, hgate, -⟩ :=
-    Script.segwit_impl ((segwitChecks hq C key h (Script.gatePc E c (List.ofFn D))).env H' w)
+    Script.segwit_impl ((segwitChecks C key h (Script.gatePc E c (List.ofFn D))).env H' w)
       hkey k.2 hk.1 pub (List.ofFn D) (by omega) (by omega) (by omega)
       (lt_of_le_of_lt (show E + 3 * (List.ofFn D).length + 1 ≤ 441 by omega) (by norm_num))
       (g ++ [cs]) hacc
@@ -204,7 +194,7 @@ theorem segwit_forger_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup
       (segwitScalar k.1 (es.getD i ⟨0, hE⟩)) (digAt w i.succ) (digAt w i.castSucc)
       (zOf w i.succ) (zOf w i.castSucc) := by
     intro i
-    obtain ⟨s, hs, hs0, hsq, hso⟩ := forger_scalarOf (hk.2.1 (es.getD i ⟨0, hE⟩))
+    obtain ⟨s, hs, -, hsq, hso⟩ := scalarOf_spec (hk.2.1 (es.getD i ⟨0, hE⟩))
     have hseg : segwitScalar k.1 (es.getD i ⟨0, hE⟩) = (s : ZMod qS) := by
       unfold segwitScalar
       rw [hs]
@@ -215,7 +205,7 @@ theorem segwit_forger_event (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup
       rw [hget _ (by simp only [Script.grp]; omega), (hpos i).2, hso]
     rw [hσ] at hgi
     simp only [List.getElem_ofFn] at hgi
-    exact gate_relaxed hq C hr key _ H' w i (D i) s hs0 hsq _ _ _ hgi
+    exact gate_relaxed C hr key _ H' w i (D i) s hsq _ _ _ hgi
   have hof : List.ofFn (fun i : Fin h => es.getD i ⟨0, hE⟩) = es := by
     refine List.ext_getElem (by simp [hes']) fun i hi hi' => ?_
     rw [List.getElem_ofFn]
@@ -241,7 +231,7 @@ private theorem forger_arrNum_mono {A B h : ℕ} (D : Fin h → ℕ) (hAB : A �
 
 /-- **`α` of PQSB-segwit**: the forger's bound of Theorem 2 for the lock with ECDSA checks and
     the signer of Proposition 3, from `pqsb-lean`'s count of arrangements. -/
-theorem segwit_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+theorem segwit_forgerBound {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
     (hc : C.c = _root_.PQSB.secpP - qS) (key : Bytes → Option Pt) {E : ℕ} (hE : 0 < E)
     (hEb : E < 256 ^ 3) (hE110 : E ≤ 110) (Lw : ℕ) [NeZero (freeWidth Lw E)]
@@ -249,7 +239,7 @@ theorem segwit_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup 
     (hh : 0 < h) (hhc : h + c ≤ E) (μ : ℕ) (D : Fin h → ℕ) (hD : ∀ i, D i ≤ 59)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes) (pub : Bytes) :
-    (segwitConA hq C key hE hEb Lw aux N h c hch ht μ D gate pub).ForgerBound
+    (segwitConA C key hE hEb Lw aux N h c hch ht μ D gate pub).ForgerBound
       (segwitAlpha μ D) := by
   classical
   intro H k g₀ ⟨w₀, hw₀⟩
@@ -266,7 +256,7 @@ theorem segwit_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup 
     rw [← hg₀]
     exact segwitFill_read hE hEb hch (segwitOrd c h μ D)
       (fun k' => gate ((segwitBase Lw aux N (h + c) ht).pk k')) k w₀ _ _ hn₀
-  have hfull : (segwitConA hq C key hE hEb Lw aux N h c hch ht μ D gate pub).full g₀ =
+  have hfull : (segwitConA C key hE hEb Lw aux N h c hch ht μ D gate pub).full g₀ =
       fun j => some (segwitSel hE h c (List.ofFn es₀) r.1 j,
         (segwitBase Lw aux N (h + c) ht).sign H k j (segwitSel hE h c (List.ofFn es₀) r.1 j)) := by
     funext j
@@ -274,12 +264,12 @@ theorem segwit_forgerBound (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup 
     rw [hread]
   have hpicks : _root_.PQSB.picks E c (List.ofFn es₀) = some r.1 := by
     simp only [_root_.PQSB.picks, ← poolRun_eq_pqsb, hr₀, Option.map_some]
-  have hbound := prob_pinned_le hq C hr hc (p := c) D hD (segwitScalar k.1)
+  have hbound := prob_pinned_le C hr hc (p := c) D hD (segwitScalar k.1)
     (Finset.univ.image es₀) r.1.toFinset
   refine (prEvent_mono _ _ _ ?_).trans (hbound.trans ?_)
   · rintro w ⟨g, hchk, -, hmall⟩
     obtain ⟨H', cs, hcs⟩ := @of_decide_eq_true _ (Classical.propDecidable _) hchk
-    refine segwit_forger_event hq C hr key hE hE110 Lw aux N h c ht hh hch hhc μ D pub H k hk
+    refine segwit_forger_event C hr key hE hE110 Lw aux N h c ht hh hch hhc μ D pub H k hk
       es₀ hes₀ r hr₀ w g ⟨H', cs, hcs⟩ fun i => ?_
     have hi := hmall.2 i
     rw [hfull] at hi

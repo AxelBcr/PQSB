@@ -66,7 +66,7 @@ theorem segwitSearch_sign {E : ℕ} (hE : 0 < E) (hEb : E < 256 ^ 3) (Lw : ℕ)
 
 /-- Construction 2 on PQSB-segwit with the ECDSA checks of `segwitChecks` (gates from
     `gatePc`, exact lengths `D`), the signer `segwitSearch` and `ext = segwitExtAll`. -/
-noncomputable abbrev segwitConA (hq : Fact (Nat.Prime _root_.PQSB.secpQ)) {Pt : Type}
+noncomputable abbrev segwitConA {Pt : Type}
     [AddCommGroup Pt] [Module (ZMod _root_.PQSB.secpQ) Pt]
     (C : _root_.PQSB.CurveData _root_.PQSB.secpQ Pt) (key : Bytes → Option Pt) {E : ℕ}
     (hE : 0 < E) (hEb : E < 256 ^ 3) (Lw : ℕ) [NeZero (freeWidth Lw E)]
@@ -74,7 +74,7 @@ noncomputable abbrev segwitConA (hq : Fact (Nat.Prime _root_.PQSB.secpQ)) {Pt : 
     (D : Fin h → ℕ)
     (gate : (Fin E → Bytes) → Digests h → (Fin (h + c) → Sel E) → (Fin (h + c) → Bytes) → ℕ →
       Bytes × Bytes × Bytes) (pub : Bytes) :=
-  segwitCon Lw aux N h c ht (segwitChecks hq C key h (Script.gatePc E c (List.ofFn D))) pub
+  segwitCon Lw aux N h c ht (segwitChecks C key h (Script.gatePc E c (List.ofFn D))) pub
     (List.ofFn D) (segwitSearch hE Lw aux N h c ht μ D gate) (segwitExtAll hE h c)
     (segwitSearch_sign hE hEb Lw aux N h c hch ht μ D gate)
 

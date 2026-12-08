@@ -63,20 +63,20 @@ section ecdsa
 variable {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
 
 /-- The signature checks of a PQSB-legacy spend with the digests `w`. -/
-noncomputable def legacyChecks (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+noncomputable def legacyChecks (C : _root_.PQSB.CurveData qS Pt)
     (key : Bytes → Option Pt) (L : Script.Legacy) (J : Fin L.K → Bytes) :
     Checks (LegacyDigests L.K) where
   sigOk w pc sig pub :=
-    @decide (EcdsaOk hq C key (legDig w (legacySeg L pc) ∅) sig pub) (Classical.propDecidable _)
+    @decide (EcdsaOk C key (legDig w (legacySeg L pc) ∅) sig pub) (Classical.propDecidable _)
   msOk w pc sigs keys :=
     @decide (sigs.length = keys.length ∧ ∀ (i : ℕ) (hs : i < sigs.length) (hk : i < keys.length),
-      EcdsaOk hq C key (legDig w (legacySeg L pc) (dummiesIn J sigs)) sigs[i] keys[i])
+      EcdsaOk C key (legDig w (legacySeg L pc) (dummiesIn J sigs)) sigs[i] keys[i])
       (Classical.propDecidable _)
 
 /-- The checks obey Core's encoding rules. -/
-theorem legacyChecks_coreSig (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+theorem legacyChecks_coreSig (C : _root_.PQSB.CurveData qS Pt)
     (key : Bytes → Option Pt) (L : Script.Legacy) (J : Fin L.K → Bytes) (H : Point → Answer)
-    (w : LegacyDigests L.K) : Script.Impl.CoreSig ((legacyChecks hq C key L J).env H w) where
+    (w : LegacyDigests L.K) : Script.Impl.CoreSig ((legacyChecks C key L J).env H w) where
   sig pc sig pub hs := by
     have h := @of_decide_eq_true _ (Classical.propDecidable _) hs
     exact ⟨h.1, h.2.1⟩
@@ -153,22 +153,6 @@ theorem mem_vecs {a b x : ℕ} : x ∈ L.vecs a b ↔ L.off a ≤ x ∧ x < L.of
   · rintro ⟨h1, h2⟩
     exact ⟨x - L.off a, by omega, by omega⟩
 
-/-- The first scalar entry of the vectors does not decrease with the vector. -/
-theorem off_mono {a b : ℕ} (h : a ≤ b) : L.off a ≤ L.off b := by
-  induction b, h using Nat.le_induction with
-  | base => exact le_rfl
-  | succ b _ ih => rw [Script.Legacy.off_succ]; omega
-
 end vectors
-
-/-- The scalar of an entry whose secret is the opening of one: it is that opening's. -/
-theorem scalarOf_spec {b : Bytes} (hb : (scalarOf b).isSome = true) :
-    ∃ s, scalarOf b = some s ∧ 0 < s ∧ s < qS ∧ opening s = b := by
-  classical
-  unfold scalarOf at hb ⊢
-  by_cases hs : ∃ s, 0 < s ∧ s < qS ∧ opening s = b
-  · simp only [hs, ↓reduceDIte]
-    exact ⟨_, rfl, hs.choose_spec⟩
-  · simp [hs] at hb
 
 end Introspection.PQSB

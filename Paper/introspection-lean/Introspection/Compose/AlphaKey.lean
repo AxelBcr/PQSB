@@ -26,8 +26,8 @@ import Introspection.Compose.AlphaBasic
     `legacy_scalar_of_support`: the same for `Redraw.deployedA`'s keygen, which returns draws
     of `legacyF Lw n cell` (`mem_support_bind_iff` through `bigSecrets` and `deployedKey`,
     which only picks among the draws); a scalar entry's secret is `opening (lo + c · width +
-    o)` (`Sampling.lean`), with `0 < s < q` from `scalar_facts`. Its hypothesis `hm` is not
-    used: an offset `o : Fin (freeWidth ..)` already has `o < freeWidth ..`. -/
+    o)` (`Sampling.lean`), with `0 < s < q` from `scalar_facts`. No bound on `freeWidth` is
+    needed: an offset `o : Fin (freeWidth ..)` already has `o < freeWidth ..`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 
@@ -188,12 +188,11 @@ theorem segwitKeyOk_of_support {E : ℕ} (Lw : ℕ) [NeZero (freeWidth Lw E)]
 
 /-- The scalar secrets of the PQSB-legacy builder are openings of scalars. -/
 theorem legacy_scalar_of_support {A : Type} (L : Script.Legacy) (N Lw : ℕ) (n : Fin L.S → ℕ)
-    [∀ j, NeZero (freeWidth Lw (n j))] (hm : ∀ j, 2 ^ 200 ≤ freeWidth Lw (n j))
+    [∀ j, NeZero (freeWidth Lw (n j))]
     (aux : ProbComp A) (cell : A → (j : Fin L.S) → Fin (n j)) (t : ℕ) (ht : 0 < t)
     (H : Point → Answer) :
     ∀ k ∈ support ((legacyBase L N Lw n aux cell t ht).keygen H),
       ∀ e : Fin (L.S + L.K), (e : ℕ) < L.S → (scalarOf (k.1 e)).isSome := by
-  have _ := hm -- not needed: an offset `o : Fin (freeWidth ..)` already has `o < freeWidth ..`
   intro k hk e he
   have hk1 : k ∈ support (Redraw.bigSecrets (T := N) aux (legacyF Lw n cell) >>= fun x =>
       pure (Redraw.deployedKey (legacyLen L.S L.K) (enc (legacyTag L.S L.K))

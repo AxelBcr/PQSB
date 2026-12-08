@@ -73,7 +73,7 @@ private theorem digAt_mergeDig_ne {h : ℕ} (z z' : Fin (h + 1) → Fin (2 ^ 256
   simp [digAt, mergeDig_ne _ _ _ hv]
 
 /-- `RelaxedAccepts` reads its fixed digests `y0, y1` only off the byte `v = 1`. -/
-private theorem relaxed_congr (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+private theorem relaxed_congr {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (D : ℕ) (s : ZMod qS)
     {y0 y1 y0' y1' : Fin 256 → ZMod qS} (h0 : ∀ v, v ≠ 1 → y0 v = y0' v)
     (h1 : ∀ v, v ≠ 1 → y1 v = y1' v) (z0 z1 : ZMod qS) :
@@ -88,7 +88,7 @@ private theorem relaxed_congr (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGro
   simp only [_root_.PQSB.RelaxedAccepts, e y0 y0' h0, e y1 y1' h1]
 
 /-- The event of `prob_pinned_le` at the digests `w`. -/
-private def PinEv (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
+private def PinEv {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
     (C : _root_.PQSB.CurveData qS Pt) (N p h : ℕ) (D : Fin h → ℕ) (s : Fin N → ZMod qS)
     (G Tg : Finset (Fin N)) (w : Digests h) : Prop :=
   ∃ f : Fin h → Fin N, _root_.PQSB.IsArrangement N p G Tg f ∧
@@ -146,12 +146,12 @@ private theorem count_le {h : ℕ} (S : Finset (Fin (h + 1) → ZMod qS)) :
     exact Fin.ext h3
 
 /-- The bound for fixed values `u` of the digests of the bytes other than `SIGHASH_ALL`. -/
-private theorem inner_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+private theorem inner_le {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
     (hc : C.c = _root_.PQSB.secpP - qS) {N p h : ℕ} (D : Fin h → ℕ) (hD : ∀ i, D i ≤ 59)
     (s : Fin N → ZMod qS) (G Tg : Finset (Fin N))
     (u : Fin (h + 1) → {v : Fin 256 // v ≠ 1} → Fin (2 ^ 256)) :
-    Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[PinEv hq C N p h D s G Tg (mergeDig z u)] ≤
+    Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[PinEv C N p h D s G Tg (mergeDig z u)] ≤
       (_root_.PQSB.arrNum (_root_.PQSB.arrangementCount N p h G Tg) D : ℝ≥0∞) /
         (qS : ℝ≥0∞) ^ (h + 1) + ((h + 1 : ℕ) : ℝ≥0∞) * modBias := by
   classical
@@ -166,13 +166,13 @@ private theorem inner_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt
     refine ⟨_, fun zz => ?_, hSc⟩
     rw [Finset.mem_filter]
     exact and_iff_right (Finset.mem_univ _)
-  have hev : ∀ z, PinEv hq C N p h D s G Tg (mergeDig z u) ↔
+  have hev : ∀ z, PinEv C N p h D s G Tg (mergeDig z u) ↔
       (fun j => ((z j : ℕ) : ZMod qS)) ∈ S := by
     intro z
     rw [hmem]
     refine exists_congr fun f => and_congr_right fun _ => forall_congr' fun i => ?_
     rw [zOf_mergeDig, zOf_mergeDig]
-    exact relaxed_congr hq C (D i) (s (f i)) (fun v hv => digAt_mergeDig_ne z _ u _ hv)
+    exact relaxed_congr C (D i) (s (f i)) (fun v hv => digAt_mergeDig_ne z _ u _ hv)
       (fun v hv => digAt_mergeDig_ne z _ u _ hv) _ _
   have hbad : Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[
       ∃ j ∈ (Finset.univ : Finset (Fin (h + 1))), qS ≤ (z j : ℕ)] ≤
@@ -183,7 +183,7 @@ private theorem inner_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt
   have hq2 : (qS : ℝ≥0∞) ^ (h + 1) ≤ (2 ^ 256 : ℝ≥0∞) ^ (h + 1) := by
     gcongr
     exact_mod_cast _root_.PQSB.secpQ_range.2.le
-  calc Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[PinEv hq C N p h D s G Tg (mergeDig z u)]
+  calc Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[PinEv C N p h D s G Tg (mergeDig z u)]
       ≤ Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[
           (∃ j ∈ (Finset.univ : Finset (Fin (h + 1))), qS ≤ (z j : ℕ)) ∨
             ((∀ j, (z j : ℕ) < qS) ∧ (fun j => ((z j : ℕ) : ZMod qS)) ∈ S)] := by
@@ -200,7 +200,7 @@ private theorem inner_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt
         exact add_le_add_left (ENNReal.div_le_div (by exact_mod_cast hcard) hq2) _
 
 /-- The forgery bound of the pinned lock for uniform digests. -/
-theorem prob_pinned_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+theorem prob_pinned_le {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
     (hc : C.c = _root_.PQSB.secpP - qS) {N p h : ℕ} (D : Fin h → ℕ) (hD : ∀ i, D i ≤ 59)
     (s : Fin N → ZMod qS) (G Tg : Finset (Fin N)) :
@@ -210,17 +210,17 @@ theorem prob_pinned_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
       (_root_.PQSB.arrNum (_root_.PQSB.arrangementCount N p h G Tg) D : ℝ≥0∞) /
         (qS : ℝ≥0∞) ^ (h + 1) + ((h + 1 : ℕ) : ℝ≥0∞) * modBias := by
   have key := SampleableType.prEvent_uniformSample_equiv (splitDig h)
-    (fun y => PinEv hq C N p h D s G Tg (mergeDig y.1 y.2))
-  have hx : Pr{let w ← $ᵗ (Digests h)}[PinEv hq C N p h D s G Tg w] =
+    (fun y => PinEv C N p h D s G Tg (mergeDig y.1 y.2))
+  have hx : Pr{let w ← $ᵗ (Digests h)}[PinEv C N p h D s G Tg w] =
       Pr{let y ← $ᵗ ((Fin (h + 1) → Fin (2 ^ 256)) ×
         (Fin (h + 1) → {v : Fin 256 // v ≠ 1} → Fin (2 ^ 256)))}[
-        PinEv hq C N p h D s G Tg (mergeDig y.1 y.2)] := by
+        PinEv C N p h D s G Tg (mergeDig y.1 y.2)] := by
     rw [← key]
     refine prEvent_congr _ _ _ fun w => ?_
-    show PinEv hq C N p h D s G Tg w ↔
-      PinEv hq C N p h D s G Tg (mergeDig (fun j => w j 1) (fun j v => w j v.1))
+    show PinEv C N p h D s G Tg w ↔
+      PinEv C N p h D s G Tg (mergeDig (fun j => w j 1) (fun j v => w j v.1))
     rw [mergeDig_split]
   exact hx.le.trans (SampleableType.prEvent_uniformSample_prod_le_of_forall_snd _
-    fun u => inner_le hq C hr hc D hD s G Tg u)
+    fun u => inner_le C hr hc D hD s G Tg u)
 
 end Introspection.PQSB

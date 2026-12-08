@@ -53,3 +53,7 @@ import Introspection.PQSB.FavillaKeyMultiPerVault
 import Introspection.Compose.FavillaAbort
 import Introspection.Compose.Real
 import Introspection.PQSB.Secp256k1Prime
+import Introspection.Compose.AlphaSegwit
+import Introspection.Compose.AlphaLegacy
+import Introspection.Compose.Gamma
+import Introspection.Compose.GammaKey

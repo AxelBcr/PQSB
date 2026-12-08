@@ -24,7 +24,11 @@ import Introspection.Compose.Basic
     on the number of components, every request is new and allowed, and the answered requests
     end as `c.full (fill p w n s)` (`hfill`) or `c.full (g0 s)` (`hg0`). `dominates`
     (`prEvent_uniformSample_cond`): both sides count over `W`; `Pr[w ∈ S] · Pr[w' ∈ S ∩ E' |
-    w' uniform on S] = Pr[w ∈ S ∩ E']`. -/
+    w' uniform on S] = Pr[w ∈ S ∩ E']`.
+
+    The trees that request a list of components in order and keep the answers
+    (`SimTree.requestList`, `lookupSel`) have the same lemmas: `requestList_within`,
+    `run_requestList` (induction on the list, as `run_requestAll`), `lookupSel_eq`. -/
 namespace Introspection.Script
 open OracleComp OracleSpec Malleable
 open scoped ENNReal
@@ -81,7 +85,68 @@ theorem run_requestAll (sch : Scheme X V K P N S t) (H : X → V) (k : K)
     · rw [hrest i (by rintro ⟨j, hj⟩; exact hi ⟨j.succ, hj⟩),
         Function.update_of_ne fun h => hi ⟨0, h.symm⟩]
 
+/-- Request, in order, the components `cs` with the selections `n`, appending the pairs
+    (selection, answer) to `acc`, then continue with `f` of the pairs. -/
+def requestList (n : Fin t → N) :
+    List (Fin t) → List (N × S) → (List (N × S) → SimTree X V N S t α) → SimTree X V N S t α
+  | [], acc, f => f acc
+  | c :: cs, acc, f => .request c (n c) fun s => requestList n cs (acc ++ [(n c, s)]) f
+
+/-- `requestList` makes no query to `H`, whatever it does next. -/
+theorem requestList_within (n : Fin t → N) (q : ℕ) :
+    ∀ (cs : List (Fin t)) (acc : List (N × S)) (f : List (N × S) → SimTree X V N S t α),
+      (∀ acc', (f acc').Within q) → (requestList n cs acc f).Within q
+  | [], acc, _, hf => hf acc
+  | _ :: cs, _, f, hf => .request _ _ _ _ fun _ => requestList_within n q cs _ f hf
+
+/-- When every request is allowed and the components `cs` are new, `requestList` appends the
+    honest answers to `acc`, continues with `f` of them, and has answered these components. -/
+theorem run_requestList (sch : Scheme X V K P N S t) (H : X → V) (k : K)
+    (hallowed : ∀ τ i n, sch.allowed τ i n = true) (n : Fin t → N) :
+    ∀ (cs : List (Fin t)) (acc : List (N × S)) (f : List (N × S) → SimTree X V N S t α)
+      (τ : Requests N S t), cs.Nodup → (∀ c ∈ cs, τ c = none) →
+      (requestList n cs acc f).run sch H k τ =
+        (f (acc ++ cs.map fun c => (n c, sch.sign H k c (n c)))).run sch H k
+          fun i => if i ∈ cs then some (n i, sch.sign H k i (n i)) else τ i
+  | [], acc, f, τ, _, _ => by simp [requestList]
+  | c :: cs, acc, f, τ, hnd, hτ => by
+    have hc : c ∉ cs := (List.nodup_cons.mp hnd).1
+    have ih := run_requestList sch H k hallowed n cs (acc ++ [(n c, sch.sign H k c (n c))]) f
+      (Function.update τ c (some (n c, sch.sign H k c (n c)))) (List.nodup_cons.mp hnd).2
+      fun c' hc' => by
+        have hne : c' ≠ c := fun h => hc (h ▸ hc')
+        rw [Function.update_of_ne hne]
+        exact hτ c' (List.mem_cons_of_mem _ hc')
+    simp only [requestList, run, hτ c List.mem_cons_self, Option.isNone_none, hallowed,
+      Bool.and_self, ↓reduceIte]
+    rw [ih]
+    refine congrArg₂ (fun a F => (f a).run sch H k F) (by simp) (funext fun i => ?_)
+    by_cases hic : i = c
+    · subst hic
+      simp [hc]
+    · simp [hic]
+
 end SimTree
+
+/-- The answer collected for the selection `x`, `d` if there is none. -/
+def lookupSel [DecidableEq N] (acc : List (N × S)) (x : N) (d : S) : S :=
+  ((acc.find? fun p => decide (p.1 = x)).map Prod.snd).getD d
+
+/-- The answer found for `x` is `s` when `x` was answered and every answer to `x` is `s`. -/
+theorem lookupSel_eq [DecidableEq N] (acc : List (N × S)) (x : N) (d s : S)
+    (hs : ∀ q ∈ acc, q.1 = x → q.2 = s) (hx : x ∈ acc.map Prod.fst) :
+    lookupSel acc x d = s := by
+  obtain ⟨q, hq, hqx⟩ := List.mem_map.mp hx
+  obtain ⟨r, hr⟩ : ∃ r, acc.find? (fun p => decide (p.1 = x)) = some r := by
+    cases h : acc.find? (fun p => decide (p.1 = x)) with
+    | some r => exact ⟨r, rfl⟩
+    | none =>
+      have := List.find?_eq_none.mp h q hq
+      simp [hqx] at this
+  have hmem := List.mem_of_find?_eq_some hr
+  have hdec := List.find?_some hr
+  simp only [lookupSel, hr, Option.map_some, Option.getD_some]
+  exact hs r hmem (of_decide_eq_true hdec)
 
 /-- A uniform sample conditioned on `A`: when `F` implies `A`, the probability of `F` is the
     probability of `A` times the probability of `F` for a uniform sample of `A`. -/

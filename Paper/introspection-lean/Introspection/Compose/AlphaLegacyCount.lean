@@ -29,7 +29,7 @@ import Introspection.Compose.AlphaLegacyBasic
     `decide +kernel` with the bias:
     `((accNum 56 * 2^256 + 2 * (2^256 - q) * q^2) ^ 4) ^ 1000 * 2^123999 <
     ((q^2 * 2^256) ^ 4) ^ 1000`. `slot_eq` writes a slot over the common denominator
-    `q^2 * 2^256`, and `alpha_pow_le` takes the `1000`-th root in `ℝ≥0∞`. -/
+    `q^2 * 2^256`, and `cert_root_le` takes the `1000`-th root in `ℝ≥0∞`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -94,7 +94,7 @@ private theorem prEvent_slots_le {Addr T : Type} [Fintype Addr] [DecidableEq Add
 
 /-- `RelaxedAccepts` reads the digests of the other hash types only off `v = 1`. -/
 private theorem relaxed_congr {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
-    (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt) (D : ℕ) (s : ZMod qS)
+    (C : _root_.PQSB.CurveData qS Pt) (D : ℕ) (s : ZMod qS)
     {y0 y0' y1 y1' : Fin 256 → ZMod qS} (h0 : ∀ j, j ≠ 1 → y0 j = y0' j)
     (h1 : ∀ j, j ≠ 1 → y1 j = y1' j) (z0 z1 : ZMod qS) :
     _root_.PQSB.RelaxedAccepts C D s y0 y1 z0 z1 ↔
@@ -136,7 +136,7 @@ open scoped Classical in
     accepted pairs modulo `q` (`A`, the bound of `lemma1_secp`), and the pairs with a digest of
     at least `q`. -/
 private theorem pair_card {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
-    (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt) (N : ℕ) (hN : qS ≤ N) (D : ℕ)
+    (C : _root_.PQSB.CurveData qS Pt) (N : ℕ) (hN : qS ≤ N) (D : ℕ)
     (s : ZMod qS) (y0 y1 : Fin 256 → ZMod qS) (A : ℕ)
     (hS : (Finset.univ.filter fun x : ZMod qS × ZMod qS =>
       _root_.PQSB.RelaxedAccepts C D s y0 y1 x.1 x.2).card ≤ A) :
@@ -207,7 +207,7 @@ private theorem pair_card {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
 
 /-- The relaxed predicate at two uniform 256-bit digests reduced modulo `q`. -/
 private theorem pair_bound {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
-    (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+    (C : _root_.PQSB.CurveData qS Pt)
     (hr : C.r.val = _root_.PQSB.secpR) (hc : C.c = _root_.PQSB.secpP - qS) (D : ℕ) (s : ZMod qS)
     (y0 y1 : Fin 256 → ZMod qS) :
     Pr{let z ← $ᵗ (Fin (2 ^ 256) × Fin (2 ^ 256))}[_root_.PQSB.RelaxedAccepts C D s y0 y1
@@ -218,7 +218,7 @@ private theorem pair_bound {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
   have hNt : (2 : ℝ≥0∞) ^ 256 ≠ ⊤ := ENNReal.pow_ne_top ENNReal.ofNat_ne_top
   have hqN : (qS : ℝ≥0∞) ≤ 2 ^ 256 := by exact_mod_cast _root_.PQSB.secpQ_range.2.le
   have hsq : (qS : ℝ≥0∞) ^ 2 ≤ 2 ^ 256 * 2 ^ 256 := by rw [sq]; exact mul_le_mul' hqN hqN
-  have hcnt := pair_card hq C (2 ^ 256) _root_.PQSB.secpQ_range.2.le D s y0 y1 _
+  have hcnt := pair_card C (2 ^ 256) _root_.PQSB.secpQ_range.2.le D s y0 y1 _
     (_root_.PQSB.lemma1_secp C hr hc D s y0 y1)
   rw [SampleableType.prEvent_uniformSample, Fintype.card_prod, Fintype.card_fin]
   calc _ ≤ ((_root_.PQSB.accNum D + 2 * (2 ^ 256 - qS) * 2 ^ 256 : ℕ) : ℝ≥0∞) /
@@ -231,7 +231,7 @@ private theorem pair_bound {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
 
 /-- One slot of PQSB-legacy at two uniform tables of 256-bit digests. -/
 private theorem slot_bound {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
-    (hq : Fact (Nat.Prime qS)) (C : _root_.PQSB.CurveData qS Pt)
+    (C : _root_.PQSB.CurveData qS Pt)
     (hr : C.r.val = _root_.PQSB.secpR) (hc : C.c = _root_.PQSB.secpP - qS) (D : ℕ) (s : ZMod qS) :
     Pr{let z ← $ᵗ ((Fin 256 → Fin (2 ^ 256)) × (Fin 256 → Fin (2 ^ 256)))}[
       _root_.PQSB.RelaxedAccepts C D s (fun j => ((z.1 j : ℕ) : ZMod qS))
@@ -248,18 +248,18 @@ private theorem slot_bound {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
       (fun j => if h : j = 1 then 0 else ((y.1 ⟨j, h⟩ : ℕ) : ZMod qS))
       (fun j => if h : j = 1 then 0 else ((y.2 ⟨j, h⟩ : ℕ) : ZMod qS))
       ((x.1 : ℕ) : ZMod qS) ((x.2 : ℕ) : ZMod qS)) fun x hx => ?_)
-    (pair_bound hq C hr hc D s _ _)
+    (pair_bound C hr hc D s _ _)
   have e1 : (digestJoin (Fin (2 ^ 256)) (x, y)).1 1 = x.1 := by simp [digestJoin]
   have e2 : (digestJoin (Fin (2 ^ 256)) (x, y)).2 1 = x.2 := by simp [digestJoin]
   rw [e1, e2] at hx
-  refine (relaxed_congr hq C D s ?_ ?_ _ _).mp hx
+  refine (relaxed_congr C D s ?_ ?_ _ _).mp hx
   · intro j hj
     simp [digestJoin, hj]
   · intro j hj
     simp [digestJoin, hj]
 
 /-- The four slots of PQSB-legacy at eight distinct script codes. -/
-theorem prob_fixed_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
+theorem prob_fixed_le {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
     (hc : C.c = _root_.PQSB.secpP - qS) {K : ℕ} (D : Fin 4 → ℕ) (s : Fin 4 → ZMod qS)
     (a0 a1 : Fin 4 → Fin 5 × Finset (Fin K)) (hinj : Function.Injective (Sum.elim a0 a1)) :
@@ -278,33 +278,32 @@ theorem prob_fixed_le (hq : Fact (Nat.Prime qS)) {Pt : Type} [AddCommGroup Pt]
     (fun i u v => _root_.PQSB.RelaxedAccepts C (D i) (s i) (fun j => ((u j : ℕ) : ZMod qS))
       (fun j => ((v j : ℕ) : ZMod qS)) ((u 1 : ℕ) : ZMod qS) ((v 1 : ℕ) : ZMod qS))
     (fun i => (_root_.PQSB.accNum (D i) : ℝ≥0∞) / (qS : ℝ≥0∞) ^ 2 + 2 * modBias)
-    (fun i => slot_bound hq C hr hc (D i) (s i))
+    (fun i => slot_bound C hr hc (D i) (s i))
   exact hs
 
 /-! ## The 124-bit target -/
 
-/-- The root of the certificate: `(A / B)^4 ≤ 2^-123.999` from `(A^4)^1000 * 2^123999 <
-    (B^4)^1000`. -/
-private theorem alpha_pow_le (A B : ℕ) (h : (A ^ 4) ^ 1000 * 2 ^ 123999 < (B ^ 4) ^ 1000) :
-    ((A : ℝ≥0∞) / (B : ℝ≥0∞)) ^ 4 ≤ (2 : ℝ≥0∞) ^ (-(123999 / 1000 : ℝ)) := by
-  have h2t : (2 : ℝ≥0∞) ^ 123999 ≠ ⊤ := ENNReal.pow_ne_top ENNReal.ofNat_ne_top
-  have h2z : (2 : ℝ≥0∞) ^ 123999 ≠ 0 := pow_ne_zero _ two_ne_zero
-  have hE : ((A : ℝ≥0∞) ^ 4) ^ 1000 * 2 ^ 123999 ≤ ((B : ℝ≥0∞) ^ 4) ^ 1000 := by
+/-- The root of a certificate: `A / B ≤ 2^-(k/1000)` from `A^1000 * 2^k < B^1000`. -/
+theorem cert_root_le (A B k : ℕ) (h : A ^ 1000 * 2 ^ k < B ^ 1000) :
+    (A : ℝ≥0∞) / (B : ℝ≥0∞) ≤ (2 : ℝ≥0∞) ^ (-((k : ℝ) / 1000)) := by
+  have h2t : (2 : ℝ≥0∞) ^ k ≠ ⊤ := ENNReal.pow_ne_top ENNReal.ofNat_ne_top
+  have h2z : (2 : ℝ≥0∞) ^ k ≠ 0 := pow_ne_zero _ two_ne_zero
+  have hE : (A : ℝ≥0∞) ^ 1000 * 2 ^ k ≤ (B : ℝ≥0∞) ^ 1000 := by
     exact_mod_cast h.le
   refine (ENNReal.rpow_le_rpow_iff (z := (1000 : ℝ)) (by norm_num)).mp ?_
-  rw [← ENNReal.rpow_mul, show (-(123999 / 1000 : ℝ)) * 1000 = -((123999 : ℕ) : ℝ) by norm_num,
+  rw [← ENNReal.rpow_mul, show -((k : ℝ) / 1000) * 1000 = -((k : ℕ) : ℝ) by ring,
     ENNReal.rpow_neg, ENNReal.rpow_natCast,
     show (1000 : ℝ) = ((1000 : ℕ) : ℝ) by norm_num, ENNReal.rpow_natCast,
-    div_eq_mul_inv, mul_pow, ← ENNReal.inv_pow, mul_pow, ← ENNReal.inv_pow, ← div_eq_mul_inv]
+    div_eq_mul_inv, mul_pow, ← ENNReal.inv_pow, ← div_eq_mul_inv]
   refine ENNReal.div_le_of_le_mul ?_
-  calc ((A : ℝ≥0∞) ^ 4) ^ 1000
-      = ((A : ℝ≥0∞) ^ 4) ^ 1000 * 2 ^ 123999 * ((2 : ℝ≥0∞) ^ 123999)⁻¹ := by
+  calc (A : ℝ≥0∞) ^ 1000
+      = (A : ℝ≥0∞) ^ 1000 * 2 ^ k * ((2 : ℝ≥0∞) ^ k)⁻¹ := by
         rw [mul_assoc, ENNReal.mul_inv_cancel h2z h2t, mul_one]
-    _ ≤ ((B : ℝ≥0∞) ^ 4) ^ 1000 * ((2 : ℝ≥0∞) ^ 123999)⁻¹ := mul_le_mul_left hE _
-    _ = ((2 : ℝ≥0∞) ^ 123999)⁻¹ * ((B : ℝ≥0∞) ^ 4) ^ 1000 := mul_comm _ _
+    _ ≤ (B : ℝ≥0∞) ^ 1000 * ((2 : ℝ≥0∞) ^ k)⁻¹ := mul_le_mul_left hE _
+    _ = ((2 : ℝ≥0∞) ^ k)⁻¹ * (B : ℝ≥0∞) ^ 1000 := mul_comm _ _
 
 /-- One slot's bound over the common denominator `q^2 * 2^256`. -/
-private theorem slot_eq (a : ℕ) :
+theorem slot_eq (a : ℕ) :
     (a : ℝ≥0∞) / (qS : ℝ≥0∞) ^ 2 + 2 * modBias =
       ((a * 2 ^ 256 + 2 * (2 ^ 256 - qS) * qS ^ 2 : ℕ) : ℝ≥0∞) /
         ((qS ^ 2 * 2 ^ 256 : ℕ) : ℝ≥0∞) := by
@@ -332,7 +331,9 @@ theorem legacy_alpha_124 (L : Script.Legacy) (hD : L.D = ![56, 56, 56, 56]) :
     unfold legacyAlpha
     have : ∀ i, L.D i = 56 := fun i => by rw [hD]; fin_cases i <;> rfl
     simp only [this, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
-  rw [hprod, slot_eq]
-  exact alpha_pow_le _ _ cert124
+  have hp : ∀ X Y : ℝ≥0∞, (X / Y) ^ 4 = X ^ 4 / Y ^ 4 := fun X Y => by
+    rw [div_eq_mul_inv, div_eq_mul_inv, mul_pow, ENNReal.inv_pow]
+  rw [hprod, slot_eq, hp, ← Nat.cast_pow, ← Nat.cast_pow]
+  exact (cert_root_le _ _ _ cert124).trans_eq (by norm_num)
 
 end Introspection.PQSB

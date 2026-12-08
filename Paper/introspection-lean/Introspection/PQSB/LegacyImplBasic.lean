@@ -276,6 +276,26 @@ def Xof (p : Fin (L.S + L.K) → Bytes) (J : Fin L.K → Bytes) (u sc : List ℕ
 /-- The scalar entries of vectors `a` to `b - 1`, in the order of the stack. -/
 def vecs (a b : ℕ) : List ℕ := (List.range (L.off b - L.off a)).map (L.off a + ·)
 
+/-- The first scalar entry of the vectors does not decrease with the vector. -/
+theorem off_mono {a b : ℕ} (h : a ≤ b) : L.off a ≤ L.off b := by
+  induction b, h using Nat.le_induction with
+  | base => exact le_rfl
+  | succ b _ ih => rw [off_succ]; omega
+
+/-- The entries of vectors `a` to `b - 1` and then `b` to `c - 1` are those of `a` to `c - 1`. -/
+theorem vecs_append {a b c : ℕ} (hab : L.off a ≤ L.off b) (hbc : L.off b ≤ L.off c) :
+    L.vecs a b ++ L.vecs b c = L.vecs a c := by
+  unfold vecs
+  rw [show L.off c - L.off a = (L.off b - L.off a) + (L.off c - L.off b) by omega,
+    List.range_add, List.map_append, List.map_map]
+  congr 1
+  refine List.map_congr_left fun k _ => ?_
+  simp only [Function.comp_apply]
+  omega
+
+theorem length_vecs (a b : ℕ) : (L.vecs a b).length = L.off b - L.off a := by
+  simp [vecs]
+
 /-- The items that the lock pushes after slot 0, top first. -/
 def pushItems (p : Fin (L.S + L.K) → Bytes) (J : Fin L.K → Bytes) : Stack :=
   (region L.K [] (L.vecs 1 4)).map (L.val p J)

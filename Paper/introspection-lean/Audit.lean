@@ -259,3 +259,39 @@ import Introspection
 #print axioms Introspection.PQSB.fact_prime_secpQ
 #check @Introspection.PQSB.secp256k1_field_prime
 #print axioms Introspection.PQSB.secp256k1_field_prime
+#check @Introspection.PQSB.segwit_lock_in_flight_ecdsa
+#print axioms Introspection.PQSB.segwit_lock_in_flight_ecdsa
+#check @Introspection.PQSB.segwit_lock_in_flight_88
+#print axioms Introspection.PQSB.segwit_lock_in_flight_88
+#check @Introspection.PQSB.legacy_lock_in_flight_ecdsa
+#print axioms Introspection.PQSB.legacy_lock_in_flight_ecdsa
+#check @Introspection.PQSB.segwitKeyOk_of_support
+#print axioms Introspection.PQSB.segwitKeyOk_of_support
+#check @Introspection.Script.Construction.flight_le_of_base_guard
+#print axioms Introspection.Script.Construction.flight_le_of_base_guard
+#check @Introspection.PQSB.segwit_simulatable
+#print axioms Introspection.PQSB.segwit_simulatable
+#check @Introspection.PQSB.legacy_forgerBound
+#print axioms Introspection.PQSB.legacy_forgerBound
+#check @Introspection.PQSB.legacy_alias_le
+#print axioms Introspection.PQSB.legacy_alias_le
+#check @Introspection.PQSB.prob_pinned_le
+#print axioms Introspection.PQSB.prob_pinned_le
+#check @Introspection.PQSB.segwit_alpha_88
+#print axioms Introspection.PQSB.segwit_alpha_88
+#check @Introspection.PQSB.legacy_alpha_124
+#print axioms Introspection.PQSB.legacy_alpha_124
+#check @Introspection.PQSB.legacy_simulatable_distinct
+#print axioms Introspection.PQSB.legacy_simulatable_distinct
+#check @Introspection.PQSB.legacy_lock_in_flight_ecdsa_distinct
+#print axioms Introspection.PQSB.legacy_lock_in_flight_ecdsa_distinct
+#check @Introspection.PQSB.legacy_lock_in_flight_ecdsa_140
+#print axioms Introspection.PQSB.legacy_lock_in_flight_ecdsa_140
+#check @Introspection.Script.Construction.simulatable_of_pointwise
+#print axioms Introspection.Script.Construction.simulatable_of_pointwise
+#check @Introspection.PQSB.legacySignOk_of_support
+#print axioms Introspection.PQSB.legacySignOk_of_support
+#check @Introspection.PQSB.legacy_gamma_140
+#print axioms Introspection.PQSB.legacy_gamma_140
+#check @Introspection.PQSB.legacy_alpha_140
+#print axioms Introspection.PQSB.legacy_alpha_140

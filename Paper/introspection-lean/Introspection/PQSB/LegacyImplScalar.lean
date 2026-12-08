@@ -20,21 +20,6 @@ open Impl
 namespace Legacy
 variable (L : Legacy)
 
-private theorem off_mono {a b : ℕ} (h : a ≤ b) : L.off a ≤ L.off b := by
-  induction b, h using Nat.le_induction with
-  | base => exact le_rfl
-  | succ b _ ih => rw [off_succ]; omega
-
-private theorem vecs_append {a b c : ℕ} (hab : L.off a ≤ L.off b) (hbc : L.off b ≤ L.off c) :
-    L.vecs a b ++ L.vecs b c = L.vecs a c := by
-  unfold vecs
-  rw [show L.off c - L.off a = (L.off b - L.off a) + (L.off c - L.off b) by omega,
-    List.range_add, List.map_append, List.map_map]
-  congr 1
-  refine List.map_congr_left fun k _ => ?_
-  simp only [Function.comp_apply]
-  omega
-
 private theorem mem_auxTags {K : ℕ} {u : List ℕ} {x : Item} (h : x ∈ auxTags K u) :
     ∃ e < K, x = .com e ∨ x = .dum e := by
   simp only [auxTags, List.mem_flatMap, List.mem_range] at h
