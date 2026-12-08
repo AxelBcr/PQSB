@@ -1,28 +1,51 @@
-\documentclass[10pt,a4paper]{article}
-\usepackage[left=2cm,right=2cm,top=1.6cm,bottom=1.7cm]{geometry}
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,left=2.4cm,right=2.4cm,top=2.3cm,bottom=2.5cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb}
 \usepackage{microtype}
-\usepackage{booktabs,tabularx,array}
+\usepackage{booktabs,tabularx,array,xltabular}
 \usepackage{enumitem}
-\usepackage{graphicx}
-\usepackage[table]{xcolor}
-\usepackage[font=small,labelfont=bf,labelsep=period,skip=2pt,singlelinecheck=false,hypcap=false]{caption}
-\usepackage{needspace}
-\usepackage[compact]{titlesec}
-\titleformat*{\section}{\large\bfseries}
-\titlespacing*{\section}{0pt}{5pt plus 2pt}{1pt}
-\usepackage[colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{tcolorbox}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=8pt]{caption}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage[colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
 
+\definecolor{rulegray}{gray}{0.78}
+\definecolor{soft}{gray}{0.38}
 \definecolor{okgreen}{HTML}{009E73}
-\definecolor{okverm}{HTML}{D55E00}
+
+% breathing space: loose lines, a gap between paragraphs, a rule under every section title
+\linespread{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlength{\emergencystretch}{2em}
+\setlist{itemsep=0.35em,topsep=0.35em,leftmargin=1.4em}
+\titleformat{\section}{\keep{12\baselineskip}\Large\bfseries}{\thesection}{0.7em}{}[{\vspace{0.35em}\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{2.4em}{1em}
+\titleformat{\subsection}{\keep{6\baselineskip}\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.5em}{0.5em}
+\renewcommand{\arraystretch}{1.3}
+
+% Page breaks as late as possible: \keep reserves space like needspace.sty but without its -100 penalty,
+% which pulled every break up to the next heading; the topskip stretch never shows under \raggedbottom.
+\makeatletter
+\newcommand{\keep}[1]{\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty\z@\vskip\z@\@plus-\dimen@
+  \vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
+\@secpenalty=\z@
+\makeatother
+\raggedbottom
+\setlength{\topskip}{11pt plus 0.4\textheight}
+
+\newcommand{\lead}[1]{{\color{soft}\itshape #1}\par}
+\newtcolorbox{result}{colback=okgreen!5,colframe=okgreen,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=10pt,right=10pt,top=7pt,bottom=7pt,before skip=1em,after skip=1em}
 
 \DeclareUrlCommand\lean{\urlstyle{tt}}
-\setlist{nosep,leftmargin=1.3em,topsep=2pt}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{3pt}
-\setlength{\emergencystretch}{1.5em}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
@@ -34,171 +57,395 @@
 \newcommand{\paper}[2]{\href{https://github.com/AxelBcr/PQSB/blob/961072b24935b8d41b5847c883ec89c3560de09f/Paper/introspection-pqsb.tex\#L#1}{#2}}
 \newcommand{\iss}[2]{\href{https://github.com/EspressoSystems/PQSB/issues/7\##1}{#2}}
 
-% a figure at the head of its section; the caption comes right under it
-\newcommand{\pic}[2]{\par\vspace{1pt}\centerline{\includegraphics[width=#2]{fig/key/#1.pdf}}\par}
-\newcommand{\figcap}[2]{\captionof{figure}{#2}\label{fig:#1}\vspace{1pt}}
-
 \begin{document}
 
 \begin{center}
-{\Large\bfseries The Favilla KEY as its code is written: what Lean proves}\\[2pt]
+{\LARGE\bfseries The Favilla KEY}\\[0.5em]
+{\large What Lean proves for \texttt{pqv.c} at commit \texttt{09174b0}}\\[1em]
 Axel Bouchaud-Roche\qquad December 2026\qquad Note for \href{https://github.com/EspressoSystems/PQSB/issues/7}{EspressoSystems/PQSB, issue 7}
 \end{center}
 
-This note is about \href{\fkc/pqv.c}{\texttt{g0/src/pqv.c}} and \texttt{pqv.h} of favilla-key at commit \texttt{09174b0},\footnote{\texttt{09174b089810f6bce0c1d0eb74b81944f2f82753} of \href{https://github.com/Favilla-Pty-Ltd/favilla-key}{\texttt{Favilla-Pty-Ltd/favilla-key}}.} as written. The Lean statements are on the branch \texttt{pqsb-proofs} of \texttt{AxelBcr/PQSB}; the \href{\lb/README.md}{README} lists them in its Favilla rows, and \href{\lb/Audit.lean}{\texttt{Audit.lean}} prints the axioms of every theorem in Table~\ref{tab:key}. Lean names are relative to the namespace \texttt{Introspection}; the figures show their last component. Line numbers refer to \texttt{pqv.c} unless marked \texttt{pqv.h}.
+\vspace{1.2em}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{Short answer}
-\pic{card}{5.93in}
-\figcap{card}{The answer. At rest: bits per query, $-\log_2(\text{bound}/Q)$, for 12 and 24 uniform words, $Q\ge2^{20}$ (151.00 at $Q=1$), per vault, given that the KEY returns it. In flight: $-\log_2\alpha$, the puzzle term per transaction tried.}
+Issue 7 asks whether the forgery bound of PQSB still holds when the phone runs the search with only $s\gg204$ of each scalar. This note answers it for the Favilla KEY as \href{\fkc/pqv.c}{\texttt{g0/src/pqv.c}} and \texttt{pqv.h} are written.\footnote{Commit \texttt{09174b089810f6bce0c1d0eb74b81944f2f82753} of \href{https://github.com/Favilla-Pty-Ltd/favilla-key}{\texttt{Favilla-Pty-Ltd/favilla-key}}.}
+
+The Lean statements are on the branch \texttt{pqsb-proofs} of \texttt{AxelBcr/PQSB}. Appendix~\ref{app:lean} lists them, and \href{\lb/Audit.lean}{\texttt{Audit.lean}} prints their axioms. Line numbers refer to \texttt{pqv.c} unless marked \texttt{pqv.h}.
+
+%==================================================================================================================
+\section{Short answer}
+
+Yes, for a Lean model of \texttt{pqv.c} that a conformance run checks against the compiled code.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}llc@{}}
+\toprule
+& Case & Lean proves \\
+\midrule
+At rest, per vault & 12 uniform words & 128 bits per query \\
+& 24 uniform words & 152 bits per query \\
+\addlinespace[0.4em]
+In flight, per transaction tried & level 80 & $\alpha\le2^{-80.093}$ \\
+& level 88 & $\alpha\le2^{-88.093}$ \\
+\bottomrule
+\end{tabular}
+\caption{The answer. At rest, a forger that makes $Q\ge2^{20}$ hash queries wins with probability at most about $Q\cdot2^{-\text{bits}}$ (Section~\ref{sec:rest}). In flight, $\alpha$ is the puzzle term, paid once per transaction the forger tries (Section~\ref{sec:flight}).}
+\label{tab:answer}
+\end{table}
+
+These results hold under four conditions:
 \begin{itemize}
-\item \textbf{At rest, per vault.} Given that the KEY returns the vault, a classical forger in the random-oracle model that makes $Q$ queries and knows the commitments, $s\gg204$ of every scalar and every other value derived from the same words wins with probability at most $(Q(\kappa+2^{-511})+(Q+1)2^{-152})(1+2^{-81})$, where $\kappa$ is the largest probability of one value of the words and passphrase together.
-\item \textbf{In flight.} For a signer of the paper's Appendix~F with at most $T\le2^{64}$ rounds, with the KEY's lock (79 commitments, 9 positions, 4 pins, at most 120 arrangements), its refusal of the phone's order and its stop as written, the puzzle term is $(Q_c+1)2^{-80.093}$ at level 80 and $(Q_c+1)2^{-88.093}$ at level 88.
-\item \textbf{What it rests on.} No hypothesis of these theorems is open. They rest on the setting, on facts read from \texttt{pqv.c} and Bitcoin Core, and on a conformance script (Figure~\ref{fig:rests}).
+\item classical forgers, in the random-oracle model;
+\item per vault, given that the KEY returns the vault (it does with probability at least $1-2^{-82}$);
+\item in flight, a signer of the paper's Appendix~F with at most $T\le2^{64}$ rounds (Section~\ref{sec:signer} explains why the deployed signers are not covered yet);
+\item nothing else: no hypothesis is open. The theorems rest on the setting, on facts read from \texttt{pqv.c} and Bitcoin Core, and on a conformance test (Section~\ref{sec:rests}).
 \end{itemize}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{At rest: bits per query}
-\pic{bits}{\linewidth}
-\figcap{bits}{Bits per query at rest, $-\log_2(\text{bound}/Q)$ of \texttt{favilla\_key64\_code\_at\_rest}: classical forgers, random-oracle model, per vault, given that the KEY returns it; 79 commitments, $L=2^{247}-1$, 66 tries, levels 80 and 88. A passphrase counts jointly with the words through $\kappa$. Quantum, beside (evaluations, not bits per query): 12 uniform words, Grover on the words, about $2^{64}$ (estimate, $2^{128/2}$); 24 uniform words, the paper at rest, about $2^{75}$ (\paper{1341-L1342}{lines 1341--1342}).}
+%==================================================================================================================
+\section{At rest}\label{sec:rest}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{At rest: the derivation}
-\pic{pipeline}{\linewidth}
-\figcap{pipeline}{\texttt{pqv\_derive} from the words to the commitments, with the lines and the Lean theorems behind each step. Item values: a random oracle, or any PRF keyed by the whole root. Per vault, at rest; 79 commitments, $L=2^{247}-1$, 66 tries.}
+\lead{The forger knows the commitments and $s\gg204$ of every scalar. The leak costs nothing measurable: the bound is set by the words and by the 160-bit hashes.}
+
+\subsection{How \texttt{pqv.c} derives a vault}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  val/.style={draw=black!70, rounded corners=2pt, fill=black!4, minimum width=4.4cm, minimum height=0.56cm, font=\small},
+  op/.style={font=\small, anchor=west, align=left},
+  ln/.style={font=\footnotesize, text=soft, anchor=west},
+  node distance=0.62cm, >={Stealth[length=5pt]}]
+\node[val] (w) {words + passphrase};
+\node[val, below=of w] (seed) {seed, 64 bytes};
+\node[val, below=of seed] (root) {root, 64 bytes};
+\node[val, below=of root] (try) {try, 32 bytes};
+\node[val, below=of try] (s) {scalar $s$};
+\node[val, below=of s] (c) {commitment, 20 bytes};
+\foreach \a/\b/\o/\l in {
+  w/seed/{PBKDF2-HMAC-SHA512, 2048 iterations (BIP-39)}/{},
+  seed/root/{HMAC-SHA512, key ``Favilla PQSB lock v1''}/{line 205},
+  root/try/{HMAC-SHA512 keyed by the root, first 32 bytes}/{lines 185--195},
+  try/s/{the sampler (Figure~\ref{fig:sampler})}/{lines 218--239},
+  s/c/{HASH160 of the DER signature $(r,s)$, hash type 01}/{lines 240--245}} {
+  \draw[->, thick, black!70] (\a.south) -- (\b.north);
+  \node[op] at ($(\a.south)!0.5!(\b.north) + (0.35,0)$) {\o};
+  \node[ln] at ($(\a.south)!0.5!(\b.north) + (9.6,0)$) {\l};
+}
+\end{tikzpicture}
+\caption{From the recovery words to one commitment, in \texttt{pqv\_derive}.}
+\label{fig:derive}
+\end{figure}
+
+Each value of a vault comes from one HMAC-SHA512 call keyed by the root. Its 17-byte message holds a tag, the vault number, the level, the item and a counter, so every vault and every level has its own values.
+
 \begin{itemize}
-\item The cell order may be any function of the other values (the KEY's is the Fisher--Yates order of \pl{221-L227}{lines 221--227}). No vault when a scalar or the co-signature key fails all its tries (\pl{236}{line 236}, \pl{250}{250}) or two commitments are equal (\pl{243-L245}{243--245}).
-\item The 64-byte seed and root are modelled as \texttt{pqv.c} has them: one query returns both halves, and the bound is the 32-byte one with $2^{-511}$ for $2^{-255}$.
+\item The cell order is a Fisher--Yates shuffle from separate draws (\pl{221-L227}{lines 221--227}). The proof allows any function of the other values.
+\item The KEY returns no vault when a scalar or the co-signature key fails all its tries (\pl{236}{lines 236} and \pl{250}{250}), or when two commitments are equal (\pl{243-L245}{lines 243--245}).
+\item The 64-byte seed and root are modelled as \texttt{pqv.c} has them: one oracle query returns both halves.
 \end{itemize}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{At rest: the sampler}
-\pic{sampler}{\linewidth}
-\figcap{sampler}{The sampler of lines 207--239, to scale (unit $2^{248}$; $L=2^{247}-1$, 79 cells, 66 tries; the same at levels 80 and 88). The same loop runs for the co-signature key (lines 247--251): a try is a key when it lies in $(0,q)$.}
+\subsection{The sampler}
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[x=3.6cm, y=1cm, font=\small]
+% one cell, to scale: free part 2^247.28 = 1.214 units of 2^247, margin 2L + 1 = 2^248 = 2 units
+\fill[okgreen!14] (0,0) rectangle (1.214,0.7);
+\fill[black!7] (1.214,0) rectangle (3.214,0.7);
+\draw[black!70] (0,0) rectangle (3.214,0.7);
+\draw[black!70] (1.214,0) -- (1.214,0.7);
+\node at (0.607,0.35) {free part};
+\node at (2.214,0.35) {margin, $2L+1$ values};
+\node[anchor=east, font=\small\bfseries] at (-0.06,0.35) {one cell};
+\foreach \x/\t in {0/{$lo+width\cdot cell$}, 1.214/{$+\,spread$}, 3.214/{$+\,width$}}
+  \draw[black!70] (\x,0.7) -- (\x,0.85) node[above, font=\footnotesize] {\t};
+% a masked try, on the same scale: 2^248 values = 2 units
+\fill[okgreen!14] (0,-1.5) rectangle (1.214,-0.8);
+\fill[black!7] (1.214,-1.5) rectangle (2,-0.8);
+\draw[black!70] (0,-1.5) rectangle (2,-0.8);
+\draw[black!70] (1.214,-1.5) -- (1.214,-0.8);
+\node at (0.607,-1.15) {$x<spread$};
+\node at (1.607,-1.15) {$x\ge spread$};
+\node[anchor=east, font=\small\bfseries] at (-0.06,-1.15) {a try $x$};
+\draw[densely dotted, black!50] (0,-0.8) -- (0,0);
+\draw[densely dotted, black!50] (1.214,-0.8) -- (1.214,0);
+\node[anchor=north, font=\footnotesize, align=center] at (0.607,-1.6) {accepted (probability 0.608):\\$s=lo+width\cdot cell+x$};
+\node[anchor=north, font=\footnotesize, align=center] at (1.607,-1.6) {rejected (0.392):\\next counter};
+\end{tikzpicture}
+\caption{The sampler of \pl{207-L239}{lines 207--239}, to scale. A try keeps its low 248 bits, so it ranges over $2^{248}$ values; the free part of a cell holds $spread\approx2^{247.28}$ of them.}
+\label{fig:sampler}
+\end{figure}
+
 \begin{itemize}
-\item In the random-oracle model the low 248 bits of a try are uniform, so the first one below \textit{spread} is uniform below \textit{spread}: each scalar is uniform over the free part of its cell, about $2^{247.28}$ values.
+\item A try is accepted when $x<spread$, where $spread=width-2L-1$ and $L=2^{247}-1$. Otherwise the next counter is tried.
+\item Counters run from 0 to 65, so a scalar has 66 tries: the test \texttt{ctr > 64} (\pl{236}{line 236}) comes after the acceptance test (\pl{235}{line 235}).
+\item In the random-oracle model $x$ is uniform, so an accepted scalar is uniform over the free part of its cell.
+\item All 66 tries fail with probability $2^{-89.07}$ for one scalar, and $2^{-82.77}$ for some scalar of the 79. With the co-signature key (all its tries fail with probability at most $2^{-127}$), the KEY returns the vault with probability at least $1-2^{-82}$.
 \end{itemize}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{At rest: the leak}
-\pic{leak}{\linewidth}
-\figcap{leak}{The leak $s\gg204$ at the KEY's parameters (79 cells, $L=2^{247}-1$). Panel B is computed from the constants of \pl{212-L217}{lines 212--217}: each square is the first or the last block of the free part of one cell. Lean bounds the average over the leak, not every leak.}
+\subsection{The leak \texorpdfstring{$s\gg204$}{s>>204}}
+
+The phone holds $s\gg204$, the top 51 bits of each scalar. This cuts the free part of a cell into blocks of $2^{204}$ values.
+
 \begin{itemize}
-\item Averaged over the leak $s\gg204$, a scalar is guessed with probability at most $2^{-204}+2\cdot2^{-200}$, and all 79 together at most $2^{-190}$, inside the term $(Q+1)2^{-152}$.
-\item The forger may also see the accepted counter (0 to 65) of every scalar and, for every try that ran, the byte at which the comparison with \textit{spread} stops (\texttt{u\_cmp} is \texttt{memcmp}, \pl{19}{line 19}, used at \pl{235}{line 235}): the offsets stay uniform and the bound rises from $2^{-190}$ to at most $2^{-187}$, still inside $(Q+1)2^{-152}$.
+\item The first and the last block of a cell are shorter. The shortest one of the 79 cells holds $2^{197.70}$ values (\pl{212-L217}{lines 212--217}).
+\item Averaged over the leak, one scalar is guessed with probability at most $2^{-204}+2\cdot2^{-200}$, and all 79 together with probability at most $2^{-190}$. This sits inside the term $(Q+1)\,2^{-152}$ of the bound.
+\item The forger may also see each accepted counter and, for every try, the byte where the comparison with $spread$ stops (\texttt{memcmp}, \pl{19}{lines 19} and \pl{235}{235}). The figure then rises to $2^{-187}$, still inside the same term.
+\item Lean bounds the average over the leak, not every value of the leak.
 \end{itemize}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{At rest: the small probabilities}
-\pic{ladder}{\linewidth}
-\figcap{ladder}{The small probabilities of this note, bar length $-\log_2 p$. Per vault at rest; 79 commitments, $L=2^{247}-1$, 66 tries; 24 uniform words. The co-signature key is one try; Lean bounds the failure of all its tries by $2^{-127}$.}
+\subsection{The bound}
 
-\pic{vaults}{\linewidth}
-\figcap{vaults}{Several vaults, $1\le V\le2^{12}$ fixed before the attack: the stated bound is $Q(\kappa+2^{-255})+V(Q+1)2^{-152}+V2^{-82}$; the exact bound adds $V^32^{-179.6}$ (Table~\ref{tab:key}). Computed here at $V=2^{12}$, $Q=2^{20}$.}
+\begin{result}
+A classical forger in the random-oracle model makes $Q$ hash queries. It knows the commitments, $s\gg204$ of every scalar and every other value derived from the same words. Given that the KEY returns the vault, it wins with probability at most
+\[
+\bigl(Q(\kappa+2^{-511})+(Q+1)\,2^{-152}\bigr)(1+2^{-81}),
+\]
+where $\kappa$ is the largest probability of one value of the words and passphrase together.
+\end{result}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{The lock script}
-\pic{lock}{\linewidth}
-\figcap{lock}{The selection argument for the KEY's lock: 79 commitments, 9 positions, 4 pins. The example is a valid run of the pool rule (\texttt{picks}, \pl{307-L325}{lines 307--325}); the second lane is an index that names no commitment.}
+Table~\ref{tab:bits} gives the bound in bits per query, $-\log_2(\text{bound}/Q)$.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Words & $\kappa$ & $Q=1$ & $Q=11$ & $Q\ge2^{20}$ \\
+\midrule
+12 uniform words & $2^{-128}$ & 128.00 & 128.00 & 128.00 \\
+24 uniform words & $2^{-256}$ & 151.00 & 151.87 & 152.00 \\
+\bottomrule
+\end{tabular}
+\caption{Bits per query at rest; 79 commitments, levels 80 and 88.}
+\label{tab:bits}
+\end{table}
+
 \begin{itemize}
-\item Every run of the lock that does not fail opens, at each of the 9 positions, a commitment of the pool, distinct positions taking distinct ones by the pool rule, and each of the 4 pins opens the tag of the commitment that the rule takes. At rest one opening is all the bound needs; in flight the openings of all 13 components are read, and the witness that the KEY writes (\pl{507-L518}{lines 507--518}) is read back.
+\item A passphrase counts jointly with the words, through $\kappa$.
+\item ``Every other value'' covers the cell order, the co-signature key and the values of every other vault and level. Any function of them is covered too: the export \texttt{FVPL} (\pl{267-L275}{lines 267--275}), co-signatures, dry runs and the openings of spent vaults.
+\item Quantum forgers are not covered. For scale only: Grover on 12 uniform words is about $2^{64}$ evaluations (my estimate, $2^{128/2}$); the paper puts 24 words at rest at about $2^{75}$ (\paper{1341-L1342}{lines 1341--1342}).
 \end{itemize}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{In flight}
-\pic{spend}{\linewidth}
-\figcap{spend}{The checks of \texttt{pqv\_spend} in the order of the code, the exit of each and what Lean proves (levels 80 and 88, at most 120 arrangements).}
+\subsection{Several vaults}
+
+For $V$ vaults fixed before the attack, $1\le V\le2^{12}$, the bound is
+\[
+Q(\kappa+2^{-255})+V(Q+1)\,2^{-152}+V\,2^{-82}.
+\]
+The guess of the words is paid once; each vault adds $(Q+1)\,2^{-152}+2^{-82}$. Appendix~\ref{app:details} gives the exact form.
+
+%==================================================================================================================
+\section{In flight}\label{sec:flight}
+
+\lead{Once the openings are public, the forger's best chance is the puzzle term $(Q_c+1)\,\alpha$, where $Q_c$ counts the transactions it tries.}
+
+\subsection{The lock script}
+
+The KEY's lock has 79 commitments, 9 positions and 4 pins, with at most 120 arrangements (\pl{78-L91}{lines 78--91}; \texttt{PQV\_CUTOFF}, \hl{30}{\texttt{pqv.h} line 30}). Lean proves the selection argument for this lock:
+
 \begin{itemize}
-\item The headlines cover the KEY as built, given that it returns the vault: at most $T\le2^{64}$ rounds of the signer of Appendix~F, Core's ECDSA checks at the BIP~143 digests, one signing request, and a forger that makes $Q_c$ digest queries (transactions it tries) and $Q_h$ hash queries; 79 commitments, 9 positions, 4 pins, at most 120 arrangements.
-\item The phone's search reads only the public key with its leak and the digests, so it is simulatable without queries ($\Gamma=1$, $Q_s=0$): up to the dry-run return \texttt{pqv\_spend} reads the scalars only through \texttt{pqv\_coarse}. The stop at $x=0$ is the KEY's only stop once the coarse test has passed; the game counts it as a win of the forger, so what the phone sends after it does not change the bound.
+\item every run of the lock that does not fail opens, at each of the 9 positions, a commitment of the pool, and distinct positions take distinct commitments (the pool rule \texttt{picks}, \pl{307-L325}{lines 307--325});
+\item each of the 4 pins opens the tag of the commitment that the rule takes;
+\item an index that names no commitment leaves a 20-byte value where Core expects a key of 33 or 65 bytes, so that run fails;
+\item the witness that the KEY writes (\pl{507-L518}{lines 507--518}) is read back.
 \end{itemize}
-\pic{inflight}{\linewidth}
-\figcap{inflight}{The terms of the in-flight bound (Table~\ref{tab:key}), computed from it. $\alpha\le2^{-80.093}$ at level 80, $\alpha\le2^{-88.093}$ at level 88. With $|R|=2^{256}$ the nonce terms are below $Q_c2^{-190}+2^{-128}$.}
 
-%------------------------------------------------------------------------------------------------------------------
-\section*{The signer}
+\subsection{What \texttt{pqv\_spend} checks}
 
-The deployed signers choose \texttt{nLockTime} and \texttt{nSequence} by their own search, which is outside the Appendix~F nonce model of Theorem~2, so Remark \texttt{rem:predictable} (\paper{449-L453}{the paper, lines 449--453}) is unproved for them; a signer that puts a fresh 32-byte \texttt{OP\_RETURN} nonce in each round is an instance of Appendix~F.
-
-The KEY's request parser refuses an \texttt{OP\_RETURN} output today: \texttt{standard\_spk} (\pl{357-L363}{lines 357--363}) has no \texttt{OP\_RETURN} form, so \pl{381}{line 381} returns \texttt{PQV\_E\_OUTPUTS}.
-
-%------------------------------------------------------------------------------------------------------------------
-\section*{What it rests on}
-\pic{rests}{\linewidth}
-\figcap{rests}{What the theorems rest on. Details and line numbers are in Table~\ref{tab:key}.}
-
-%------------------------------------------------------------------------------------------------------------------
-\section*{Corrections to my earlier comments}
-
-\newcommand{\was}[1]{\cellcolor{okverm!12}#1}
-\newcommand{\now}[1]{\cellcolor{okgreen!12}#1}
-\begingroup
-\footnotesize\renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{4pt}\arrayrulecolor{white}
-\begin{tabularx}{\linewidth}{@{}L{1.75cm}L{4.9cm}@{}>{\centering\arraybackslash}p{0.5cm}@{}Y@{}}
-\textbf{Where} & \was{\textbf{Before} (superseded)} & & \now{\textbf{After}} \\ \hline
-\iss{issuecomment-7459254141}{first comment} & \was{``Whatever the top 51 bits are'': $2^{204}$ values given $s\gg204$} & {\large$\Rightarrow$} & \now{$2^{204}$ on average over the leak; the shortest block of the 79 cells holds $2^{197.70}$ values (\pl{212-L217}{lines 212--217}); Lean bounds the average} \\ \hline
-\iss{issuecomment-7478673565}{second reply}, tries & \was{about 420 to 1,700 tries per scalar (unmasked tries); counters 0 to 64} & {\large$\Rightarrow$} & \now{with the mask a try is rejected with probability $0.392$, all 66 fail with $2^{-89}$; counters 0 to 65, because \texttt{ctr > 64} (\pl{236}{line 236}) is tested after acceptance; Lean uses 66, a rigged conformance case accepts at counter 65} \\ \hline
-\iss{issuecomment-7478673565}{second reply}, figures & \was{146.91 bits at $Q=1$, 150.00 at $Q=11$; the $2^{-147}$ term} & {\large$\Rightarrow$} & \now{151.00 at $Q=1$, 151.87 at $Q=11$: the KEY refuses equal commitments} \\ \hline
-\iss{issuecomment-7478673565}{second reply}, 64 bytes & \was{``The 64-byte outputs are modelled as 32-byte answers''} & {\large$\Rightarrow$} & \now{\lf{PQSB/FavillaKey64.lean} takes them as \texttt{pqv.c} has them; for the item level the bound follows from the PRF property of HMAC-SHA512} \\ \hline
-\iss{issuecomment-7478673565}{second reply}, list & \was{the list headed ``What it does not cover''} & {\large$\Rightarrow$} & \now{replaced by this note: the sampler as written, the refusal of equal commitments, the forger's view, the lock script and the spend in flight are in Lean; what remains is the setting (Figure~\ref{fig:rests}), in particular that only classical forgers are covered} \\
+\begin{table}[H]
+\centering
+\begin{tabularx}{\linewidth}{@{}rYll@{}}
+\toprule
+& Step & Lines & If it fails \\
+\midrule
+1 & Coarse test: decides the 9 positions from $s\gg204$ alone & \pl{460-L461}{460--461} & \texttt{PQV\_E\_UNDECIDED} \\
+2 & Order: the pool rule, at most 120 arrangements & \pl{465-L467}{465--467} & \texttt{PQV\_E\_PINS} \\
+3 & One request per vault: a second, different one is refused & \pl{474}{474} & \texttt{PQV\_E\_TWICE} \\
+\addlinespace[0.2em]
+\multicolumn{4}{@{}l}{\footnotesize\itshape\color{soft}\quad A dry run (\texttt{reveal = 0}) returns \texttt{PQV\_OK} here, line 482.} \\
+\addlinespace[0.2em]
+4 & Exact test and length of $T$ & \pl{490}{490}, \pl{492}{492} & never, once step 1 passed \\
+5 & Stop at $x=0$: \texttt{key\_of} refuses it & \pl{433}{433}, \pl{495-L496}{495--496} & \texttt{PQV\_E\_INTERNAL} \\
+6 & Record, written before the openings leave & \pl{505}{505} & \\
+7 & Release of the witness with the openings & \pl{507-L518}{507--518} & \\
+\bottomrule
 \end{tabularx}
+\caption{The checks of \texttt{pqv\_spend}, in the order of the code.}
+\label{tab:spend}
+\end{table}
+
+\begin{itemize}
+\item Up to the dry-run return, \texttt{pqv\_spend} reads the scalars only through \texttt{pqv\_coarse}. The phone's search reads only the public key, its leak and the digests, so it can be simulated without queries ($\Gamma=1$, $Q_s=0$).
+\item The stop at $x=0$ is the KEY's only stop once the coarse test has passed. It releases nothing, and the game counts it as a win of the forger, so what the phone sends after it does not change the bound.
+\end{itemize}
+
+\subsection{The bound}
+
+\begin{result}
+Take a signer of the paper's Appendix~F with at most $T\le2^{64}$ rounds, Core's ECDSA checks at the BIP~143 digests and one signing request. A forger that makes $Q_c$ digest queries (transactions it tries) and $Q_h$ hash queries wins with probability at most
+\[
+2\bigl(Q_h(\kappa+2^{-255})+(Q_h+1)\,2^{-152}\bigr)(1+2^{-81})+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\,\alpha+2^{-177}+\frac{2Q_cT}{|R|},
+\]
+with $\alpha\le2^{-80.093}$ at level 80 and $\alpha\le2^{-88.093}$ at level 88.
+\end{result}
+
+Table~\ref{tab:terms} gives the size of each term.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}llc@{}}
+\toprule
+Term & Paid & Size \\
+\midrule
+Puzzle, $(Q_c+1)\,\alpha$ & per transaction tried & $2^{-80.093}$ (level 80), $2^{-88.093}$ (level 88) \\
+At rest, 24 words & per hash query & about $2^{-151}$ \\
+Stop, $2Q_cT/|R|$ & per transaction tried & $2^{-191}$ \\
+Nonces, $Q_cT/|R|$ & per transaction tried & $2^{-192}$ \\
+Nonce collisions, $T(T-1)/2|R|$ & once & $2^{-129}$ \\
+Stop & once & $2^{-177}$ \\
+\bottomrule
+\end{tabular}
+\caption{The terms of the in-flight bound at $T=2^{64}$ and $|R|=2^{256}$. Only the puzzle term depends on the level, and it dominates.}
+\label{tab:terms}
+\end{table}
+
+\subsection{The signers in use}\label{sec:signer}
+
+The in-flight bound is for a signer of the paper's Appendix~F.
+
+\begin{itemize}
+\item The deployed signers choose \texttt{nLockTime} and \texttt{nSequence} by their own search. That search is outside the Appendix~F nonce model of Theorem~2, so Remark \texttt{rem:predictable} (\paper{449-L453}{the paper, lines 449--453}) is unproved for them.
+\item A signer that puts a fresh 32-byte \texttt{OP\_RETURN} nonce in each round is an instance of Appendix~F. The KEY's request parser refuses such an output today: \texttt{standard\_spk} (\pl{357-L363}{lines 357--363}) has no \texttt{OP\_RETURN} form, so \pl{381}{line 381} returns \texttt{PQV\_E\_OUTPUTS}.
+\end{itemize}
+
+%==================================================================================================================
+\section{What it rests on}\label{sec:rests}
+
+\lead{Everything in Sections~\ref{sec:rest} and~\ref{sec:flight} is proved in Lean (Appendix~\ref{app:lean}), and no hypothesis is open for the KEY. The proofs rest on facts read from the source, on two tests and on the setting.}
+
+\subsection{Read from the source}
+
+\begin{itemize}
+\item \texttt{pqv.c} and \texttt{pqv.h} at \texttt{09174b0}, by hand: the model follows the code ($\texttt{PQV\_N}=79$, $L=2^{247}-1$, the tries, the refusals, the order, the stop, the record).
+\item \texttt{arrangements} in \texttt{pqv.c} equals \texttt{arrangementCount} of \texttt{pqsb-lean}.
+\item Bitcoin Core v32.1: the key rule \texttt{Script.KeyLen}. The Script model accepts every stack that Core accepts for the lock.
+\item After acceptance the code does not branch on the data; \texttt{der\_int} branches only on bits of $s\gg204$, which the phone has.
+\end{itemize}
+
+\subsection{Tested}
+
+\begin{itemize}
+\item \texttt{script\_bytes.py}: Lean's lock equals the Python builders and the witness script of the KEY's vault~0 spend (level 80), byte for byte.
+\item \texttt{pqv\_conformance.py}, run on 8 December 2026: levels 80 and 88, 21 vaults each (11 random seeds, 4 fixed seeds, 6 rigged cases). Every call and every field was equal.
+\end{itemize}
+
+\subsection{The setting}
+
+\begin{itemize}
+\item Classical forgers only; quantum forgers are a separate question.
+\item SHA256, RIPEMD160, HMAC-SHA512 and PBKDF2 are random oracles. On the PRF route the item values come from a PRF instead.
+\item No side channel besides the sampler's try counts and comparison stops.
+\item secp256k1 has the SEC~2 parameters; the key decoding is any function.
+\item Digests of hash types other than \texttt{SIGHASH\_ALL} are drawn independently per transaction.
+\end{itemize}
+
+The one open hypothesis on the whole Lean branch, $\Gamma$ of PQSB-legacy for equal subset sizes (92 to 132 bits), is not used by the KEY.
+
+%==================================================================================================================
+\keep{20\baselineskip}% the corrections table reads best on one page
+\section{Corrections to my earlier comments}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.45}
+\begin{xltabular}{\linewidth}{@{}L{2.3cm}L{4.4cm}Y@{}}
+\toprule
+Where & Before (superseded) & Now \\
+\midrule
+\iss{issuecomment-7459254141}{First comment} & ``Whatever the top 51 bits are'': $2^{204}$ values given $s\gg204$ & $2^{204}$ on average over the leak. The shortest block of the 79 cells holds $2^{197.70}$ values (\pl{212-L217}{lines 212--217}); Lean bounds the average. \\
+\iss{issuecomment-7478673565}{Second reply}: tries & About 420 to 1,700 tries per scalar (unmasked tries); counters 0 to 64 & With the mask a try is rejected with probability 0.392, and all 66 fail with probability $2^{-89}$. Counters run from 0 to 65, because \texttt{ctr > 64} (\pl{236}{line 236}) is tested after acceptance; a rigged conformance case accepts at counter 65. \\
+\iss{issuecomment-7478673565}{Second reply}: figures & 146.91 bits at $Q=1$, 150.00 at $Q=11$; the $2^{-147}$ term & 151.00 at $Q=1$, 151.87 at $Q=11$: the KEY refuses equal commitments. \\
+\iss{issuecomment-7478673565}{Second reply}: 64 bytes & ``The 64-byte outputs are modelled as 32-byte answers'' & \lf{PQSB/FavillaKey64.lean} takes them as \texttt{pqv.c} has them. For the item level the bound follows from the PRF property of HMAC-SHA512. \\
+\iss{issuecomment-7478673565}{Second reply}: list & The list headed ``What it does not cover'' & Replaced by this note. The sampler as written, the refusal of equal commitments, the forger's view, the lock script and the spend in flight are in Lean; what remains is the setting (Section~\ref{sec:rests}), in particular that only classical forgers are covered. \\
+\bottomrule
+\end{xltabular}
 \endgroup
 
-%------------------------------------------------------------------------------------------------------------------
-\Needspace{3.6in}
-\section*{Reference: the statements, the sources and the tests}
-\begingroup\footnotesize
-\renewcommand{\arraystretch}{1.06}\setlength{\tabcolsep}{4pt}
-\captionsetup{type=table}
-\captionof{table}{What Lean proves for the KEY; ``made'': the KEY returns the vault. Classical forgers, random-oracle model, per vault.}\label{tab:key}
-\begin{tabularx}{\linewidth}{@{}L{2.3cm}Y@{}}
+%==================================================================================================================
+\clearpage
+\appendix
+
+\section{The Lean statements}\label{app:lean}
+
+\lead{``Made'': the KEY returns the vault. Classical forgers, random-oracle model, per vault. Names are relative to the namespace \texttt{Introspection}; the \href{\lb/README.md}{README} lists them in its Favilla rows.}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}L{3.0cm}Y@{}}
 \toprule
-Statement & Bound, at its parameter point; Lean names \\
+Statement & Bound and parameters \\
 \midrule
-The KEY returns the vault & $\Pr[\text{made}]\ge1-2^{-82}$; 79 commitments, $L=2^{247}-1$, 66 tries. \lean{PQSB.favilla_key64_made_key} \\
-One vault at rest, joint & $\Pr[\text{win}\wedge\text{made}]\le Q(\kappa+2^{-511})+(Q+1)2^{-152}$; at most 110 commitments, any number of tries. \lean{PQSB.favilla_key64_code_at_rest_joint} \\
-One vault at rest, given made & $(Q(\kappa+2^{-511})+(Q+1)2^{-152})(1+2^{-81})$; 79 commitments, $L=2^{247}-1$, 66 tries. \lean{PQSB.favilla_key64_code_at_rest}; the leak: \lean{PQSB.favilla_eps_le} in \lf{PQSB/FavillaKeyBasic.lean} \\
-Against the KEY's lock & the two bounds above. \lean{PQSB.favilla_key64_lock_at_rest}, \lean{PQSB.favilla_key64_lock_at_rest_joint} \\
-The sampler observed & $(Q(\kappa+2^{-255})+(Q+1)2^{-152})(1+2^{-81})$; 32-byte seed and root. \lean{PQSB.favilla_key_timing}, \lean{PQSB.favilla_key_cmp}; \lean{PQSB.keyTry_factor}, \lean{PQSB.keyTry_cmp_leak} \\
-Several vaults & $Q(\kappa+2^{-255})+V(Q+1)2^{-152}+V2^{-82}$; $1\le V\le2^{12}$ vaults fixed before the attack. \lean{PQSB.favilla_key_multi_per_vault_at_rest}, \lean{PQSB.favilla_key_multi_refused_key} \\
-PRF route & $\Pr[\text{win}\wedge\text{made}]\le Q(\kappa+2^{-512})+\mathrm{Adv}^{\mathrm{PRF}}_{\mathrm{HMAC}}(D_A)+(Q+1)2^{-152}$; at most 110 commitments. \lean{PQSB.favilla_key64_code_at_rest_hmac} in \lf{PQSB/FavillaKey64Hmac.lean}, \lean{PQSB.favilla_key64_made_hmac_key} \\
-Selection argument & each position of an accepted witness opens its own commitment by the pool rule; Core's key rule. \lean{PQSB.Script.segwit_pool}, \lean{PQSB.Script.segwit_impl} in \lf{PQSB/ScriptPool.lean}; \lean{PQSB.segwit_bridge}, \lean{PQSB.segwitFill_read} \\
-In flight, levels 80 and 88 & $2(Q_h(\kappa+2^{-255})+(Q_h+1)2^{-152})(1+2^{-81})+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\alpha+2^{-177}+\frac{2Q_cT}{|R|}$; $T\le2^{64}$, $\mu=120$, $\alpha\le2^{-80.093}$ (level 80), $2^{-88.093}$ (level 88); 79 commitments, 9 positions, 4 pins, at most 120 arrangements (\pl{78-L91}{lines 78--91}; \texttt{PQV\_CUTOFF}, \hl{30}{\texttt{pqv.h} line 30}). \lean{PQSB.favilla_key_lock_in_flight_80}, \lean{PQSB.favilla_key_lock_in_flight_88}; \lean{PQSB.segwit_alpha_80}, lengths $(56,59,\dots,59)$; \lean{PQSB.segwit_alpha_88}, lengths $(55,59,\dots,59)$ \\
-The stop & below $2^{-177}+2Q_cT/|R|$ at $T\le2^{64}$. \lean{PQSB.favillaStop_le}, \lean{PQSB.favilla_key_lock_in_flight_stop_num}; \lean{PQSB.pqvExact_of_coarse}, \lean{PQSB.pqv_len_of_exact} \\
+The KEY returns the vault & $\Pr[\text{made}]\ge1-2^{-82}$; 79 commitments, $L=2^{247}-1$, 66 tries.\newline \lean{PQSB.favilla_key64_made_key} \\
+\addlinespace
+One vault at rest, joint & $\Pr[\text{win}\wedge\text{made}]\le Q(\kappa+2^{-511})+(Q+1)2^{-152}$; at most 110 commitments, any number of tries.\newline \lean{PQSB.favilla_key64_code_at_rest_joint} \\
+\addlinespace
+One vault at rest, given made & $(Q(\kappa+2^{-511})+(Q+1)2^{-152})(1+2^{-81})$; 79 commitments, $L=2^{247}-1$, 66 tries.\newline \lean{PQSB.favilla_key64_code_at_rest}; the leak: \lean{PQSB.favilla_eps_le} in \lf{PQSB/FavillaKeyBasic.lean} \\
+\addlinespace
+Against the KEY's lock & The two bounds above.\newline \lean{PQSB.favilla_key64_lock_at_rest}, \lean{PQSB.favilla_key64_lock_at_rest_joint} \\
+\addlinespace
+The sampler observed & $(Q(\kappa+2^{-255})+(Q+1)2^{-152})(1+2^{-81})$; 32-byte seed and root.\newline \lean{PQSB.favilla_key_timing}, \lean{PQSB.favilla_key_cmp}; \lean{PQSB.keyTry_factor}, \lean{PQSB.keyTry_cmp_leak} \\
+\addlinespace
+Several vaults & $Q(\kappa+2^{-255})+V(Q+1)2^{-152}+V2^{-82}$; $1\le V\le2^{12}$ vaults fixed before the attack.\newline \lean{PQSB.favilla_key_multi_per_vault_at_rest}, \lean{PQSB.favilla_key_multi_refused_key} \\
+\addlinespace
+PRF route & $\Pr[\text{win}\wedge\text{made}]\le Q(\kappa+2^{-512})+\mathrm{Adv}^{\mathrm{PRF}}_{\mathrm{HMAC}}(D_A)+(Q+1)2^{-152}$; at most 110 commitments.\newline \lean{PQSB.favilla_key64_code_at_rest_hmac} in \lf{PQSB/FavillaKey64Hmac.lean}, \lean{PQSB.favilla_key64_made_hmac_key} \\
+\addlinespace
+Selection argument & Each position of an accepted witness opens its own commitment by the pool rule; Core's key rule.\newline \lean{PQSB.Script.segwit_pool}, \lean{PQSB.Script.segwit_impl} in \lf{PQSB/ScriptPool.lean}; \lean{PQSB.segwit_bridge}, \lean{PQSB.segwitFill_read} \\
+\addlinespace
+In flight, levels 80 and 88 & The bound of Section~\ref{sec:flight}; $T\le2^{64}$, $\mu=120$; 79 commitments, 9 positions, 4 pins, at most 120 arrangements.\newline \lean{PQSB.favilla_key_lock_in_flight_80}, \lean{PQSB.favilla_key_lock_in_flight_88}; \lean{PQSB.segwit_alpha_80}, lengths $(56,59,\dots,59)$; \lean{PQSB.segwit_alpha_88}, lengths $(55,59,\dots,59)$ \\
+\addlinespace
+The stop & Below $2^{-177}+2Q_cT/|R|$ at $T\le2^{64}$.\newline \lean{PQSB.favillaStop_le}, \lean{PQSB.favilla_key_lock_in_flight_stop_num}; \lean{PQSB.pqvExact_of_coarse}, \lean{PQSB.pqv_len_of_exact} \\
 \bottomrule
 \end{tabularx}
 \endgroup
 
-\begingroup\footnotesize\setlength{\parskip}{1.5pt}
-\textbf{Several vaults.} The guess of the words is paid once, and each of the $V\le2^{12}$ vaults adds $(Q+1)2^{-152}+2^{-82}$. Each vault is returned on its own and refused at \pl{236}{lines 236}, \pl{243-L245}{243--245} or \pl{250}{250}; \lean{PQSB.favilla_key_multi_refused_key} gives $\Pr[\text{some vault is refused}]\le V2^{-82}$, which the statement counts as a win. The exact bound has a term $V^32^{-179.6}$, which at $Q=0$ exceeds $V2^{-152}$ between $V=2^{13}$ and $2^{14}$; up to $2^{12}$ the stated form contains it.
+%==================================================================================================================
+\section{Details}\label{app:details}
 
-\textbf{PRF route.} As built, $\Pr[\text{made}]\ge1-(2^{-82}+\mathrm{Adv}(D_{\mathrm{made}}))$. HMAC-SHA512 with a uniform 64-byte key is a PRF (VCVio's \texttt{PRFScheme.prfAdvantage}) against $D_A$ (at most $|I|+79\cdot66$ HMAC queries, one run of the forger, at most $2E+2Q+4t+2t^2$ hash queries) and $D_{\mathrm{made}}$ ($2E$ hash queries); the messages are injective (\lean{PQSB.keyMsgI_injective}, \lean{PQSB.keyMsgI_ne_scalMsg}).
+\subsection{Proofs}
 
-\textbf{Random oracles.} PBKDF2 and $\mathrm{HMAC}(\text{label},\cdot)$ stay random oracles on the PRF route: the root step has a public key, PBKDF2 a low-entropy password. SHA256, RIPEMD160, HMAC-SHA512 and PBKDF2 are random oracles in the paper's own model for Proposition~1 and Theorem~2; PBKDF2's 2048 iterations count as one query, which only helps the forger.
+\textbf{Several vaults.} Each vault is returned on its own, and refused at \pl{236}{lines 236}, \pl{243-L245}{243--245} or \pl{250}{250}. \lean{PQSB.favilla_key_multi_refused_key} gives $\Pr[\text{some vault is refused}]\le V2^{-82}$, which the statement counts as a win. The exact bound has a term $V^32^{-179.6}$; at $Q=0$ it exceeds $V2^{-152}$ between $V=2^{13}$ and $2^{14}$, and up to $2^{12}$ the stated form contains it.
 
-\textbf{64-byte seed and root.} \lf{PQSB/FavillaKey64.lean} extends \lean{PQSB.favilla_key_at_rest}; the sampler-observed, several-vault and in-flight theorems take 32 bytes, the length entering only through \lean{Malleable.Chain.Derive.swap_le}.
+\textbf{PRF route.} As built, $\Pr[\text{made}]\ge1-(2^{-82}+\mathrm{Adv}(D_{\mathrm{made}}))$. HMAC-SHA512 with a uniform 64-byte key is a PRF (VCVio's \texttt{PRFScheme.prfAdvantage}) against $D_A$ (at most $|I|+79\cdot66$ HMAC queries, one run of the forger, at most $2E+2Q+4t+2t^2$ hash queries) and $D_{\mathrm{made}}$ ($2E$ hash queries). The messages are injective (\lean{PQSB.keyMsgI_injective}, \lean{PQSB.keyMsgI_ne_scalMsg}).
+
+\textbf{Random oracles.} PBKDF2 and $\mathrm{HMAC}(\text{label},\cdot)$ stay random oracles on the PRF route: the root step has a public key, and PBKDF2 a low-entropy password. SHA256, RIPEMD160, HMAC-SHA512 and PBKDF2 are random oracles in the paper's own model for Proposition~1 and Theorem~2. PBKDF2's 2048 iterations count as one query, which only helps the forger.
+
+\textbf{64-byte seed and root.} \lf{PQSB/FavillaKey64.lean} extends \lean{PQSB.favilla_key_at_rest}. The sampler-observed, several-vault and in-flight theorems take 32 bytes; the length enters only through \lean{Malleable.Chain.Derive.swap_le}.
 
 \textbf{Selection argument.} \lean{PQSB.segwit_bridge} reads the openings of all 13 components; \lean{PQSB.segwitFill_read} reads back the witness of \pl{507-L518}{lines 507--518}.
 
-\textbf{The spend.} $\alpha=\texttt{segwitAlpha}\ 120\ D$ is bounded by a kernel certificate; \lean{PQSB.favilla_forgerBound} holds for the signer guarded by \texttt{FavKeyOk} (20-byte commitments, openings of scalars $0<s<q$), and every vault the KEY derives has it (\lean{PQSB.favKeyOk_of_support}), so the guard changes nothing. \texttt{pqvOrd} is in \lf{Compose/FavillaAlphaForger.lean}; \lean{Script.Construction.simulatable_publicSearch} simulates the phone's search.
+\textbf{The spend.} $\alpha=\texttt{segwitAlpha}\ 120\ D$ is bounded by a kernel certificate. \lean{PQSB.favilla_forgerBound} holds for the signer guarded by \texttt{FavKeyOk} (20-byte commitments, openings of scalars $0<s<q$), and every vault the KEY derives has it (\lean{PQSB.favKeyOk_of_support}), so the guard changes nothing. \texttt{pqvOrd} is in \lf{Compose/FavillaAlphaForger.lean}; \lean{Script.Construction.simulatable_publicSearch} simulates the phone's search.
 
-\textbf{Read from source: \texttt{pqv.c}.} \texttt{PQV\_N}$=79$ (\hl{26}{\texttt{pqv.h} line 26}), $L=2^{247}-1$ (\texttt{bounds(59)}, \pl{212-L217}{lines 212--217}); \texttt{arrangements} (\pl{328-L348}{lines 328--348}) computes $(9-4)!\cdot\mathit{fillCount}$, the \texttt{arrangementCount} of \texttt{pqsb-lean} by \texttt{arrangementCount\_eq} (\href{https://github.com/AxelBcr/PQSB/blob/961072b24935b8d41b5847c883ec89c3560de09f/pqsb-lean/PQSB/Pins.lean\#L663}{\texttt{Pins.lean} line 663}).
+\subsection{Read from the source}
 
-\textbf{Read from source: side channels.} After acceptance \texttt{u\_mul\_small} and \texttt{u\_add} do not branch on the data, \texttt{der\_int} branches only on bits of $s\gg204$, which the phone has, and \texttt{pqv\_derive} has no randomness besides the seed, so the view is taken as measured exactly.
+\textbf{\texttt{pqv.c}.} \texttt{PQV\_N}$=79$ (\hl{26}{\texttt{pqv.h} line 26}), $L=2^{247}-1$ (\texttt{bounds(59)}, \pl{212-L217}{lines 212--217}). \texttt{arrangements} (\pl{328-L348}{lines 328--348}) computes $(9-4)!\cdot\mathit{fillCount}$, the \texttt{arrangementCount} of \texttt{pqsb-lean} by \texttt{arrangementCount\_eq} (\href{https://github.com/AxelBcr/PQSB/blob/961072b24935b8d41b5847c883ec89c3560de09f/pqsb-lean/PQSB/Pins.lean\#L663}{\texttt{Pins.lean} line 663}).
 
-\textbf{Read from source: Bitcoin Core v32.1.} The key rule \lean{Script.KeyLen}: \texttt{src/script/interpreter.cpp} lines 349, 1069--1092, 1702--1706; \texttt{src/pubkey.h} lines 66--73, 95--102, 191--194.
+\textbf{Side channels.} After acceptance \texttt{u\_mul\_small} and \texttt{u\_add} do not branch on the data, \texttt{der\_int} branches only on bits of $s\gg204$, which the phone has, and \texttt{pqv\_derive} has no randomness besides the seed. The view is therefore taken as measured exactly.
 
-\textbf{Setting: group.} $q$ and $p$ are proved prime (\lean{PQSB.secp256k1_order_prime}, \lean{PQSB.secp256k1_field_prime}); the group facts are the SEC~2 parameters, the constants of the curve model of \texttt{pqsb-lean}; the key decoding is any function.
+\textbf{Bitcoin Core v32.1.} The key rule \lean{Script.KeyLen}: \texttt{src/script/interpreter.cpp} lines 349, 1069--1092 and 1702--1706; \texttt{src/pubkey.h} lines 66--73, 95--102 and 191--194.
 
-\textbf{Setting: digests.} Digests of hash types other than \texttt{SIGHASH\_ALL} are drawn independently per transaction, the challenge of Theorem~2; in Bitcoin two can coincide, and the paper's Appendix \texttt{app:types} bounds $\alpha$ for any fixed values. The stop reads only \texttt{SIGHASH\_ALL} digests (\pl{451}{\texttt{z[i]}, line 451}), whose uniformity is proved (\lean{PQSB.favDig_uniform} in \lf{Compose/FavillaAlpha.lean}).
+\subsection{Setting}
 
-\textbf{Setting: side channels.} The timing of HMAC-SHA512 and \texttt{hash160}, cache behaviour, power and EM traces, \texttt{pqv\_stage} and faults depend on the chip and the hash code of \texttt{g0crypto}, while the model is read from \texttt{pqv.c}.
+\textbf{Group.} $q$ and $p$ are proved prime (\lean{PQSB.secp256k1_order_prime}, \lean{PQSB.secp256k1_field_prime}). The group facts are the SEC~2 parameters, the constants of the curve model of \texttt{pqsb-lean}; the key decoding is any function.
 
-\textbf{Tests: bytes.} \href{\lb/scripts/script_bytes.py}{\texttt{scripts/script\_bytes.py}} checks the bytes of Lean's lock against the Python builders and the witness script of the KEY's vault~0 spend (level 80), byte for byte.
+\textbf{Digests.} Digests of hash types other than \texttt{SIGHASH\_ALL} are drawn independently per transaction, the challenge of Theorem~2. In Bitcoin two of them can coincide, and the paper's Appendix \texttt{app:types} bounds $\alpha$ for any fixed values. The stop reads only \texttt{SIGHASH\_ALL} digests (\pl{451}{\texttt{z[i]}, line 451}), whose uniformity is proved (\lean{PQSB.favDig_uniform} in \lf{Compose/FavillaAlpha.lean}).
 
-\textbf{Tests: conformance.} \href{\lb/scripts/pqv_conformance.py}{\texttt{scripts/pqv\_conformance.py}} compiles \texttt{pqv.c} unchanged in a small harness; its \texttt{hmac\_sha512} and \texttt{hash160} calls go through wrappers that record them and, in rigged cases, change given answers, as the Lean oracle does. It compares the Lean model of \lf{PQSB/FavillaKey64.lean} per scalar (counter, cell, scalar, opening, commitment, $s\gg204$), per vault (returned, co-signature key counter) and every \texttt{hmac\_sha512} call, its key and 17-byte message, in order.
+\textbf{Side channels.} The timing of HMAC-SHA512 and \texttt{hash160}, cache behaviour, power and EM traces, \texttt{pqv\_stage} and faults depend on the chip and on the hash code of \texttt{g0crypto}, while the model is read from \texttt{pqv.c}.
 
-\textbf{Tests: the run.} 8 December 2026 (\texttt{pqv\_conformance.log}): levels 80 and 88, 21 vaults each: 11 random seeds, 4 fixed seeds, 6 rigged cases (the sampler's edges with a co-signature key valid only at try 65, a scalar that accepts none of its 66 tries, a co-signature key that accepts none of its 66 tries, two equal commitments, cell-order values 0 and $2^{256}-1$). At each level the code made 18 vaults and refused 3; 1585 scalars and more than 4500 \texttt{hmac\_sha512} calls were compared; every call and every field was equal.
-\endgroup
+\subsection{Tests}
+
+\textbf{Bytes.} \href{\lb/scripts/script_bytes.py}{\texttt{scripts/script\_bytes.py}} checks the bytes of Lean's lock against the Python builders and the witness script of the KEY's vault~0 spend (level 80), byte for byte.
+
+\textbf{Conformance.} \href{\lb/scripts/pqv_conformance.py}{\texttt{scripts/pqv\_conformance.py}} compiles \texttt{pqv.c} unchanged in a small harness. Its \texttt{hmac\_sha512} and \texttt{hash160} calls go through wrappers that record them and, in rigged cases, change given answers, as the Lean oracle does. It compares the Lean model of \lf{PQSB/FavillaKey64.lean} with the code per scalar (counter, cell, scalar, opening, commitment, $s\gg204$), per vault (returned, co-signature key counter) and for every \texttt{hmac\_sha512} call, its key and 17-byte message, in order.
+
+\textbf{The run.} 8 December 2026 (\texttt{pqv\_conformance.log}), levels 80 and 88, 21 vaults each: 11 random seeds, 4 fixed seeds and 6 rigged cases. The rigged cases are the sampler's edges with a co-signature key valid only at try 65, a scalar that accepts none of its 66 tries, a co-signature key that accepts none of its 66 tries, two equal commitments, and cell-order values 0 and $2^{256}-1$. At each level the code made 18 vaults and refused 3; 1585 scalars and more than 4500 \texttt{hmac\_sha512} calls were compared, and every call and every field was equal.
 
 \end{document}
