@@ -329,6 +329,88 @@ import Introspection
 #print axioms Introspection.PQSB.segwit_alpha_80
 #check @Introspection.Script.Construction.flightAdvantageJoint_le_guard
 #print axioms Introspection.Script.Construction.flightAdvantageJoint_le_guard
+#check @Introspection.PQSB.segwit_at_rest_wide
+#print axioms Introspection.PQSB.segwit_at_rest_wide
+#check @Introspection.PQSB.segwit_at_rest_real_wide
+#print axioms Introspection.PQSB.segwit_at_rest_real_wide
+#check @Introspection.PQSB.Script.tags_impl
+#print axioms Introspection.PQSB.Script.tags_impl
+#check @Introspection.PQSB.Script.tags_opening
+#print axioms Introspection.PQSB.Script.tags_opening
+#check @Introspection.PQSB.tags_lock_at_rest
+#print axioms Introspection.PQSB.tags_lock_at_rest
+#check @Introspection.PQSB.tags_lock_at_rest_real
+#print axioms Introspection.PQSB.tags_lock_at_rest_real
+#check @Introspection.PQSB.lock_in_flight
+#print axioms Introspection.PQSB.lock_in_flight
+#check @Introspection.PQSB.lock_in_flight_real
+#print axioms Introspection.PQSB.lock_in_flight_real
+#check @Introspection.PQSB.lock_flight_valid
+#print axioms Introspection.PQSB.lock_flight_valid
+#check @Introspection.PQSB.pool_bridge
+#print axioms Introspection.PQSB.pool_bridge
+#check @Introspection.PQSB.pool_forger_event
+#print axioms Introspection.PQSB.pool_forger_event
+#check @Introspection.PQSB.pool_forgerBound
+#print axioms Introspection.PQSB.pool_forgerBound
+#check @Introspection.PQSB.pool_simulatable
+#print axioms Introspection.PQSB.pool_simulatable
+#check @Introspection.PQSB.prob_orders_le
+#print axioms Introspection.PQSB.prob_orders_le
+#check @Introspection.PQSB.segwitSearch_eq_poolSearch
+#print axioms Introspection.PQSB.segwitSearch_eq_poolSearch
+#check @Introspection.PQSB.pool_lock_in_flight_ecdsa
+#print axioms Introspection.PQSB.pool_lock_in_flight_ecdsa
+#check @Introspection.PQSB.pool_lock_in_flight_real_ecdsa
+#print axioms Introspection.PQSB.pool_lock_in_flight_real_ecdsa
+#check @Introspection.PQSB.tags_lock_in_flight_ecdsa
+#print axioms Introspection.PQSB.tags_lock_in_flight_ecdsa
+#check @Introspection.PQSB.tags_lock_in_flight_real_ecdsa
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_ecdsa
+#check @Introspection.PQSB.tags_lock_in_flight_real_64
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_64
+#check @Introspection.PQSB.tags_lock_in_flight_real_72
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_72
+#check @Introspection.PQSB.tags_lock_in_flight_real_77
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_77
+#check @Introspection.PQSB.tags_lock_in_flight_real_79
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_79
+#check @Introspection.PQSB.tags_lock_in_flight_real_80
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_80
+#check @Introspection.PQSB.tags_lock_in_flight_real_85
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_85
+#check @Introspection.PQSB.tags_lock_in_flight_real_87
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_87
+#check @Introspection.PQSB.tags_lock_in_flight_real_88
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_88
+#check @Introspection.PQSB.tags_lock_in_flight_real_93
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_93
+#check @Introspection.PQSB.tags_lock_in_flight_real_95
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_95
+#check @Introspection.PQSB.tags_lock_in_flight_80
+#print axioms Introspection.PQSB.tags_lock_in_flight_80
+#check @Introspection.PQSB.tags_alpha_64
+#print axioms Introspection.PQSB.tags_alpha_64
+#check @Introspection.PQSB.tags_alpha_72
+#print axioms Introspection.PQSB.tags_alpha_72
+#check @Introspection.PQSB.tags_alpha_77
+#print axioms Introspection.PQSB.tags_alpha_77
+#check @Introspection.PQSB.tags_alpha_79
+#print axioms Introspection.PQSB.tags_alpha_79
+#check @Introspection.PQSB.tags_alpha_80
+#print axioms Introspection.PQSB.tags_alpha_80
+#check @Introspection.PQSB.tags_alpha_85
+#print axioms Introspection.PQSB.tags_alpha_85
+#check @Introspection.PQSB.tags_alpha_87
+#print axioms Introspection.PQSB.tags_alpha_87
+#check @Introspection.PQSB.tags_alpha_88
+#print axioms Introspection.PQSB.tags_alpha_88
+#check @Introspection.PQSB.tags_alpha_93
+#print axioms Introspection.PQSB.tags_alpha_93
+#check @Introspection.PQSB.tags_alpha_95
+#print axioms Introspection.PQSB.tags_alpha_95
+#check @Introspection.PQSB.tags_alpha_96
+#print axioms Introspection.PQSB.tags_alpha_96
 
 #print axioms Introspection.Malleable.HashChain.advantage_distinct_le
 #print axioms Introspection.Malleable.HashChain.advantage_distinct_tight_le

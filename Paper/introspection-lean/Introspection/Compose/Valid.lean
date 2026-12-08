@@ -1,13 +1,13 @@
 import Introspection.Compose.Basic
 
 /-! An accepted spend verifies in the base scheme: from the selection arguments for every
-    component (`SegwitBridge`, `LegacyBridge`) to the verification of `segwitBase`,
-    `legacyBase` and `favillaBase` at the keys that their builders return.
+    component (`LegacyBridge`, `SegwitBridge`) to the verification of `legacyBase` and
+    `favillaBase` at the keys that their builders return. For any lock with a pool rule
+    (`LockBridge`, the lock with pins and the lock with tags included) and `segwitBase`, it is
+    `lock_flight_valid` (`Compose/LockBasic.lean`).
 
-    * `segwit_flight_valid`: a witness that the PQSB-segwit lock accepts in flight gives,
-      through `ext`, `h + c` components that `segwitBase` verifies.
-    * `legacy_flight_valid`: the same for PQSB-legacy and `legacyBase` (alias openings
-      included).
+    * `legacy_flight_valid`: a witness that the PQSB-legacy lock accepts in flight gives,
+      through `ext`, `t` components that `legacyBase` verifies (alias openings included).
     * `favilla_flight_valid`: the same for the Favilla KEY and `favillaBase`, whose chain points
       are the hash points of the KEY's oracle (`chainPt`).
 
@@ -44,26 +44,6 @@ theorem flight_walk_chainPt {B D Y Mn J : Type} {E : ℕ} (enc : Fin E → ℕ �
   induction j with
   | zero => rfl
   | succ j ih => rw [walk_succ, walk_succ, ih]; rfl
-
-/-- An accepted PQSB-segwit spend verifies in `segwitBase`. -/
-theorem segwit_flight_valid {W : Type} {E : ℕ} (Lw : ℕ) [NeZero (freeWidth Lw E)]
-    (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ) (ht : 0 < h + c) (chk : Checks W)
-    (EnvOk : Script.Env → Prop) (henv : ∀ H w, EnvOk (chk.env H w)) (pub : Bytes)
-    (lims : List ℕ) (hlims : lims.length = h)
-    (ext : Script.Stack → (Fin (h + c) → Sel E) × (Fin (h + c) → Bytes))
-    (hbridge : SegwitBridge EnvOk E h c ext) :
-    ∀ H, ∀ k ∈ support ((segwitBase Lw aux N (h + c) ht).keygen H), ∀ w g,
-      segwitFlight chk pub lims c H ((segwitBase Lw aux N (h + c) ht).pk k) w g →
-      (segwitBase Lw aux N (h + c) ht).verify H ((segwitBase Lw aux N (h + c) ht).pk k)
-        (ext g).1 (ext g).2 = true := by
-  intro H k hk w g ⟨cs, hcs⟩
-  have hp : ∀ e, ((segwitBase Lw aux N (h + c) ht).pk k e).val.length = 20 :=
-    segwitChain_pk_length Lw aux H (mem_support_retry hk)
-  have hv := hbridge (chk.env H w) (henv H w) _ pub lims hlims hp g cs hcs
-  show (true && decide (Chain.Valid segwitLen (enc segwitTag) (dec segwitTag) H _ (ext g).1
-    (ext g).2)) = true
-  rw [Bool.true_and]
-  exact decide_eq_true hv
 
 /-- An accepted PQSB-legacy spend verifies in `legacyBase`, for a key with `KeyOk`. -/
 theorem legacy_flight_valid {W A : Type} (L : Script.Legacy) (N Lw : ℕ) (n : Fin L.S → ℕ)

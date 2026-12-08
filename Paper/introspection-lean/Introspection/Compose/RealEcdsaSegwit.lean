@@ -5,7 +5,8 @@ import Introspection.Compose.AlphaSegwit
 
     `segwit_lock_in_flight_real_ecdsa`: `segwit_lock_in_flight_ecdsa` (`Compose/AlphaSegwit.lean`)
     for the real builder, run again until its commitments are pairwise distinct, with no cap on
-    the runs (`Unbounded.rerunFuel`): `segwit_lock_in_flight_real_keys` (`Compose/Real.lean`) for
+    the runs (`Unbounded.rerunFuel`): PQSB-segwit in flight with the real builder and the
+    selection argument proved (`segwit_lock_in_flight_real_keys`, `Compose/Real.lean`) for
     Core's ECDSA checks at the transaction digests (`segwitChecks`), the signer of Proposition 3
     (`segwitSearch`) and `ext = segwitExtAll`, with every hypothesis discharged. The bound of the
     capped builder,
@@ -17,10 +18,13 @@ import Introspection.Compose.AlphaSegwit
 
     Proof. The signer `segwitSearch` reads the builder only through its public key and its
     signing, which do not depend on the cap of the runs: `segwitConRealA` takes it at the cap `0`,
-    and any cap gives the same function. `ForgerBound` reads the key generation nowhere, so
-    `segwit_forgerBound` is the bound of `segwitConRealA` as it stands; `segwit_simulatable` passes
-    to it by `simulatable_of_congr`. Neither needs the keys that the builder returns: the signer
-    checks its guard `SegwitKeyOk` itself (`segwitOrd`) and fails at the keys without it.
+    and any cap gives the same function. So `segwitConRealA` is `poolConRealA` at the lock with
+    pins (`pinsLock`, the cap counted by `arrangementCount`; the signers agree,
+    `segwitSearch_eq_poolSearch`), and the theorem is the instance of
+    `pool_lock_in_flight_real_ecdsa` (`Compose/PoolEcdsa.lean`) there, with the facts of the
+    lock with pins (`pins_impl`, `pins_aimOk`, `pins_reads`, `pins_pads`, `pins_orderCount`).
+    The signer checks its guard `SegwitKeyOk` itself (`segwitOrd`) and fails at the keys
+    without it, so no fact about the keys that the builder returns is needed.
 
     The setting, as in `segwit_lock_in_flight_ecdsa`: the curve model `CurveData` with the
     secp256k1 constants, any key decoding, uniform and independent 256-bit digests per label;
@@ -70,18 +74,20 @@ theorem segwit_lock_in_flight_real_ecdsa {M R : Type} [Fintype M] [Fintype R] [D
   have hE0 : 0 < E := by omega
   have hEb : E < 256 ^ 3 := by omega
   have ht : 0 < h + c := by omega
-  obtain ⟨sim, hΓ, hsim⟩ := segwit_simulatable C key hE0 hEb Lw aux 0 h c hch ht μ D gate pub
-  refine (segwit_lock_in_flight_real_keys hE4 hE Lw hm aux hh hch hhc ht
-    (segwitChecks C key h (Script.gatePc E c (List.ofFn D))) (segwitChecks_keyLen C key h _) pub
-    (List.ofFn D) List.length_ofFn (segwitSearch hE0 Lw aux 0 h c ht μ D gate)
-    (segwitSearch_sign hE0 hEb Lw aux 0 h c hch ht μ D gate) sim (segwitAlpha μ D) (2 ^ (h + 1))
-    (segwit_forgerBound C hr hc key hE0 hEb hE Lw aux 0 h c hch ht hh hhc μ D hD gate pub)
-    (Script.Construction.simulatable_of_congr
-      (segwitConA C key hE0 hEb Lw aux 0 h c hch ht μ D gate pub)
-      (segwitConRealA C key hE0 hEb Lw aux h c hch ht μ D gate pub) rfl (fun _ => rfl) rfl rfl
-      rfl hΓ)
-    T Qc Qh 0 hsim adv hadv).trans (le_of_eq ?_)
-  simp only [Nat.add_zero, add_mul, one_mul]
+  have e : segwitConRealA C key hE0 hEb Lw aux h c hch ht μ D gate pub =
+      poolConRealA C key hE0 Lw aux h c ht μ D gate (pinsLock hE0 h c pub (List.ofFn D))
+        (_root_.PQSB.arrangementCount E c h) (pins_reads hE0 hEb h c hch pub (List.ofFn D)) := by
+    unfold segwitConRealA poolConRealA segwitConReal lockConReal
+    congr 1
+    exact segwitSearch_eq_poolSearch hE0 Lw aux 0 h c ht μ D gate pub (List.ofFn D)
+  rw [e]
+  exact pool_lock_in_flight_real_ecdsa C hr hc key hE4 (hE.trans (by norm_num)) Lw hm aux ht
+    hhc μ D hD gate _
+    (pins_impl hE0 hh hch hhc
+      (lt_of_le_of_lt (show E + 3 * h + 1 ≤ 441 by omega) (by norm_num)) pub _ List.length_ofFn)
+    (pins_aimOk hE0 h c hch pub _) (pins_reads hE0 hEb h c hch pub _)
+    (pins_pads hE0 h c hch pub _) (_root_.PQSB.arrangementCount E c h)
+    (fun G Tg => (pins_orderCount hE0 h c pub _ G Tg).le) T Qc Qh adv hadv
 
 /-- **The 88-bit lock in flight with the real builder** (`sec:segwit-inst`): 79 commitments, 9
     positions, 4 pins, the lengths `(55, 59, ..., 59)` and at most 120 arrangements give

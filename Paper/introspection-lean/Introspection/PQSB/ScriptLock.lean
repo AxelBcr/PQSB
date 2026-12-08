@@ -60,6 +60,9 @@ def Op.code : Op → List Byte
   | .checkSigVerify => [byte 0xad]
   | .checkMultiSig => [byte 0xae]
   | .checkMultiSigVerify => [byte 0xaf]
+  | .threeDup => [byte 0x6f]
+  | .sub => [byte 0x94]
+  | .abs => [byte 0x90]
 
 def serialize (ops : List Op) : List Byte := ops.flatMap Op.code
 

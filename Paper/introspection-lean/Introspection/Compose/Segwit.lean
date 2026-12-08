@@ -1,5 +1,4 @@
-import Introspection.Compose.Generic
-import Introspection.Compose.Valid
+import Introspection.Compose.LockFlight
 
 /-! PQSB-segwit in flight: Theorem 2 composed with `segwit_at_rest` and the lock script.
 
@@ -18,6 +17,8 @@ import Introspection.Compose.Valid
     carries the honest openings (`hs`), and any challenge structure `chk`, the forger wins with
     probability at most
     `Γ·(Qh + Qs + 1)·2^-152 + (Qh + 1)·2^-152 + (Qc·T + T(T-1)/2)/|R| + (Qc + 1)·α`.
+    It is `lock_in_flight` (`Compose/LockFlight.lean`, any lock script) at the lock with pins:
+    `segwitCon` is `lockCon` there, and `SegwitBridge.toLock` gives its `LockBridge`.
 
     Hypotheses of this theorem, each a statement of its own, and where they are discharged:
     * `hbridge : SegwitBridge EnvOk E h c ext`: the pool rule for every position, with the
@@ -53,7 +54,8 @@ noncomputable abbrev segwitCon {W : Type} {E : ℕ} (Lw : ℕ) [NeZero (freeWidt
   Script.Construction.ofLock (segwitBase Lw aux N (h + c) ht) (segwitFlight chk pub lims c)
     search ext hs
 
-/-- PQSB-segwit in flight: Theorem 2 with `segwit_at_rest` for both base adversaries. -/
+/-- PQSB-segwit in flight: `lock_in_flight` at the lock with pins, for the `E ≤ 110` of
+    `segwit_at_rest`. -/
 theorem segwit_lock_in_flight {W M R : Type} [Fintype M] [Fintype R] [DecidableEq M]
     [DecidableEq R] [SampleableType W] [SampleableType R] {E N h c : ℕ} (hE4 : 4 ≤ E)
     (hE : E ≤ 110) (Lw : ℕ) [NeZero (freeWidth Lw E)] (hm : 2 ^ 200 ≤ freeWidth Lw E)
@@ -76,12 +78,8 @@ theorem segwit_lock_in_flight {W M R : Type} [Fintype M] [Fintype R] [DecidableE
         (segwitFlight chk pub lims c) adv ≤
       Γ * (((Qh + Qs + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹) + ((Qh + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹ +
         ((Qc * T + T * (T - 1) / 2 : ℕ) : ℝ≥0∞) / Fintype.card R + (Qc + 1) * α :=
-  (segwitCon Lw aux N h c ht chk pub lims search ext hs).flight_le_of_base _
-    (fun H k hk => Script.Construction.ofLock_accepts _ _ _ _ _ (fun _ => True)
-      (fun H k hk _ => segwit_flight_valid Lw aux N h c ht chk EnvOk henv pub lims hlims ext
-        hbridge H k hk) H k hk trivial)
-    (fun Q => ((Q + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹)
-    (fun B Q hB => segwit_at_rest hE4 hE Lw hm aux _ _ ht ht10 hN B Q hB)
-    sim α Γ hα hΓ T Qc Qh Qs hsim adv hadv
+  lock_in_flight hE4 (hE.trans (by norm_num)) Lw hm aux hN ht ht10 chk EnvOk henv
+    (fun p => Script.segwitLock p pub lims c) ext (hbridge.toLock pub lims hlims) search hs sim α
+    Γ hα hΓ T Qc Qh Qs hsim adv hadv
 
 end Introspection.PQSB

@@ -62,3 +62,6 @@ import Introspection.Compose.RealEcdsaLegacy
 import Introspection.Compose.FavillaAlpha
 import Introspection.Malleable.HashChain
 import Introspection.Malleable.HashChainExample
+import Introspection.PQSB.TagsAtRest
+import Introspection.Compose.TagsLevels
+import Introspection.Compose.AlphaSim

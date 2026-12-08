@@ -37,11 +37,12 @@ import Introspection.Compose.SegwitFlight
       (`segwitChecks`), the lengths `D` and the KEY's refusal `pqvOrd c h μ ord`.
     * `favilla_forgerBound`: its signer guarded by `FavKeyOk` has `ForgerBound (segwitAlpha μ D)`.
 
-    Proof. As `segwit_forgerBound`: a released `g₀` is `segwitFill` of the selection of the order
-    `es₀ ∈ segwitRel` (`pqvOrd_some`) and its run `r` (`segwitFill_read`). An accepted variant
-    under the KEY's oracle `G` is accepted under `fun x => G (.inl x)` (`favillaFlight`) and
-    follows the same signature of `segwitBase` (`flight_walk_chainPt`), so `segwit_forger_event`
-    gives an arrangement passing every position, and `prob_pinned_le` counts the digests. -/
+    Proof. As `pool_forgerBound` at the lock with pins: a released `g₀` is `segwitFill` of the
+    selection of the order `es₀ ∈ segwitRel` (`pqvOrd_some`) and its run `r`
+    (`segwitFill_read`). An accepted variant under the KEY's oracle `G` is accepted under
+    `fun x => G (.inl x)` (`favillaFlight`) and follows the same signature of `segwitBase`
+    (`flight_walk_chainPt`), so `segwit_forger_event` gives an arrangement passing every
+    position, and `prob_pinned_le` counts the digests. -/
 namespace Introspection.Script
 open OracleComp OracleSpec Malleable
 open scoped ENNReal

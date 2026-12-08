@@ -24,16 +24,20 @@ import Introspection.Malleable.CommitRevealChainRerun
       `legacy_at_rest` under its earlier name.
     * `segwit_at_rest`: PQSB-segwit with `4 ≤ E ≤ 110` entries, the builder run
       again while two commitments are equal, at most `N + 1 ≥ 2` runs: advantage at
-      most `(Q + 1)·2^-152`.
+      most `(Q + 1)·2^-152`. It is the instance at `E ≤ 110` of `segwit_at_rest_wide`, the
+      same bound for `4 ≤ E ≤ 126`.
 
     Counts. The theorems cover `S + K ≤ 400` entries (PQSB-legacy) and at most 110
-    commitments (PQSB-segwit). These limits are hypotheses, not checks of the builders:
-    the library builders accept at least 440 and 126. The levels of the app are covered:
+    commitments (PQSB-segwit; 126 for `segwit_at_rest_wide`). These limits are hypotheses,
+    not checks of the builders: the library builders accept at least 440 and 126. The
+    levels of the app are covered:
     PQSB-legacy has 356 entries (levels 92 to 124), 349 or 350 (132; the paper has two
     132-bit rows) and 345 (140), and 237 and 164 in the paper's two smaller 124-bit rows.
     PQSB-segwit has
-    79 or 88 (builder levels), 90 (old files without pins), 110 (the paper's 91-bit lock).
-    The old no-pin layouts have 121 commitments, more than the hypothesis `E ≤ 110` allows.
+    79 or 88 (builder levels), 90 (old files without pins), 110 (the paper's 91-bit lock), and
+    113 or 82 for the lock with tags. The old no-pin layouts have 121 commitments, more than the
+    hypothesis `E ≤ 110` allows; `segwit_at_rest_wide` covers them, and the 113 of the lock
+    with tags (`tags_lock_at_rest`, `TagsAtRest.lean`).
 
     Proof. `Redraw.advantage_redraw_capA_le_paper` at the cap `T = 7` and
     `RerunMul.advantage_rerun_le_mul_paper` at `T = 1`, with the facts of `Layout.lean`,
@@ -48,10 +52,10 @@ import Introspection.Malleable.CommitRevealChainRerun
       `(Q + 1)·2^-174` (with `t ≤ 2^10`), `2^-178` (the alias term) and `2^-174`, in total
       at most `(Q + 1)·512·2^-159 = (Q + 1)·2^-150`. `legacy_at_rest` follows: the alias
       openings only help the adversary (`Redraw.advantage_deployed_le_deployedA`).
-    * PQSB-segwit. `ρ = (E(E-1)/2)·2^-160 ≤ 2^-147` (`segwit_rho_le`), so
-      `(1 - ρ)⁻¹ ≤ 1 + 2^-13`. The terms are at most `(Q + 1)·111·2^-159`, `2^-184`,
-      `2^-256` (`ρ^2 ≤ 2^-294`) and `(Q + 1)·2^-178`, in total at most
-      `(Q + 1)·128·2^-159 = (Q + 1)·2^-152`.
+    * PQSB-segwit (`segwit_at_rest_wide`). `ρ = (E(E-1)/2)·2^-160 ≤ 2^-147`
+      (`segwit_rho_le_wide`, `E ≤ 126`), so `(1 - ρ)⁻¹ ≤ 1 + 2^-13`. The terms are at most
+      `(Q + 1)·127·2^-159`, `2^-184`, `2^-256` (`ρ^2 ≤ 2^-294`) and `(Q + 1)·2^-178`, in total
+      at most `(Q + 1)·128·2^-159 = (Q + 1)·2^-152`.
 
     Setting. Queries are classical only; quantum forgers are a separate project. The
     hash functions are random oracles, told apart by their tags; SHA1 is broken for
@@ -101,9 +105,10 @@ import Introspection.Malleable.CommitRevealChainRerun
 
     The uncapped builders. The real builders have no cap on the redraws (or reruns).
     `AtRestReal.lean` proves the same bounds for them (`legacy_at_rest_real`,
-    `legacy_at_rest_script_real`, `legacy_at_rest_real_per_loop`, `segwit_at_rest_real`),
-    and `LockReal.lean` against the lock scripts (`legacy_lock_at_rest_real`,
-    `segwit_lock_at_rest_real`). There the law of a loop is the supremum over its fuel (least
+    `legacy_at_rest_script_real`, `legacy_at_rest_real_per_loop`, `segwit_at_rest_real`, and
+    `segwit_at_rest_real_wide` for `E ≤ 126`), and `LockReal.lean` against the lock scripts
+    (`legacy_lock_at_rest_real`, `segwit_lock_at_rest_real`; `tags_lock_at_rest_real` in
+    `TagsAtRest.lean`). There the law of a loop is the supremum over its fuel (least
     fixed point), which Lean takes as the definition: it has no unbounded loop to derive it
     from. Still on paper: that semantics, the list loop of `legacy_four.py` with one budget
     of draws for all list secrets, and the order of the cell shuffles
@@ -146,12 +151,14 @@ theorem legacy_rho_le {S K : ℕ} (hSK : S + K ≤ 400) (i : Fin (S + K)) :
   rw [div_le_iff₀ (by positivity)]
   nlinarith
 
-/-- `ρ ≤ 2^-147` for PQSB-segwit: `ρ = (E(E-1)/2)·2^96/2^256` with `E(E-1)/2 < 2^13`. -/
-theorem segwit_rho_le {E : ℕ} (hE : E ≤ 110) :
+/-- `ρ ≤ 2^-147` for PQSB-segwit up to 126 entries, every pool that the builder accepts at the
+    longest length `D = 59` (127 leaves a cell no free part): `ρ = (E(E-1)/2)·2^96/2^256` with
+    `E(E-1)/2 ≤ 7875 < 2^13`. -/
+theorem segwit_rho_le_wide {E : ℕ} (hE : E ≤ 126) :
     RerunMul.rhoRound Answer E (2 ^ 96) ≤ (2 ^ 147)⁻¹ := by
   have hc : ((E * (E - 1) / 2 : ℕ) : ℝ) ≤ 2 ^ 13 := by
     have : E * (E - 1) / 2 ≤ 2 ^ 13 :=
-      (Nat.div_le_div_right (Nat.mul_le_mul hE (by omega : E - 1 ≤ 109))).trans (by norm_num)
+      (Nat.div_le_div_right (Nat.mul_le_mul hE (by omega : E - 1 ≤ 125))).trans (by norm_num)
     exact_mod_cast this
   refine (ENNReal.toReal_le_toReal
     (by simp [RerunMul.rhoRound, ENNReal.div_eq_top, ENNReal.mul_eq_top]) (by simp)).mp ?_
@@ -286,19 +293,13 @@ theorem legacy_at_rest_of_script {A : Type} {S K t N : ℕ} (hSK : S + K ≤ 400
 
 /-! ## PQSB-segwit -/
 
-/-- PQSB-segwit at rest: about 152 bits.
-
-    The builder (`p2wsh.Lock.generate`) refuses a key with two equal commitments, and
-    the user runs it again under the same hash functions: `withRetry` with at most
-    `N + 1` runs, the last key kept even if it is refused. The bound holds for any
-    number `N + 1 ≥ 2` of runs; `segwit_at_rest_real` (`AtRestReal.lean`) passes it to
-    the builder run again until it succeeds.
-
-    For `4 ≤ E ≤ 110` entries (`4 = L²` for chains of `L = 2` links), any cell order
-    `aux`, cells whose free parts hold at least `2^200` scalars, signatures of
-    `t ≤ 2^10` openings, any `allowed` and `adm`, and every adversary that makes at
-    most `Q` queries, the advantage is at most `(Q + 1)·2^-152`. -/
-theorem segwit_at_rest {E t N : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ)
+/-- PQSB-segwit at rest for up to 126 commitments, every pool that the builder accepts at the
+    longest length `D = 59`, the 113 of the lock with tags included: the bound of
+    `segwit_at_rest`, `(Q + 1)·2^-152`. The terms of the bound are at most
+    `(Q + 1)·127·2^-159`, `252^2·2^-200 + ...`, `ρ²` and `(Q + 2^11)·504·2^-200`
+    (`(Q + 1)·2^-152.02` in all; `2^-152.18` at `E = 113`). `segwit_at_rest` is its instance
+    at `E ≤ 110`. -/
+theorem segwit_at_rest_wide {E t N : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 126) (Lw : ℕ)
     [NeZero (freeWidth Lw E)] (hm : 2 ^ 200 ≤ freeWidth Lw E)
     (aux : ProbComp (Equiv.Perm (Fin E)))
     (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
@@ -309,10 +310,10 @@ theorem segwit_at_rest {E t N : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ)
         (Redraw.oneShot aux (segwitF Lw)) allowed adm ht).withRetry
           (fun p => decide (Function.Injective p)) N) adv ≤
       ((Q + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹ := by
-  have hlen1 : ∑ e : Fin E, (segwitLen e - 1) ≤ 110 := by simp [segwitLen]; omega
-  have hlen : ∑ e : Fin E, segwitLen e ≤ 220 := by simp [segwitLen]; omega
-  have hE' : (E : ℝ≥0∞) ≤ 110 := by exact_mod_cast hE
-  have hrho := segwit_rho_le hE
+  have hlen1 : ∑ e : Fin E, (segwitLen e - 1) ≤ 126 := by simp [segwitLen]; omega
+  have hlen : ∑ e : Fin E, segwitLen e ≤ 252 := by simp [segwitLen]; omega
+  have hE' : (E : ℝ≥0∞) ≤ 126 := by exact_mod_cast hE
+  have hrho := segwit_rho_le_wide hE
   have hrho' : RerunMul.rhoRound Answer E (2 ^ 96) ≤ (2 ^ 23)⁻¹ :=
     hrho.trans (ENNReal.inv_le_inv.mpr (pow_le_pow_right₀ one_le_two (by norm_num)))
   have hfac : (1 - RerunMul.rhoRound Answer E (2 ^ 96))⁻¹ ≤ 1 + (2 ^ 13)⁻¹ :=
@@ -324,23 +325,49 @@ theorem segwit_at_rest {E t N : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ)
     (segwit_hdisj Lw aux) _ (segwit_guessBound Lw hm aux) (segwit_injective Lw aux) (T := 1) hN
     adv Q hQ).trans ?_
   rw [card_answer]
-  calc _ ≤ ((Q + 1 : ℕ) : ℝ≥0∞) * (111 * (2 ^ 159)⁻¹) + (2 ^ 184)⁻¹ + (2 ^ 256)⁻¹ +
+  calc _ ≤ ((Q + 1 : ℕ) : ℝ≥0∞) * (127 * (2 ^ 159)⁻¹) + (2 ^ 184)⁻¹ + (2 ^ 256)⁻¹ +
         ((Q + 1 : ℕ) : ℝ≥0∞) * (2 ^ 178)⁻¹ := by
         gcongr ?_ + ?_ + ?_ + ?_
-        · calc _ ≤ (1 + (2 ^ 13)⁻¹) * (((Q + 1 : ℕ) : ℝ≥0∞) * 110 *
+        · calc _ ≤ (1 + (2 ^ 13)⁻¹) * (((Q + 1 : ℕ) : ℝ≥0∞) * 126 *
                 (2 * ((2 ^ 96 : ℕ) : ℝ≥0∞) / ((2 ^ 256 : ℕ) : ℝ≥0∞) + (2 ^ 200)⁻¹) +
-              ((Q + 1 : ℕ) : ℝ≥0∞) * ((110 * (220 + 2) : ℕ) : ℝ≥0∞) /
+              ((Q + 1 : ℕ) : ℝ≥0∞) * ((126 * (252 + 2) : ℕ) : ℝ≥0∞) /
                 ((2 ^ 256 : ℕ) : ℝ≥0∞)) := by gcongr
             _ ≤ _ := by toReal_le
-        · calc _ ≤ (((110 * (1 + 1)) ^ 2 : ℕ) : ℝ≥0∞) * (2 ^ 200)⁻¹ +
-                ((((1 + 1) * 110) * ((1 + 1) * 220) : ℕ) : ℝ≥0∞) / ((2 ^ 256 : ℕ) : ℝ≥0∞) :=
+        · calc _ ≤ (((126 * (1 + 1)) ^ 2 : ℕ) : ℝ≥0∞) * (2 ^ 200)⁻¹ +
+                ((((1 + 1) * 126) * ((1 + 1) * 252) : ℕ) : ℝ≥0∞) / ((2 ^ 256 : ℕ) : ℝ≥0∞) :=
                 by gcongr
             _ ≤ _ := by toReal_le
         · calc _ ≤ ((2 ^ 147 : ℝ≥0∞)⁻¹) ^ (1 + 1) := by gcongr
             _ ≤ _ := by toReal_le
-        · calc _ ≤ ((Q + 2 ^ 10 * 2 : ℕ) : ℝ≥0∞) * ((110 * (1 + 1) * 2 : ℕ) : ℝ≥0∞) *
+        · calc _ ≤ ((Q + 2 ^ 10 * 2 : ℕ) : ℝ≥0∞) * ((126 * (1 + 1) * 2 : ℕ) : ℝ≥0∞) *
               ((2 ^ 200)⁻¹ + ((2 ^ 256 : ℕ) : ℝ≥0∞)⁻¹) := by gcongr
             _ ≤ _ := by toReal_le
     _ ≤ _ := by toReal_le
+
+/-- PQSB-segwit at rest: about 152 bits.
+
+    The builder (`p2wsh.Lock.generate`) refuses a key with two equal commitments, and
+    the user runs it again under the same hash functions: `withRetry` with at most
+    `N + 1` runs, the last key kept even if it is refused. The bound holds for any
+    number `N + 1 ≥ 2` of runs; `segwit_at_rest_real` (`AtRestReal.lean`) passes it to
+    the builder run again until it succeeds.
+
+    For `4 ≤ E ≤ 110` entries (`4 = L²` for chains of `L = 2` links), any cell order
+    `aux`, cells whose free parts hold at least `2^200` scalars, signatures of
+    `t ≤ 2^10` openings, any `allowed` and `adm`, and every adversary that makes at
+    most `Q` queries, the advantage is at most `(Q + 1)·2^-152`. It is
+    `segwit_at_rest_wide` at `E ≤ 110`. -/
+theorem segwit_at_rest {E t N : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ)
+    [NeZero (freeWidth Lw E)] (hm : 2 ^ 200 ≤ freeWidth Lw E)
+    (aux : ProbComp (Equiv.Perm (Fin E)))
+    (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
+    (adm : (Fin t → Sel E) → Bool) (ht : 0 < t) (ht10 : t ≤ 2 ^ 10) (hN : 1 ≤ N)
+    (adv : Adversary Point Answer (Fin E → Bytes) (Sel E) Bytes t) (Q : ℕ)
+    (hQ : ∀ p, ∀ a ∈ support (adv p), a.Within Q) :
+    advantage ((Chain.scheme segwitLen (enc segwitTag) (dec segwitTag)
+        (Redraw.oneShot aux (segwitF Lw)) allowed adm ht).withRetry
+          (fun p => decide (Function.Injective p)) N) adv ≤
+      ((Q + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹ :=
+  segwit_at_rest_wide hE4 (hE.trans (by norm_num)) Lw hm aux allowed adm ht ht10 hN adv Q hQ
 
 end Introspection.PQSB

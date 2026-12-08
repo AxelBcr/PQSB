@@ -1,10 +1,12 @@
-"""Compare the lock scripts of Introspection/PQSB/ScriptLock.lean with the Python builders.
+"""Compare the lock scripts of Introspection/PQSB/ScriptLock.lean and TagsBasic.lean with the
+Python builders.
 
-Bytes. For every level of p2wsh_pins.LEVELS, the deployed 91-bit layout of the paper (DEPLOYED)
-and the old layout of p2wsh.py without pins, the script of p2wsh_pins.script_of on random
-commitments and key, and for every level of legacy_four.LEVELS the script of a lock that
+Bytes. For every level of p2wsh_pins.LEVELS, the deployed 91-bit layout of the paper (DEPLOYED),
+the old layout of p2wsh.py without pins and every level of p2wsh_tags.LEVELS (three layouts,
+TAG_LAYOUTS), the script of p2wsh_pins.script_of, p2wsh.script_of or p2wsh_tags.script_of on
+random commitments and key, and for every level of legacy_four.LEVELS the script of a lock that
 legacy_four.Lock.level generates, are written next to the bytes that Lean computes from the same
-public data (segwitLock, legacyLock).
+public data (segwitLock, tagsLock, legacyLock).
 
 Mainnet. The lock scripts of the mainnet spends (script_bytes_mainnet.json, fetched once from
 mempool.space, so the check runs offline): the witness scripts of the PQSB-segwit spends and the
@@ -16,12 +18,19 @@ lock (legacyLock) are compared.
 
 Honest runs. For the same levels, Lean's interpreter (Script.run) runs the Lean script on an
 honest stack laid out as the Python signer lays it out (p2wsh.Lock.witness with the picks and
-pins of p2wsh_pins.picks; legacy_four.Lock.script_sig with the indices of _layout), under a toy
-computable oracle and signature checks that always pass. Every run must accept: the model does
-not reject what the builders spend, so the theorems about it are not vacuous.
+pins of p2wsh_pins.picks; legacy_four.Lock.script_sig with the indices of _layout;
+p2wsh_tags.TagLock.witness with the numbers and tags of p2wsh_tags.solve_tags on random
+distinct entries, redrawn until the tags fit), under a toy computable oracle and signature
+checks that always pass. Every run must accept: the model does not reject what the builders
+spend, so the theorems about it are not vacuous.
+
+Negative runs. Each level of p2wsh_tags.LEVELS also runs two tampered witnesses that must be
+rejected: two tags exchanged, and one number moved by one. The oracle Hc keeps 8 bits of each
+hash (93 distinct commitments among 113 openings), so a tampered run could pass by chance; the
+runs of the lock with tags use Ht, whose 64 bits make that impossible.
 
 Lean runs in WSL on the build tree of check.sh, which must hold a built
-Introspection.PQSB.ScriptLock (check.sh Introspection/PQSB/ScriptLock.lean --build).
+Introspection.PQSB.TagsBasic (check.sh Introspection/PQSB/TagsBasic.lean --build).
 
     python Paper/introspection-lean/scripts/script_bytes.py
 """
@@ -34,7 +43,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'pqai-btc-everything' / 'implementation-app'))
-from qsb2 import p2wsh, p2wsh_pins, legacy_four  # noqa: E402
+from qsb2 import p2wsh, p2wsh_pins, p2wsh_tags, legacy_four  # noqa: E402
 
 GEN = '.script_bytes/Gen.lean'      # in the WSL build tree, not in the sources
 DATA = pathlib.Path(__file__).with_name('script_bytes_mainnet.json')
@@ -42,9 +51,13 @@ DATA = pathlib.Path(__file__).with_name('script_bytes_mainnet.json')
 # The deployed 91-bit layout of the paper, not a level of p2wsh_pins.LEVELS: limits, n, pins.
 DEPLOYED = {91: ((54,) + (59,) * 7, 110, 4)}
 
+# The layouts of p2wsh_tags.LEVELS (schedule, joins) and their definitions in TagsBasic.lean.
+TAG_LAYOUTS = {('AllBlCllllf', '422'): 'L422', ('AlBllCllllf', '224'): 'L224',
+               ('AllBlClllllf', '424'): 'L424'}
+
 # The toy oracle, the signature checks that always pass, and the honest items, in Lean.
 PRELUDE = r'''
-import Introspection.PQSB.ScriptLock
+import Introspection.PQSB.TagsBasic
 open Introspection.PQSB Introspection.PQSB.Script
 
 def Hc : Point → Answer := fun x i =>
@@ -58,6 +71,12 @@ def accW (ops : List Op) (w : Stack) : Bool :=
   match run env 0 ops w with | some [x] => castToBool x | _ => false
 def accB (ops : List Op) (w : Stack) : Bool :=
   match run env 0 ops w with | some (x :: _) => castToBool x | _ => false
+def Ht : Point → Answer := fun x i =>
+  byte ((x.2.val.foldl (fun a b => (a * 1000003 + b.val + 1) % 18446744073709551557)
+    (match x.1 with | .sha256 => 1 | .ripemd160 => 2 | .sha1 => 3)) / 256 ^ (i.val % 8) + 7 * i.val)
+def envT : Env := ⟨Ht, fun _ _ _ => true, fun _ _ _ => true⟩
+def accT (ops : List Op) (w : Stack) : Bool :=
+  match run envT 0 ops w with | some [x] => castToBool x | _ => false
 def at! (l : List Bytes) (e : Nat) : Bytes := l.getD e empty
 
 def main : IO Unit := do
@@ -103,6 +122,43 @@ def segwit_honest(limits, n, k):
     lean = ('toString (accW (segwitLock (n := %d) (fun j => at! %s j) (filler 33) %s %d) %s)'
             % (n, coms, lean_list(map(str, limits)), k, lean_list(w)))
     return 'true', lean
+
+
+def tags_bytes(limits, n, sched, joins, layout):
+    coms = [os.urandom(20) for _ in range(n)]
+    pub = b'\x02' + os.urandom(32)
+    lean = ('toHex (serialize (tagsLock (n := %d) (fun j => ofHex ((%s : List String).getD j "")) '
+            '(ofHex "%s") %s %s))'
+            % (n, hexes(coms), pub.hex(), lean_list(map(str, limits)), layout))
+    return p2wsh_tags.script_of(coms, pub, limits, sched, joins).hex(), lean
+
+
+def tags_runs(limits, n, sched, joins, layout):
+    """The honest run of a level of p2wsh_tags.LEVELS, and two tampered ones that must fail: two
+    tags exchanged, one number moved by one. The stack, top first, is TagLock.witness upside
+    down: per position its number, B, opening, A, T; then the tags, the last group's on top;
+    then the ordinary signature. Commitments hash160 Ht (xs e), tags sha256 Ht (xs e)."""
+    h = len(limits)
+    while True:                                       # redrawn until the tags fit
+        entries = random.sample(range(n), h)
+        got = p2wsh_tags.solve_tags(n, sched, joins, entries)
+        if got: break
+    tags, nums = got
+    tops = ['sha256 Ht (xs %d)' % tags[g] for g in sorted(tags, reverse=True)]
+
+    def run(nums, tops):
+        w = []
+        for i in range(h):
+            w += ['encode %d' % nums[i], 'filler 33', 'xs %d' % entries[i], 'filler 33',
+                  'filler %d' % limits[i]]
+        return ('toString (accT (tagsLock (n := %d) (fun j => hash160 Ht (xs j.val)) (filler 33) '
+                '%s %s) %s)' % (n, lean_list(map(str, limits)), layout,
+                                lean_list(w + tops + ['filler 72'])))
+    moved = list(nums)
+    moved[random.randrange(h)] += 1
+    return [('honest run', 'true', run(nums, tops)),
+            ('tags swapped rejected', 'false', run(nums, tops[1:2] + tops[:1] + tops[2:])),
+            ('number +1 rejected', 'false', run(moved, tops))]
 
 
 def legacy_lean(bits):
@@ -223,6 +279,12 @@ def main():
     name = 'p2wsh.script_of, no pins (n=90, h=10)'
     cases.append((name + ' bytes',) + segwit_bytes(p2wsh.LIMITS, p2wsh.ENTRIES, 0, build))
     cases.append((name + ' honest run',) + segwit_honest(p2wsh.LIMITS, p2wsh.ENTRIES, 0))
+    for bits, (limits, n, sched, joins, _) in sorted(p2wsh_tags.LEVELS.items()):
+        layout = TAG_LAYOUTS[sched, joins]
+        name = 'p2wsh_tags level %d (n=%d, h=%d, %s %s)' % (bits, n, len(limits), sched, joins)
+        cases.append((name + ' bytes',) + tags_bytes(limits, n, sched, joins, layout))
+        for label, want, lean in tags_runs(limits, n, sched, joins, layout):
+            cases.append((name + ' ' + label, want, lean))
     for bits in sorted(legacy_four.LEVELS):
         lock = legacy_four.Lock.level(bits)
         cases.append(('legacy_four level %d bytes' % bits,) + legacy_bytes(bits, lock))

@@ -1,26 +1,34 @@
-import Introspection.Compose.AlphaForger
-import Introspection.Compose.AlphaSim
+import Introspection.Compose.PoolEcdsa
+import Introspection.Compose.PoolPins
 import Introspection.Compose.AlphaNum
-import Introspection.Compose.SegwitFlight
 
 /-! PQSB-segwit in flight with `α` and `Γ` discharged by `pqsb-lean`.
 
-    `segwit_lock_in_flight_ecdsa`: `segwit_lock_in_flight_keys` (the selection argument proved,
-    `segwit_bridge`) for the lock whose signature checks are Core's ECDSA checks at the
-    transaction digests (`segwitChecks`: the curve model `CurveData` of `pqsb-lean` with the
-    secp256k1 constants `r`, `p - q`; the 256-bit digests of the script codes after each
+    `segwit_lock_in_flight_ecdsa`: PQSB-segwit in flight with the selection argument proved
+    (`segwit_lock_in_flight_keys`) for the lock whose signature checks are Core's ECDSA checks
+    at the transaction digests (`segwitChecks`: the curve model `CurveData` of `pqsb-lean` with
+    the secp256k1 constants `r`, `p - q`; the 256-bit digests of the script codes after each
     `OP_CODESEPARATOR` as the challenge, reduced modulo `q`), with the signer of Proposition 3
     (`segwitSearch`: the released orders are those of the pool rule with at most `μ`
     arrangements, the witness `segwitFill`) and `ext = segwitExtAll`. Every hypothesis is
     discharged: `henv` (`segwitChecks_keyLen`), `hs` (`segwitSearch_sign`), `hα` with
-    `α = segwitAlpha μ D` (`segwit_forgerBound`, `pqsb-lean`'s `pinned_secp`), `hΓ` with
-    `Γ = 2^(h+1)` and `Qs = 0` (`segwit_simulatable`). The forger wins with probability at most
+    `α = segwitAlpha μ D` (`pool_forgerBound`, `pqsb-lean`'s count of arrangements), `hΓ` with
+    `Γ = 2^(h+1)` and `Qs = 0` (`pool_simulatable`, which is `segwit_simulatable` here). The
+    forger wins with probability at most
 
       `(2^(h+1) + 1) (Qh + 1) 2^-152 + (Qc T + T (T - 1)/2) / |R| + (Qc + 1) α`,
       `α = μ ∏ p_i + ∑_i (h)_{i+1} (∏_{j<i} p_j) Δ_i + (h + 1) (2^256 - q) / 2^256`.
 
     `segwit_lock_in_flight_88`: the lock of the paper's 88-bit level (79 commitments, 9
     positions, 4 pins, lengths `(55, 59, ..., 59)`, at most 120 arrangements): `α ≤ 2^-88.093`.
+
+    Proof: the instance of `pool_lock_in_flight_ecdsa` (`PoolEcdsa.lean`) at the lock with pins
+    (`pinsLock` at the gate lengths `List.ofFn D`, `Compose/PoolPins.lean`: `pins_impl`,
+    `pins_aimOk`, `pins_reads`, `pins_pads`) with the cap counted by `arrangementCount`
+    (`pins_orderCount`). `segwitConA` is that `poolConA`, since the two signers agree
+    (`segwitSearch_eq_poolSearch`), and `segwitFlight` is `lockFlight` at the lock with pins
+    (`segwitFlight_eq_lockFlight`); `E ≤ 110` and `c ≤ h` give the hypotheses of the general
+    theorem.
 
     The setting: the curve is a `CurveData` of `pqsb-lean` with `r = xcoord(G/2) = rFix` and
     `c = p - q`, the SEC 2 parameters (that `q` (`secpQ`) is prime, the hypothesis of
@@ -57,16 +65,20 @@ theorem segwit_lock_in_flight_ecdsa {M R : Type} [Fintype M] [Fintype R] [Decida
         ((Qc * T + T * (T - 1) / 2 : ℕ) : ℝ≥0∞) / Fintype.card R + (Qc + 1) * segwitAlpha μ D := by
   have hE0 : 0 < E := by omega
   have hEb : E < 256 ^ 3 := by omega
-  obtain ⟨sim, hΓ, hsim⟩ := segwit_simulatable C key hE0 hEb Lw aux N h c hch (by omega) μ D
-    gate pub
-  refine (segwit_lock_in_flight_keys hE4 hE Lw hm aux hN hh hch hhc (by omega)
-    (segwitChecks C key h (Script.gatePc E c (List.ofFn D)))
-    (segwitChecks_keyLen C key h _) pub (List.ofFn D) List.length_ofFn
-    (segwitSearch hE0 Lw aux N h c (by omega) μ D gate)
-    (segwitSearch_sign hE0 hEb Lw aux N h c hch (by omega) μ D gate) sim _ _
-    (segwit_forgerBound C hr hc key hE0 hEb hE Lw aux N h c hch (by omega) hh hhc μ D hD
-      gate pub) hΓ T Qc Qh 0 hsim adv hadv).trans (le_of_eq ?_)
-  simp only [Nat.add_zero, add_mul, one_mul]
+  have e : segwitConA C key hE0 hEb Lw aux N h c hch (by omega) μ D gate pub =
+      poolConA C key hE0 Lw aux N h c (by omega) μ D gate (pinsLock hE0 h c pub (List.ofFn D))
+        (_root_.PQSB.arrangementCount E c h) (pins_reads hE0 hEb h c hch pub (List.ofFn D)) := by
+    unfold segwitConA poolConA segwitCon lockCon
+    congr 1
+    exact segwitSearch_eq_poolSearch hE0 Lw aux N h c _ μ D gate pub (List.ofFn D)
+  rw [e]
+  exact pool_lock_in_flight_ecdsa C hr hc key hE4 (hE.trans (by norm_num)) Lw hm aux hN
+    (by omega) hhc μ D hD gate _
+    (pins_impl hE0 hh hch hhc
+      (lt_of_le_of_lt (show E + 3 * h + 1 ≤ 441 by omega) (by norm_num)) pub _ List.length_ofFn)
+    (pins_aimOk hE0 h c hch pub _) (pins_reads hE0 hEb h c hch pub _)
+    (pins_pads hE0 h c hch pub _) (_root_.PQSB.arrangementCount E c h)
+    (fun G Tg => (pins_orderCount hE0 h c pub _ G Tg).le) T Qc Qh adv hadv
 
 /-- **The 88-bit lock in flight** (`sec:segwit-inst`): 79 commitments, 9 positions, 4 pins, the
     lengths `(55, 59, ..., 59)` and at most 120 arrangements give `α ≤ 2^-88.093`. -/

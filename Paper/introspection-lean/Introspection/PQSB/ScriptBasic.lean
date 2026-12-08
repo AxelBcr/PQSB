@@ -186,7 +186,13 @@ theorem decode_of_four_lt {b : Bytes} (h : 4 < b.val.length) : decode b = none :
 /-! ## Opcodes -/
 
 /-- The opcodes of the PQSB locks. `push b` is a push of `b` in its shortest form (`OP_0`,
-    a direct push, `OP_PUSHDATA1` or `OP_PUSHDATA2`); `small i` is `OP_(i+1)`. -/
+    a direct push, `OP_PUSHDATA1` or `OP_PUSHDATA2`); `small i` is `OP_(i+1)`. `threeDup`,
+    `sub` and `abs` (`OP_3DUP`, `OP_SUB`, `OP_ABS`) serve the lock with tags
+    (`TagsBasic.lean`); in Core v32.1 (`src/script/interpreter.cpp`): `OP_3DUP` (lines 727-739)
+    needs three items and pushes copies of them in their order, `OP_ABS` (lines 929-953) and
+    `OP_SUB` (lines 955-1000) read their operands as `CScriptNum` of at most 4 bytes, the
+    second operand of `OP_SUB` on top (`bn1 - bn2`, `bn2 = stacktop(-1)`), and push the
+    result's shortest encoding, which may have 5 bytes and then fails as a later operand. -/
 inductive Op
   | push (b : Bytes)
   | small (i : Fin 16)
@@ -194,6 +200,7 @@ inductive Op
   | min | add | size | equal | equalVerify | verify
   | sha1 | sha256 | ripemd160 | hash160
   | codeSep | checkSig | checkSigVerify | checkMultiSig | checkMultiSigVerify
+  | threeDup | sub | abs
 
 /-- The shortest push of the number `v ≥ 0` (`script.num`): `OP_0`, `OP_1` to `OP_16`, or a
     push of its encoding. -/
@@ -269,6 +276,14 @@ def step (env : Env) (pc : ℕ) : Op → Stack → Option Stack
     let a' ← decode a
     let b' ← decode b
     some (encode (a' + b') :: s)
+  | .sub, b :: a :: s => do
+    let a' ← decode a
+    let b' ← decode b
+    some (encode (a' - b') :: s)
+  | .abs, x :: s => do
+    let x' ← decode x
+    some (encode |x'| :: s)
+  | .threeDup, x :: y :: z :: s => some (x :: y :: z :: x :: y :: z :: s)
   | .size, x :: s => some (encode x.val.length :: x :: s)
   | .equal, b :: a :: s => some (boolItem (decide (a = b)) :: s)
   | .equalVerify, b :: a :: s => if a = b then some s else none

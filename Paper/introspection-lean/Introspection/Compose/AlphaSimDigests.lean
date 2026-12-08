@@ -1,16 +1,17 @@
 import Introspection.Compose.AlphaPool
 import Introspection.Compose.Sim
 
-/-! `Γ = 2^(h+1)` for PQSB-segwit, step 1: counting (`dominates_of_fibres`), the `u`-th
-    element of an acceptance set (`nth`) and the lift of a residue to 256 bits (`liftN`, `wFrom`).
-    Used by `AlphaSim.lean`. -/
+/-! `Γ = 2^(h+1)` for a lock with a pool rule (`pool_simulatable`), the part that reads no lock:
+    counting (`dominates_of_fibres`), the `u`-th element of an acceptance set (`nth`) and the
+    lift of a residue to 256 bits (`liftN`, `wFrom`). Used by `PoolSimDraws.lean` and
+    `PoolSimFibres.lean`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
 
 local notation "qS" => _root_.PQSB.secpQ
 
-namespace AlphaSim
+namespace PoolSim
 
 /-! ## Counting -/
 
@@ -168,5 +169,5 @@ theorem chalAt_wFrom {h : ℕ} (D : Fin h → ℕ)
     simp only [chalAt, zOf_wFrom]
   rw [h1, (zRes_spec z0 (dOf D u sc)).2]
 
-end AlphaSim
+end PoolSim
 end Introspection.PQSB

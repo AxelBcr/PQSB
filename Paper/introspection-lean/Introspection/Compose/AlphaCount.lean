@@ -1,23 +1,28 @@
 import Introspection.Compose.AlphaBasic
 
-/-! The forgery bound of the pinned lock as a probability over the digests (slice C).
+/-! The forgery bound of a lock with a pool rule as a probability over the digests (slice C).
 
-    `prob_pinned_le`: for uniform 256-bit digests `w` (`Digests h`), the probability that some
-    arrangement `f` of the disclosure `(G, Tg)` passes the relaxed predicate at every position,
-    at the digests `zOf w` modulo `q` and with the other hash types' digests of `w`, is at most
-    `arrNum A D / q^(h+1) + (h + 1) modBias` with `A` the number of arrangements:
-    `pqsb-lean`'s `pinned_secp`, which counts the digest vectors `z : Fin (h + 1) → ZMod q`
-    for fixed other digests, and the bias of reducing a 256-bit digest modulo `q`.
+    `prob_orders_le`: for uniform 256-bit digests `w` (`Digests h`) and any set `S` of orders
+    of the gate entries `G` (injective, image `G`), the probability that some order of `S`
+    passes the relaxed predicate at every position, at the digests `zOf w` modulo `q` and with
+    the other hash types' digests of `w`, is at most `arrNum |S| D / q^(h+1) + (h + 1) modBias`:
+    `pqsb-lean`'s `relaxed_alpha_assign` (`assign_secp`), which counts the digest vectors
+    `z : Fin (h + 1) → ZMod q` for fixed other digests, and the bias of reducing a 256-bit
+    digest modulo `q`. `prob_pinned_le` is its instance at the arrangements of the disclosure
+    `(G, Tg)` of the lock with pins (`IsArrangement`; `|S|` is then `arrangementCount`);
+    `pool_forgerBound` uses it for any lock with a pool rule, the lock with tags included, with
+    `S` the orders that its rule accepts with further entries among the released ones
+    (`orderCount`).
 
     Proof. `splitDig` splits `Digests h` (an `Equiv`) into the column `z` at `v = 1` and the
     other columns `u`. `RelaxedAccepts` reads its `y0, y1` only off `v = 1`
-    (`relaxed_congr`; `_root_.PQSB.dig`: `dig y 1 z = z`), so for fixed `u` the event is a
-    membership of the residues of `z` in the set `S` of `pinned_secp` (`inner_le`), with
-    `|S| ≤ arrNum A D`. `prEvent_mono` splits it into `∃ j, q ≤ z_j` and `z` below `q` with
-    residues in `S`. The first has probability at most `(h + 1) (2^256 - q) / 2^256` (the
+    (`relaxed_congr`; `_root_.PQSB.dig`: `dig y 1 z = z`), so for fixed `u` the event puts the
+    residues of `z` in the set `T` of `assign_secp` (`inner_ord_le`), with
+    `|T| ≤ arrNum |S| D`. `prEvent_mono` splits it into `∃ j, q ≤ z_j` and `z` below `q` with
+    residues in `T`. The first has probability at most `(h + 1) (2^256 - q) / 2^256` (the
     union bound `prEvent_exists_finset_le_card_mul` over the coordinates, each a uniform
     `Fin 2^256` by `pr_coord_ge_le`). The second is a count (`count_le`): below `q` the
-    reduction is injective (`ZMod.natCast_eq_natCast_iff'`), so at most `|S|` vectors out of
+    reduction is injective (`ZMod.natCast_eq_natCast_iff'`), so at most `|T|` vectors out of
     `2^(256 (h + 1)) ≥ q^(h + 1)`. `prEvent_uniformSample_prod_le_of_forall_snd` then
     averages over `u`. -/
 namespace Introspection.PQSB
@@ -87,14 +92,6 @@ private theorem relaxed_congr {Pt : Type} [AddCommGroup Pt]
     · exact hy v hv
   simp only [_root_.PQSB.RelaxedAccepts, e y0 y0' h0, e y1 y1' h1]
 
-/-- The event of `prob_pinned_le` at the digests `w`. -/
-private def PinEv {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
-    (C : _root_.PQSB.CurveData qS Pt) (N p h : ℕ) (D : Fin h → ℕ) (s : Fin N → ZMod qS)
-    (G Tg : Finset (Fin N)) (w : Digests h) : Prop :=
-  ∃ f : Fin h → Fin N, _root_.PQSB.IsArrangement N p G Tg f ∧
-    ∀ i, _root_.PQSB.RelaxedAccepts C (D i) (s (f i)) (digAt w i.succ) (digAt w i.castSucc)
-      (zOf w i.succ) (zOf w i.castSucc)
-
 /-! ### Counting -/
 
 /-- A uniform residue class of `Fin n` is at least `q` with probability at most `(n - q) / n`. -/
@@ -145,35 +142,73 @@ private theorem count_le {h : ℕ} (S : Finset (Fin (h + 1) → ZMod qS)) :
     rw [Nat.mod_eq_of_lt (h1 j), Nat.mod_eq_of_lt (h2 j)] at h3
     exact Fin.ext h3
 
-/-- The bound for fixed values `u` of the digests of the bytes other than `SIGHASH_ALL`. -/
-private theorem inner_le {Pt : Type} [AddCommGroup Pt]
+/-! ### Any set of orders -/
+
+/-- `pinned_secp` for any set `S` of orders of the gate entries `G` (injective, image `G`): the
+    digest vectors accepted under some order of `S` lie in a set of at most `arrNum |S| D`
+    (`relaxed_alpha_assign` at `secp256k1`'s parameters; `|G| = h` once `S` is not empty). -/
+private theorem assign_secp {Pt : Type} [AddCommGroup Pt]
     [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
-    (hc : C.c = _root_.PQSB.secpP - qS) {N p h : ℕ} (D : Fin h → ℕ) (hD : ∀ i, D i ≤ 59)
-    (s : Fin N → ZMod qS) (G Tg : Finset (Fin N))
+    (hc : C.c = _root_.PQSB.secpP - qS) {N h : ℕ} (D : Fin h → ℕ) (hD : ∀ i, D i ≤ 59)
+    (s : Fin N → ZMod qS) (y0 y1 : Fin h → Fin 256 → ZMod qS) (G : Finset (Fin N))
+    (S : Finset (Fin h → Fin N))
+    (hS : ∀ f ∈ S, Function.Injective f ∧ Finset.univ.image f = G) :
+    ∃ T : Finset (Fin (h + 1) → ZMod qS), T.card ≤ _root_.PQSB.arrNum S.card D ∧
+      ∀ z : Fin (h + 1) → ZMod qS, (∃ f ∈ S, ∀ i, _root_.PQSB.RelaxedAccepts C (D i) (s (f i))
+        (y0 i) (y1 i) (z i.succ) (z i.castSucc)) → z ∈ T := by
+  classical
+  rcases S.eq_empty_or_nonempty with rfl | ⟨f₀, hf₀⟩
+  · exact ⟨∅, by simp, by simp⟩
+  have hG : G.card = h := by
+    rw [← (hS f₀ hf₀).2, Finset.card_image_of_injective _ (hS f₀ hf₀).1]
+    simp
+  have he : ∀ d : ℕ, d - 7 - 21 = d - 28 := fun d => by omega
+  have hL : ∀ i, 2 * _root_.PQSB.Lmax (D i - 7 - _root_.PQSB.derLen C.r.val) < qS := by
+    intro i
+    rw [hr, _root_.PQSB.derLen_secpR, he]
+    exact _root_.PQSB.two_Lmax_lt_secpQ (hD i)
+  have hfr := C.fiber_r _root_.PQSB.secpQ_ne_two
+    (by rw [hc, hr]; exact _root_.PQSB.secpR_ge.1)
+  have hneg : C.c ≤ (-C.r).val := by
+    rw [hc, _root_.PQSB.neg_r_val C hr]
+    exact _root_.PQSB.secpR_ge.2
+  have h1 := _root_.PQSB.relaxed_alpha_assign C _root_.PQSB.secpQ_ne_two hfr hneg D hL s y0 y1
+    G S fun f hf => ⟨(hS f hf).1, fun i => by
+      rw [← (hS f hf).2]
+      exact Finset.mem_image_of_mem _ (Finset.mem_univ _)⟩
+  simp only [hr, _root_.PQSB.derLen_secpR, he, _root_.PQSB.excCount_secp C hr hc, hG] at h1
+  exact ⟨_, h1, fun z hz => Finset.mem_filter.mpr ⟨Finset.mem_univ _, hz⟩⟩
+
+/-- The event of `prob_orders_le` at the digests `w`. -/
+private def OrdEv {Pt : Type} [AddCommGroup Pt] [Module (ZMod qS) Pt]
+    (C : _root_.PQSB.CurveData qS Pt) {N h : ℕ} (D : Fin h → ℕ) (s : Fin N → ZMod qS)
+    (S : Finset (Fin h → Fin N)) (w : Digests h) : Prop :=
+  ∃ f ∈ S, ∀ i, _root_.PQSB.RelaxedAccepts C (D i) (s (f i)) (digAt w i.succ)
+    (digAt w i.castSucc) (zOf w i.succ) (zOf w i.castSucc)
+
+/-- The bound for fixed values `u` of the digests of the bytes other than `SIGHASH_ALL`. -/
+private theorem inner_ord_le {Pt : Type} [AddCommGroup Pt]
+    [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
+    (hc : C.c = _root_.PQSB.secpP - qS) {N h : ℕ} (D : Fin h → ℕ) (hD : ∀ i, D i ≤ 59)
+    (s : Fin N → ZMod qS) (G : Finset (Fin N)) (S : Finset (Fin h → Fin N))
+    (hS : ∀ f ∈ S, Function.Injective f ∧ Finset.univ.image f = G)
     (u : Fin (h + 1) → {v : Fin 256 // v ≠ 1} → Fin (2 ^ 256)) :
-    Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[PinEv C N p h D s G Tg (mergeDig z u)] ≤
-      (_root_.PQSB.arrNum (_root_.PQSB.arrangementCount N p h G Tg) D : ℝ≥0∞) /
-        (qS : ℝ≥0∞) ^ (h + 1) + ((h + 1 : ℕ) : ℝ≥0∞) * modBias := by
+    Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[OrdEv C D s S (mergeDig z u)] ≤
+      (_root_.PQSB.arrNum S.card D : ℝ≥0∞) / (qS : ℝ≥0∞) ^ (h + 1) +
+        ((h + 1 : ℕ) : ℝ≥0∞) * modBias := by
   classical
   let ybar : Fin (h + 1) → Fin 256 → ZMod qS := digAt (mergeDig (fun _ => 0) u)
-  have hSc := _root_.PQSB.pinned_secp (p := p) C hr hc D hD s (fun i => ybar i.succ)
-    (fun i => ybar i.castSucc) G Tg
-  obtain ⟨S, hmem, hcard⟩ : ∃ S : Finset (Fin (h + 1) → ZMod qS),
-      (∀ zz, zz ∈ S ↔ ∃ f : Fin h → Fin N, _root_.PQSB.IsArrangement N p G Tg f ∧ ∀ i,
-        _root_.PQSB.RelaxedAccepts C (D i) (s (f i)) (ybar i.succ) (ybar i.castSucc)
-          (zz i.succ) (zz i.castSucc)) ∧
-      S.card ≤ _root_.PQSB.arrNum (_root_.PQSB.arrangementCount N p h G Tg) D := by
-    refine ⟨_, fun zz => ?_, hSc⟩
-    rw [Finset.mem_filter]
-    exact and_iff_right (Finset.mem_univ _)
-  have hev : ∀ z, PinEv C N p h D s G Tg (mergeDig z u) ↔
-      (fun j => ((z j : ℕ) : ZMod qS)) ∈ S := by
-    intro z
-    rw [hmem]
-    refine exists_congr fun f => and_congr_right fun _ => forall_congr' fun i => ?_
-    rw [zOf_mergeDig, zOf_mergeDig]
-    exact relaxed_congr C (D i) (s (f i)) (fun v hv => digAt_mergeDig_ne z _ u _ hv)
-      (fun v hv => digAt_mergeDig_ne z _ u _ hv) _ _
+  obtain ⟨T, hcard, hmem⟩ := assign_secp C hr hc D hD s (fun i => ybar i.succ)
+    (fun i => ybar i.castSucc) G S hS
+  have hev : ∀ z, OrdEv C D s S (mergeDig z u) →
+      (fun j => ((z j : ℕ) : ZMod qS)) ∈ T := by
+    intro z hz
+    obtain ⟨f, hf, hacc⟩ := hz
+    refine hmem _ ⟨f, hf, fun i => ?_⟩
+    have hi := hacc i
+    rw [zOf_mergeDig, zOf_mergeDig] at hi
+    exact (relaxed_congr C (D i) (s (f i)) (fun v hv => digAt_mergeDig_ne z _ u _ hv)
+      (fun v hv => digAt_mergeDig_ne z _ u _ hv) _ _).mp hi
   have hbad : Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[
       ∃ j ∈ (Finset.univ : Finset (Fin (h + 1))), qS ≤ (z j : ℕ)] ≤
       ((h + 1 : ℕ) : ℝ≥0∞) * modBias := by
@@ -183,21 +218,50 @@ private theorem inner_le {Pt : Type} [AddCommGroup Pt]
   have hq2 : (qS : ℝ≥0∞) ^ (h + 1) ≤ (2 ^ 256 : ℝ≥0∞) ^ (h + 1) := by
     gcongr
     exact_mod_cast _root_.PQSB.secpQ_range.2.le
-  calc Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[PinEv C N p h D s G Tg (mergeDig z u)]
+  calc Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[OrdEv C D s S (mergeDig z u)]
       ≤ Pr{let z ← $ᵗ (Fin (h + 1) → Fin (2 ^ 256))}[
           (∃ j ∈ (Finset.univ : Finset (Fin (h + 1))), qS ≤ (z j : ℕ)) ∨
-            ((∀ j, (z j : ℕ) < qS) ∧ (fun j => ((z j : ℕ) : ZMod qS)) ∈ S)] := by
+            ((∀ j, (z j : ℕ) < qS) ∧ (fun j => ((z j : ℕ) : ZMod qS)) ∈ T)] := by
         refine prEvent_mono _ _ _ fun z hz => ?_
         by_cases hb : ∀ j, (z j : ℕ) < qS
-        · exact Or.inr ⟨hb, (hev z).mp hz⟩
+        · exact Or.inr ⟨hb, hev z hz⟩
         · obtain ⟨j, hj⟩ := not_forall.mp hb
           exact Or.inl ⟨j, Finset.mem_univ _, not_lt.mp hj⟩
     _ ≤ _ := prEvent_or_le _ _ _
-    _ ≤ ((h + 1 : ℕ) : ℝ≥0∞) * modBias + (S.card : ℝ≥0∞) / (2 ^ 256 : ℝ≥0∞) ^ (h + 1) :=
-        add_le_add hbad (count_le S)
+    _ ≤ ((h + 1 : ℕ) : ℝ≥0∞) * modBias + (T.card : ℝ≥0∞) / (2 ^ 256 : ℝ≥0∞) ^ (h + 1) :=
+        add_le_add hbad (count_le T)
     _ ≤ _ := by
         rw [add_comm]
         exact add_le_add_left (ENNReal.div_le_div (by exact_mod_cast hcard) hq2) _
+
+/-- The forgery bound for any set `S` of orders of the gate entries `G` (injective, image `G`)
+    and uniform digests: at most `arrNum |S| D / q^(h+1) + (h + 1) modBias`, by
+    `pqsb-lean`'s `relaxed_alpha_assign` (the count over a set of injective orders into `G`, at
+    `secp256k1`'s parameters: `assign_secp`). `prob_pinned_le` is its instance at the
+    arrangements of the pool rule (`arrangementCount`); the lock with tags uses it with the
+    orders that the rule accepts with tags among the released ones (`orderCount`). -/
+theorem prob_orders_le {Pt : Type} [AddCommGroup Pt]
+    [Module (ZMod qS) Pt] (C : _root_.PQSB.CurveData qS Pt) (hr : C.r.val = _root_.PQSB.secpR)
+    (hc : C.c = _root_.PQSB.secpP - qS) {N h : ℕ} (D : Fin h → ℕ) (hD : ∀ i, D i ≤ 59)
+    (s : Fin N → ZMod qS) (G : Finset (Fin N)) (S : Finset (Fin h → Fin N))
+    (hS : ∀ f ∈ S, Function.Injective f ∧ Finset.univ.image f = G) :
+    Pr{let w ← $ᵗ (Digests h)}[∃ f ∈ S, ∀ i, _root_.PQSB.RelaxedAccepts C (D i) (s (f i))
+        (digAt w i.succ) (digAt w i.castSucc) (zOf w i.succ) (zOf w i.castSucc)] ≤
+      (_root_.PQSB.arrNum S.card D : ℝ≥0∞) / (qS : ℝ≥0∞) ^ (h + 1) +
+        ((h + 1 : ℕ) : ℝ≥0∞) * modBias := by
+  have key := SampleableType.prEvent_uniformSample_equiv (splitDig h)
+    (fun y => OrdEv C D s S (mergeDig y.1 y.2))
+  have hx : Pr{let w ← $ᵗ (Digests h)}[OrdEv C D s S w] =
+      Pr{let y ← $ᵗ ((Fin (h + 1) → Fin (2 ^ 256)) ×
+        (Fin (h + 1) → {v : Fin 256 // v ≠ 1} → Fin (2 ^ 256)))}[
+        OrdEv C D s S (mergeDig y.1 y.2)] := by
+    rw [← key]
+    refine prEvent_congr _ _ _ fun w => ?_
+    show OrdEv C D s S w ↔
+      OrdEv C D s S (mergeDig (fun j => w j 1) (fun j v => w j v.1))
+    rw [mergeDig_split]
+  exact hx.le.trans (SampleableType.prEvent_uniformSample_prod_le_of_forall_snd _
+    fun u => inner_ord_le C hr hc D hD s G S hS u)
 
 /-- The forgery bound of the pinned lock for uniform digests. -/
 theorem prob_pinned_le {Pt : Type} [AddCommGroup Pt]
@@ -209,18 +273,10 @@ theorem prob_pinned_le {Pt : Type} [AddCommGroup Pt]
           (zOf w i.succ) (zOf w i.castSucc)] ≤
       (_root_.PQSB.arrNum (_root_.PQSB.arrangementCount N p h G Tg) D : ℝ≥0∞) /
         (qS : ℝ≥0∞) ^ (h + 1) + ((h + 1 : ℕ) : ℝ≥0∞) * modBias := by
-  have key := SampleableType.prEvent_uniformSample_equiv (splitDig h)
-    (fun y => PinEv C N p h D s G Tg (mergeDig y.1 y.2))
-  have hx : Pr{let w ← $ᵗ (Digests h)}[PinEv C N p h D s G Tg w] =
-      Pr{let y ← $ᵗ ((Fin (h + 1) → Fin (2 ^ 256)) ×
-        (Fin (h + 1) → {v : Fin 256 // v ≠ 1} → Fin (2 ^ 256)))}[
-        PinEv C N p h D s G Tg (mergeDig y.1 y.2)] := by
-    rw [← key]
-    refine prEvent_congr _ _ _ fun w => ?_
-    show PinEv C N p h D s G Tg w ↔
-      PinEv C N p h D s G Tg (mergeDig (fun j => w j 1) (fun j v => w j v.1))
-    rw [mergeDig_split]
-  exact hx.le.trans (SampleableType.prEvent_uniformSample_prod_le_of_forall_snd _
-    fun u => inner_le C hr hc D hD s G Tg u)
+  refine le_trans (prEvent_mono _ _ _ fun w hw => ?_) (prob_orders_le C hr hc D hD s G
+    (Finset.univ.filter fun f : Fin h → Fin N => _root_.PQSB.IsArrangement N p G Tg f)
+    fun f hf => ⟨(Finset.mem_filter.mp hf).2.1, (Finset.mem_filter.mp hf).2.2.1⟩)
+  obtain ⟨f, hf, hacc⟩ := hw
+  exact ⟨f, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hf⟩, hacc⟩
 
 end Introspection.PQSB

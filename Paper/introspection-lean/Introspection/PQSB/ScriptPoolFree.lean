@@ -29,7 +29,7 @@ private theorem segwitPos_free {n c j : ℕ} (hcj : c ≤ j) :
 
 /-- `<m> OP_PICK OP_HASH160 OP_EQUALVERIFY` on `y :: r` leaves `r`, and the item at depth `m`
     of the stack, hashed, is `y`. -/
-private theorem run_check {env : Env} {pc m : ℕ} (hm : m < 256 ^ 3) {y : Bytes} {r s' : Stack}
+theorem run_check {env : Env} {pc m : ℕ} (hm : m < 256 ^ 3) {y : Bytes} {r s' : Stack}
     (h : run env pc [numOp m, .pick, .hash160, .equalVerify] (y :: r) = some s') :
     s' = r ∧ ∃ z, (y :: r)[m]? = some z ∧ hash160 env.H z = y := by
   obtain ⟨s2, h2, h3⟩ := run_cons_some (run_numOp_some h)

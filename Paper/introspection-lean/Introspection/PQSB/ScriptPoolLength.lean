@@ -20,8 +20,9 @@ namespace Introspection.PQSB.Script
 def Op.delta : Op → ℤ
   | .push _ | .small _ | .depth | .dup | .over | .size => 1
   | .twoDup => 2
-  | .pick | .sha1 | .sha256 | .ripemd160 | .hash160 | .codeSep => 0
-  | .drop | .roll | .min | .add | .equal | .verify | .checkSig => -1
+  | .threeDup => 3
+  | .pick | .sha1 | .sha256 | .ripemd160 | .hash160 | .codeSep | .abs => 0
+  | .drop | .roll | .min | .add | .sub | .equal | .verify | .checkSig => -1
   | .twoDrop | .equalVerify | .checkSigVerify => -2
   | .checkMultiSig | .checkMultiSigVerify => 0
 
@@ -54,7 +55,7 @@ theorem step_length {env : Env} {pc : ℕ} {o : Op} {s s' : Stack} (ho : o.Fixed
       obtain ⟨hl, -⟩ := List.getElem?_eq_some_iff.mp hy
       simp only [List.length_cons, List.length_eraseIdx_of_lt hl, Op.delta]
       omega
-  | min | add =>
+  | min | add | sub =>
     rcases s with _ | ⟨b, _ | ⟨a, s⟩⟩
     · simp [step] at h
     · simp [step] at h
@@ -64,6 +65,19 @@ theorem step_length {env : Env} {pc : ℕ} {o : Op} {s s' : Stack} (ho : o.Fixed
       obtain rfl := Option.some.inj h
       simp only [List.length_cons, Op.delta]
       omega
+  | abs =>
+    rcases s with _ | ⟨x, s⟩
+    · simp [step] at h
+    · simp only [step] at h
+      obtain ⟨z, -, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain rfl := Option.some.inj h
+      simp only [List.length_cons, Op.delta]
+      omega
+  | threeDup =>
+    rcases s with _ | ⟨x, _ | ⟨y, _ | ⟨z, s⟩⟩⟩ <;> simp [step] at h
+    subst h
+    simp only [List.length_cons, Op.delta]
+    omega
   | verify =>
     rcases s with _ | ⟨x, s⟩
     · simp [step] at h
@@ -106,15 +120,15 @@ theorem run_length {env : Env} {ops : List Op} (hm : ∀ o ∈ ops, o.Fixed) :
 
 /-! ## The opcodes of `segwitLock` -/
 
-private theorem numOp_delta (v : ℕ) : (numOp v).delta = 1 := by
+theorem numOp_delta (v : ℕ) : (numOp v).delta = 1 := by
   unfold numOp
   split_ifs <;> rfl
 
-private theorem numOp_ne_checkMultiSig (v : ℕ) : numOp v ≠ .checkMultiSig := by
+theorem numOp_ne_checkMultiSig (v : ℕ) : numOp v ≠ .checkMultiSig := by
   unfold numOp
   split_ifs <;> simp
 
-private theorem numOp_ne_checkMultiSigVerify (v : ℕ) : numOp v ≠ .checkMultiSigVerify := by
+theorem numOp_ne_checkMultiSigVerify (v : ℕ) : numOp v ≠ .checkMultiSigVerify := by
   unfold numOp
   split_ifs <;> simp
 
@@ -138,7 +152,7 @@ private theorem segwitGate_delta (lim : ℕ) : ((segwitGate lim).map Op.delta).s
   simp only [segwitGate, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, numOp_delta]
   simp [Op.delta]
 
-private theorem gates_delta (lims : List ℕ) :
+theorem gates_delta (lims : List ℕ) :
     ((lims.flatMap segwitGate).map Op.delta).sum = -4 * (lims.length : ℤ) := by
   induction lims with
   | nil => simp
@@ -147,10 +161,10 @@ private theorem gates_delta (lims : List ℕ) :
     simp only [List.length_cons]
     omega
 
-private theorem pushes_delta (l : List Bytes) : ((pushes l).map Op.delta).sum = l.length := by
+theorem pushes_delta (l : List Bytes) : ((pushes l).map Op.delta).sum = l.length := by
   simp [pushes, Function.comp_def, Op.delta]
 
-private theorem replicate_delta (k : ℕ) (o : Op) :
+theorem replicate_delta (k : ℕ) (o : Op) :
     ((List.replicate k o).map Op.delta).sum = k * o.delta := by
   simp [List.map_replicate]
 
@@ -169,7 +183,7 @@ private theorem segwitPos_fixed (n c j : ℕ) : ∀ o ∈ segwitPos n c j, o.Fix
   unfold segwitPos
   split_ifs <;> simp [Op.Fixed, numOp_ne_checkMultiSig, numOp_ne_checkMultiSigVerify]
 
-private theorem segwitGate_fixed (lim : ℕ) : ∀ o ∈ segwitGate lim, o.Fixed := by
+theorem segwitGate_fixed (lim : ℕ) : ∀ o ∈ segwitGate lim, o.Fixed := by
   simp [segwitGate, Op.Fixed, numOp_ne_checkMultiSig, numOp_ne_checkMultiSigVerify]
 
 private theorem segwitLock_fixed {n c : ℕ} (p : Fin n → Bytes) (pub : Bytes) (lims : List ℕ) :

@@ -22,11 +22,13 @@ import Introspection.Malleable.Chain.RealFuel
       vectors of fuels is the same (`Unbounded.advantageReal_redrawFuel_eq_iSup`,
       `Chain/RealFuel.lean`, which also compares the per-secret loops with the list loop
       `while len(xs) < K` of `legacy_four.py`).
-    * `segwit_at_rest_real`: PQSB-segwit, the builder run again until its commitments are
-      pairwise distinct (`Unbounded.rerunFuel`): advantage at most `(Q + 1)·2^-152`.
+    * `segwit_at_rest_real_wide`: PQSB-segwit with `4 ≤ E ≤ 126` entries (every pool that the
+      builder accepts at `D = 59`, the 113 of the lock with tags included), the builder run
+      again until its commitments are pairwise distinct (`Unbounded.rerunFuel`): advantage at
+      most `(Q + 1)·2^-152`. `segwit_at_rest_real` is its instance at `E ≤ 110`.
 
     The hypotheses are those of `legacy_at_rest`, `legacy_at_rest_script` and
-    `segwit_at_rest` without the cap, and the bounds are the same. Proof: the fuel-`N` win
+    `segwit_at_rest_wide` without the cap, and the bounds are the same. Proof: the fuel-`N` win
     probability is at most the advantage against the builder with cap `N`, it increases with
     `N`, and the theorems with a cap hold for every `N ≥ 7` (PQSB-legacy) and `N ≥ 1`
     (PQSB-segwit): `Unbounded.advantageReal_redraw_le`, `Unbounded.advantageReal_redrawA_le`,
@@ -123,7 +125,7 @@ theorem legacy_at_rest_real_per_loop {A : Type} {S K t : ℕ} (hSK : S + K ≤ 4
   rw [← Unbounded.advantageReal_redrawFuel_eq_iSup]
   exact legacy_at_rest_real hSK hSK9 Lw n hm aux cell allowed adm ht ht10 adv Q hQ
 
-/-- PQSB-segwit at rest with the real builder: about 152 bits.
+/-- PQSB-segwit at rest with the real builder for up to 126 commitments: about 152 bits.
 
     The builder (`p2wsh.Lock.generate`) refuses a key with two equal commitments, and the user
     runs it again, under the same hash functions, until it accepts, with no cap on the runs
@@ -132,10 +134,12 @@ theorem legacy_at_rest_real_per_loop {A : Type} {S K t : ℕ} (hSK : S + K ≤ 4
     verification and the variants; it does not use the key generation passed to
     `Chain.scheme`, `Redraw.oneShot aux (segwitF Lw)`, directly, but takes the keys from the
     fuel builders `Unbounded.rerunFuel`, which run it again until it accepts. For
-    `4 ≤ E ≤ 110` entries, any cell order `aux`, cells whose free parts hold at least
-    `2^200` scalars, signatures of `t ≤ 2^10` openings, any `allowed` and `adm`, and every
-    adversary that makes at most `Q` queries, the advantage is at most `(Q + 1)·2^-152`. -/
-theorem segwit_at_rest_real {E t : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ)
+    `4 ≤ E ≤ 126` entries (every pool that the builder accepts at the longest length `D = 59`,
+    the 113 of the lock with tags included), any cell order `aux`, cells whose free parts hold
+    at least `2^200` scalars, signatures of `t ≤ 2^10` openings, any `allowed` and `adm`, and
+    every adversary that makes at most `Q` queries, the advantage is at most
+    `(Q + 1)·2^-152` (`segwit_at_rest_wide` for every cap). -/
+theorem segwit_at_rest_real_wide {E t : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 126) (Lw : ℕ)
     [NeZero (freeWidth Lw E)] (hm : 2 ^ 200 ≤ freeWidth Lw E)
     (aux : ProbComp (Equiv.Perm (Fin E)))
     (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
@@ -149,6 +153,29 @@ theorem segwit_at_rest_real {E t : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : �
         (fun p => decide (Function.Injective p))) adv ≤
       ((Q + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹ :=
   Unbounded.advantageReal_rerun_le _ adv _ 1 fun _ hN =>
-    segwit_at_rest hE4 hE Lw hm aux allowed adm ht ht10 hN adv Q hQ
+    segwit_at_rest_wide hE4 hE Lw hm aux allowed adm ht ht10 hN adv Q hQ
+
+/-- PQSB-segwit at rest with the real builder: about 152 bits.
+
+    The game and the bound of `segwit_at_rest_real_wide` for `4 ≤ E ≤ 110` entries, the counts
+    of `segwit_at_rest`: the builder run again, with no cap, until its commitments are pairwise
+    distinct (`Unbounded.rerunFuel`), any cell order `aux`, cells whose free parts hold at least
+    `2^200` scalars, signatures of `t ≤ 2^10` openings, any `allowed` and `adm`, and every
+    adversary that makes at most `Q` queries: the advantage is at most `(Q + 1)·2^-152`. It is
+    `segwit_at_rest_real_wide` at `E ≤ 110`. -/
+theorem segwit_at_rest_real {E t : ℕ} (hE4 : 4 ≤ E) (hE : E ≤ 110) (Lw : ℕ)
+    [NeZero (freeWidth Lw E)] (hm : 2 ^ 200 ≤ freeWidth Lw E)
+    (aux : ProbComp (Equiv.Perm (Fin E)))
+    (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
+    (adm : (Fin t → Sel E) → Bool) (ht : 0 < t) (ht10 : t ≤ 2 ^ 10)
+    (adv : Adversary Point Answer (Fin E → Bytes) (Sel E) Bytes t) (Q : ℕ)
+    (hQ : ∀ p, ∀ a ∈ support (adv p), a.Within Q) :
+    Unbounded.advantageReal (Chain.scheme segwitLen (enc segwitTag) (dec segwitTag)
+        (Redraw.oneShot aux (segwitF Lw)) allowed adm ht)
+      (Unbounded.rerunFuel (Chain.scheme segwitLen (enc segwitTag) (dec segwitTag)
+        (Redraw.oneShot aux (segwitF Lw)) allowed adm ht)
+        (fun p => decide (Function.Injective p))) adv ≤
+      ((Q + 1 : ℕ) : ℝ≥0∞) * (2 ^ 152)⁻¹ :=
+  segwit_at_rest_real_wide hE4 (hE.trans (by norm_num)) Lw hm aux allowed adm ht ht10 adv Q hQ
 
 end Introspection.PQSB

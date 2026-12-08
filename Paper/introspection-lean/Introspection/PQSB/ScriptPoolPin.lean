@@ -47,7 +47,7 @@ private theorem pick_at {env : Env} {pc k : ℕ} {s s' : Stack}
   exact ⟨z, hz, rfl⟩
 
 /-- A fixed-depth `OP_ROLL` that reaches item `i` of `rest` under `pre`. -/
-private theorem roll_at {env : Env} {pc k : ℕ} {s s' : Stack}
+theorem roll_at {env : Env} {pc k : ℕ} {s s' : Stack}
     (h : step env pc .roll (encode k :: s) = some s') (hk : k < 256 ^ 3) {pre rest : Stack}
     (hs : s = pre ++ rest) (i : ℕ) (hi : k = pre.length + i) :
     ∃ z, rest[i]? = some z ∧ s' = z :: (pre ++ rest.eraseIdx i) := by
