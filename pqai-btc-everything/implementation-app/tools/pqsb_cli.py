@@ -139,7 +139,7 @@ def pick_level(mode, hw):
     say('  most 2^-level a try. A higher level takes more tries to sign.')
     t = A.estimates_table(mode)
     _, src = A.rates_of(hw, mode)
-    ref = [k for k in ('rtx5090', 'm3-gpu') if k != hw]
+    ref = [k for k in ('rtx5090', 'm3') if k != hw]
     heads = ['level', 'expected tries', 'this machine' if hw == 'auto' else estimates.HARDWARE[hw]['name']] + [estimates.HARDWARE[k]['name'] for k in ref]
     table([[f'{r["level"]} bits', f'2^{r["log2_tries"]:.2f}', r['when'][hw] or '?'] + [r['when'][k] for k in ref]
            for r in t['rows']], heads)

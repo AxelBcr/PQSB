@@ -86,7 +86,8 @@ ANSWER_MAX = 8_000_002                       # characters: the hex of the larges
 INDEX_MAX = 32 << 20                         # bytes: far above any real index, so a wrong address cannot fill memory
 
 # Which machine of qsb2/estimates.py the solver built here stands for, if any.
-BUILD_HARDWARE = {'search_metal': 'm3-gpu', 'search': 'rtx5090', 'search_armsha_cpu': 'm3-cpu', 'search_shani_cpu': 'x86-cpu'}
+BUILD_HARDWARE = {'search_metal': 'search_metal', 'search': 'rtx5090', 'search_armsha_cpu': 'search_armsha_cpu',
+                  'search_shani_cpu': 'x86-cpu'}   # this machine's stand-in, by the build it has: a column, or estimates.SINGLE_BUILD
 
 TOKEN = secrets.token_urlsafe(24)
 # The Explorer tab's page shows an index downloaded from elsewhere, so it never gets TOKEN: it has a key of its own, which
@@ -221,7 +222,7 @@ def rates_of(key, mode):
         if mode in MEASURED: return MEASURED[mode]['rates'], f'measured here with {MEASURED[mode]["build"]}'
         hw = BUILD_HARDWARE.get(build_name())
         if not hw: return None, 'no rates for this machine yet: measure them below'
-        h = estimates.HARDWARE[hw]
+        h = estimates.HARDWARE.get(hw) or estimates.SINGLE_BUILD[hw]
         return h['p2wsh' if mode == 'segwit' else 'legacy'], f'not measured yet, so the rates of {h["name"]}, {h["build"]}, stand in'
     h = estimates.HARDWARE[key]
     return h['p2wsh' if mode == 'segwit' else 'legacy'], f'measured on {h["name"]}, {h["build"]}'
@@ -253,7 +254,7 @@ def estimate_now():
     if r is None: return dict(text=src, seconds=None)
     s = estimates.seconds(STATE['mode'], lock_of(STATE['mode'], STATE['level'], earlier_open(), plain_open()), r)
     return dict(seconds=s, when=estimates.when(s), source=src,
-                text=(f'Under a second' if s < 1 else f'About {estimates.when(s)}') + f' expected at level {STATE["level"]}, {src}.')
+                text=f'About {estimates.when(s)} expected at level {STATE["level"]}, {src}.')
 
 
 RATE_LINE = re.compile(r'^\s+(nonce|subset [123])\s+([\d,]+) tries a second(?: on one process,\s+([\d,]+) on \d+)?')
@@ -818,6 +819,7 @@ def api_settings(b):
     if level not in LEVELS[mode] and not (k and k[:2] == (mode, level)):          # an earlier vault keeps its own level
         raise ValueError(f'level: one of {", ".join(LEVELS[mode])}')
     hw = str(b.get('hardware') or 'auto')
+    hw = estimates.RENAMED.get(hw, hw)
     if hw != 'auto' and hw not in estimates.HARDWARE: raise ValueError('hardware: one of the list')
     bitcoin_bin = os.path.expanduser(str(b.get('bitcoin_bin', STATE['bitcoin_bin']) or '').strip())
     if JOB['running']:
@@ -2520,10 +2522,10 @@ def self_test(legacy_level='124', segwit_level='64'):
     check_('a request for another host name is refused', host_refused)
 
     folder = tempfile.mkdtemp(prefix='pqsb-app-', dir=vroot)
-    settings(folder, 'segwit', '80', 'm3-gpu')
+    settings(folder, 'segwit', '80', 'm3')
     _, s = req('/api/state')
-    check_('the estimate: SegWit level 80 on the M3 GPU, from the measured rate', '80' in s['estimate']['text']
-           and abs(s['estimate']['seconds'] - lock_of('segwit', '80').owner_tries() / estimates.P2WSH_M3) < 1, s['estimate']['text'])
+    check_('the estimate: SegWit level 80 on the M3, from the measured rate', '80' in s['estimate']['text']
+           and abs(s['estimate']['seconds'] - lock_of('segwit', '80').owner_tries() / estimates.P2WSH_M3_HYBRID) < 1, s['estimate']['text'])
     check_('the table: every SegWit level and every machine', len(s['table']['rows']) == len(LEVELS['segwit'])
            and len(s['table']['columns']) == 1 + len(estimates.HARDWARE))
     check_('a level of the other mode is refused', settings(folder, 'segwit', '124')[0] == 400)

@@ -38,9 +38,11 @@ each folder: 0 failed on the same 4-core machine with `search_shani_cpu`.
 * **Level.** The classical forgery work in bits: a forger who holds the openings of one spend succeeds with chance at
   most 2^-level a try. A higher level takes more tries to sign.
 * **Hardware.** The page gives the expected time to sign every level of the mode on each machine measured in
-  `qsb2/estimates.py` (an RTX 5090, an M3's GPU, an M3's 8 CPU cores, 4 x86 cores with the SHA extensions), and on this machine. "This machine, not
-  measured yet" takes the rates of the measured machine its solver build stands for, named under the table (`search_metal` the M3's GPU, `search` the RTX 5090,
-  `search_armsha_cpu` the M3's CPU, `search_shani_cpu` the x86 cores) until you press **Measure this machine**, which runs the search the spend will use for about 10 seconds
+  `qsb2/estimates.py` (an RTX 5090; an M3 with its GPU and 8 CPU cores at once, the `--hybrid` search of `p2wsh spend` and
+  `legacy spend`; 4 x86 cores with the SHA extensions), and on this machine. Times under a second are shown in s, ms or
+  µs. "This machine, not measured yet" takes the rates of the build it has, named under the table (`search_metal` the
+  M3's GPU alone, `search` the RTX 5090, `search_armsha_cpu` the M3's CPU alone, `search_shani_cpu` the x86 cores): the
+  builder signs with one build, not with both at once. That holds until you press **Measure this machine**, which runs the search the spend will use for about 10 seconds
   (`p2wsh rate --seconds 10` or `legacy rate --seconds 10`), takes the rate it measured, and sets the hardware to this
   machine.
 
