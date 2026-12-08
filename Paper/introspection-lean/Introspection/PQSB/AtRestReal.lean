@@ -35,7 +35,7 @@ import Introspection.Malleable.Chain.RealFuel
     `Unbounded.advantageReal_rerun_le` (`CommitRevealChainReal.lean`).
 
     The setting is listed in `AtRest.lean`. One fact about PQSB-legacy's real builder is read
-    from `legacy_four.py` (line 94): Lean draws the auxiliary choices (the cell shuffles)
+    from `legacy_four.py` (line 96): Lean draws the auxiliary choices (the cell shuffles)
     before all the secrets, while `legacy_four.py` shuffles the cells of each vector just
     before drawing its scalars. The law of the key is the same: each shuffle is drawn once and
     none of the draws made before it reads it, so it can be drawn first. Lean does not state

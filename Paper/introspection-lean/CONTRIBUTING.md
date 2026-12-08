@@ -1,8 +1,8 @@
 # Contributing to introspection-lean
 
-These rules cover the files added after the authors' commit `bf36c86` (hash chains, redraw and
-rerun, real builders, lock scripts, KDF and Favilla KEY). The authors' own files are not edited,
-except `Audit.lean`, `Introspection.lean` and `README.md`.
+These rules cover the files that the authors' main, as last merged (commit `3580b12`), does not
+have (hash chains, redraw and rerun, real builders, lock scripts, KDF and Favilla KEY). The
+authors' own files are not edited, except `Audit.lean`, `Introspection.lean` and `README.md`.
 
 ## Layout
 - A family's published theorems are stated in one headline file

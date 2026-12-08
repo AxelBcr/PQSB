@@ -188,39 +188,51 @@ paper's informal statement have to be compared by a reader.
 ## Not formalized in this library
 
 - **Theorem 1** (Section 3.3) is proved in `introspection-lean`, not here. **Corollary 1**
-  (Section 3.4, security with retries) is not in this library.
+  (Section 3.4, security with retries) is not in this library; `introspection-lean` proves it.
 - **Theorem 2 as a whole** (One-time unforgeability in Script, Section 4.6; proof in
   Appendix F). The game of Definition 3, the malleable multi-time signature of Definition 4,
   the simulatable search of Definition 5, the nonce term `ε_ρ` with the coupling of signing to
-  fresh labels (Step 1), and the base-signature term `ε_H` (Step 2) are not modelled. What is
-  proved is the last term: the per-label bounds `α` and the adaptive search bound
-  `(Q+1) ∏ α_i` (Step 3).
+  fresh labels (Step 1), and the base-signature term `ε_H` (Step 2) are not modelled here. What
+  is proved here is the last term: the per-label bounds `α` and the adaptive search bound
+  `(Q+1) ∏ α_i` (Step 3). `introspection-lean` proves Theorem 2 and composes it with the
+  results of this library for both constructions (its `Compose/` folder).
 - **Proposition 1** (commit-and-reveal signatures, Section 4.2) is proved in `introspection-lean`
-  for plain commitments, not here.
+  for plain commitments and hash chains, not here.
 - **Lemma 2** (Implementation soundness, Appendix C.3) and the stack-soundness argument for
   PQSB-segwit (Appendix D, "Stack soundness"). Both need a formal semantics of the
   Bitcoin Script interpreter (stack operations, `CHECKMULTISIG`, `CHECKSIG` pubkey parsing,
   `CLEANSTACK`, signature hashing with `FindAndDelete` and `CODESEPARATOR`). Only the
   depth/margin arithmetic and symbolic stack-layout invariants that those arguments rely on
-  are checked (`legacy_depths`, `legacy_boundary`, `ppt_symbolic_depths`,
+  are checked here (`legacy_depths`, `legacy_boundary`, `ppt_symbolic_depths`,
   `ppt_stack_soundness_arith`, and the resource counts of both constructions).
+  `introspection-lean` models Script and proves both: `Script.legacy_impl` for Lemma 2,
+  `Script.tags_impl` for the 113-commitment lock (the lock with tags), and `Script.segwit_pool`
+  for the earlier single-position-pin locks.
 - **PQSB-segwit**: the Monte Carlo fractions `p_val ≈ 0.5118` and `f ≈ 0.6397` (`μ = 1`) /
   `0.8840` (`μ = 2`) for the 113-commitment lock (`0.4351`, `0.5722` and `0.8547` for the
   earlier 105-commitment layout, and the earlier `0.95` factor for the 79-commitment layout); consensus Script interpreter execution of the pool rule; and hashes
-  and tags, which are not modelled, entries being indices.
+  and tags, which are not modelled here, entries being indices. `introspection-lean` models
+  hashes, tags and Script, proves that the script of the lock with tags follows the pool rule
+  (`Script.tags_impl`), and carries the count of arrangements to the lock in flight
+  (`PQSB.prob_orders_le`); for the earlier locks with pins, `Script.segwit_pool` and
+  `PQSB.prob_pinned_le`.
 - **The 113-commitment lock** (`MultiPins113.lean`): the Monte Carlo fraction `p_tot`, the
   Script interpreter, and a variable `OP_ROLL` argument outside the pool. The model rejects such
   an argument. In the script, an argument below the pool brings a witness number to the top, and
   its exclusion rests on the byte lengths of Script numbers (at most four) and digests (20), which
   are not modelled here. The exclusion of an argument past the pool is likewise argued in the
-  paper's Appendix D and not formalized.
+  paper's Appendix D. `introspection-lean` proves both exclusions in its model of Script, with
+  these byte lengths (`Script.tags_impl`).
 - **Proposition 3**: its last sentence, that the factors of the slots multiply, and the case of
-  equal subset sizes, which the paper leaves open.
+  equal subset sizes (Section 5.2.6). `introspection-lean` proves the product for PQSB-legacy
+  with pairwise distinct subset sizes (`legacy_simulatable_distinct`); for equal sizes `Γ` stays
+  a hypothesis there.
 - **Appendix E**: the reused-subset-hash correction (`δ`, `W_+`) and the moments of `T_ρ`.
   The PQSB-legacy trial counts such as `2^28.712` are not evaluated, since they involve
   `(1 - p)^m` with `m` near `7 · 10^7`.
-- **Section 8.3 (Interpreting the security level)**: security at rest and in flight, the
-  comparison of forgery work with mining rewards, and the discussion of quantum attacks.
+- **Section 8.3 (Interpreting the security level)**: security at rest and in flight (proved in
+  `introspection-lean`), the comparison of forgery work with mining rewards, and the
+  discussion of quantum attacks.
 - Section 5.2.3: the remark that zero keys occur with probability at most `2h/q`.
 - QSB and PQB (Section 5.1), which the paper only describes.
 
