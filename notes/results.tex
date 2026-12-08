@@ -1,32 +1,52 @@
-\documentclass[10pt,a4paper]{article}
-\usepackage[margin=2cm]{geometry}
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,left=2.4cm,right=2.4cm,top=2.3cm,bottom=2.5cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb}
 \usepackage{microtype}
 \usepackage{booktabs,tabularx,array,xltabular}
-\usepackage{colortbl}
 \usepackage{enumitem}
-\usepackage{graphicx}
-\usepackage{float}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
 \usepackage{xcolor}
-\usepackage[compact]{titlesec}
-\titleformat*{\section}{\large\bfseries}
-\titlespacing*{\section}{0pt}{9pt plus 2pt minus 1pt}{4pt}
-\usepackage[font=small,labelfont=bf,skip=4pt,justification=raggedright,singlelinecheck=false]{caption}
-\usepackage[colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{tcolorbox}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=8pt]{caption}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage[colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\definecolor{rulegray}{gray}{0.78}
+\definecolor{soft}{gray}{0.38}
+\definecolor{okgreen}{HTML}{009E73}
+\definecolor{chyp}{HTML}{E69F00}
+
+% breathing space: loose lines, a gap between paragraphs, a rule under every section title
+\linespread{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlength{\emergencystretch}{2em}
+\setlist{itemsep=0.35em,topsep=0.35em,leftmargin=1.4em}
+\titleformat{\section}{\keep{12\baselineskip}\Large\bfseries}{\thesection}{0.7em}{}[{\vspace{0.35em}\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{2.4em}{1em}
+\titleformat{\subsection}{\keep{6\baselineskip}\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.5em}{0.5em}
+\renewcommand{\arraystretch}{1.3}
+
+% Page breaks as late as possible: \keep reserves space like needspace.sty but without its -100 penalty,
+% which pulled every break up to the next heading; the topskip stretch never shows under \raggedbottom.
+\makeatletter
+\newcommand{\keep}[1]{\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty\z@\vskip\z@\@plus-\dimen@
+  \vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
+\@secpenalty=\z@
+\makeatother
+\raggedbottom
+\setlength{\topskip}{11pt plus 0.4\textheight}
+
+\newcommand{\lead}[1]{{\color{soft}\itshape #1}\par}
+\newtcolorbox{result}{colback=okgreen!5,colframe=okgreen,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=10pt,right=10pt,top=7pt,bottom=7pt,before skip=1em,after skip=1em}
 
 \DeclareUrlCommand\lean{\urlstyle{tt}}
-\setlist{nosep,leftmargin=1.3em,topsep=2pt}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{4pt}
-\setlength{\emergencystretch}{1.5em}
-\renewcommand{\topfraction}{0.95}
-\renewcommand{\bottomfraction}{0.9}
-\renewcommand{\floatpagefraction}{0.8}
-\renewcommand{\textfraction}{0.05}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
@@ -35,349 +55,344 @@
 \newcommand{\lf}[1]{\href{\lb/Introspection/#1}{\nolinkurl{#1}}}
 \newcommand{\paper}[2]{\href{\repo/Paper/introspection-pqsb.tex\#L#1}{#2}}
 \newcommand{\qsb}[3]{\href{\repo/pqai-btc-everything/implementation-app/qsb2/#1\#L#2}{#3}}
-
-% status colours (Okabe-Ito) and glyphs: colour is never the only channel
-\definecolor{cproved}{HTML}{009E73}
-\definecolor{csource}{HTML}{0072B2}
-\definecolor{ctested}{HTML}{56B4E9}
-\definecolor{csetting}{HTML}{999999}
-\definecolor{chyp}{HTML}{E69F00}
-\newcommand{\gproved}{\tikz[baseline=-0.5ex]\fill[cproved] (0,0) circle (0.9mm);}
-\newcommand{\gsource}{\tikz[baseline=-0.5ex]\fill[csource] (-0.8mm,-0.8mm) rectangle (0.8mm,0.8mm);}
-\newcommand{\gtested}{\tikz[baseline=-0.5ex]\fill[ctested] (0,1.15mm) -- (1.15mm,0) -- (0,-1.15mm) -- (-1.15mm,0) -- cycle;}
-\newcommand{\gsetting}{\tikz[baseline=-0.5ex]\fill[csetting] (0,1.05mm) -- (1.05mm,-0.8mm) -- (-1.05mm,-0.8mm) -- cycle;}
-\newcommand{\ghyp}{\tikz[baseline=-0.5ex]\draw[chyp,line width=1.1pt,line cap=round] (-0.8mm,-0.8mm) -- (0.8mm,0.8mm) (-0.8mm,0.8mm) -- (0.8mm,-0.8mm);}
-\newcommand{\rr}[1]{{\color{black!60}[#1]}}
-% corner badges on a node: status glyph (top left) and table row (top right)
-\newcommand{\nb}[3]{%
-  \node[fill=white, inner sep=0.9pt] at ([xshift=0.32cm]#1.north west) {#2};
-  \node[fill=white, inner sep=1pt, font=\footnotesize, text=black!60] at ([xshift=-0.42cm]#1.north east) {#3};}
+\newcommand{\rid}[1]{{\color{soft}\footnotesize #1}}
 
 \begin{document}
 
 \begin{center}
-{\Large\bfseries PQSB in Lean: a results sheet of the branch \texttt{pqsb-proofs}}\\[5pt]
-Axel Bouchaud-Roche\qquad December 2026\qquad Closing note for \href{https://github.com/EspressoSystems/PQSB/issues/21}{EspressoSystems/PQSB, issue 21}\\[3pt]
-\small\gproved\ proved in Lean\quad \gsource\ read from source\quad \gtested\ tested\quad \gsetting\ setting\quad \ghyp\ open hypothesis
+{\LARGE\bfseries PQSB in Lean}\\[0.5em]
+{\large The results of the branch \texttt{pqsb-proofs}}\\[1em]
+Axel Bouchaud-Roche\qquad December 2026\qquad Note for \href{https://github.com/EspressoSystems/PQSB/issues/21}{EspressoSystems/PQSB, issue 21}
 \end{center}
 
+\vspace{1.2em}
+
+The branch \texttt{pqsb-proofs} of \texttt{AxelBcr/PQSB} extends the authors' Lean formalization (Theorem~5, Corollary~1 and Theorem~2 in \texttt{Script/}, Proposition~1 in \texttt{Malleable/CommitReveal.lean} and \texttt{Malleable/HashChain.lean}). It goes from Proposition~1 for hash chains, through the builders and the lock scripts, to coins at rest and spends in flight.
+
+Lean names are relative to the namespace \texttt{Introspection}. Appendix~\ref{app:results} lists every result; \href{\lb/Audit.lean}{\texttt{Audit.lean}} prints their axioms, and the \href{\lb/README.md}{README} has one row per result. All bounds are for classical forgers in the random-oracle model, per coin.
+
+%==================================================================================================================
+\section{Summary}
+
+For every lock, Proposition~1 for its chains, the builder without a cap and the selection argument of its script are proved. Table~\ref{tab:summary} gives what follows at rest and in flight.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L{3.3cm}L{2.2cm}YYL{1.6cm}@{}}
+\toprule
+Lock & Levels & At rest & In flight, $\alpha$ & $\Gamma$ \\
+\midrule
+PQSB-legacy, sizes $(3,4,5)$ & 140 bits & $(Q+1)2^{-150}$ & $\le2^{-139.999}$ & $\le13/10$ \\
+PQSB-legacy, sizes $(4,4,4)$ & 92 to 132 bits & $(Q+1)2^{-150}$ & $\le2^{-123.999}$ at 124 & open \\
+Lock with pins & 80, 88 & $(Q+1)2^{-152}$ & $2^{-80.093}$, $2^{-88.093}$ & $2^{10}$ \\
+Lock with tags & 10 levels, 64 to 95 & $(Q+1)2^{-152}$ & $2^{-(b-0.001)}$ & $2^{9}$ or $2^{10}$ \\
+Favilla KEY & 80, 88 & $(Q+1)2^{-152}$ plus $Q\kappa$ & $2^{-80.093}$, $2^{-88.093}$ & 1 \\
+\bottomrule
+\end{tabularx}
+\caption{What is proved, lock by lock. $\alpha$ is the puzzle term and $\Gamma$ the simulation loss of the in-flight bound (Section~\ref{sec:flight}); $\kappa$ is the largest probability of one value of the KEY's words and passphrase together.}
+\label{tab:summary}
+\end{table}
+
 \begin{itemize}
-\item The branch \texttt{pqsb-proofs} of \texttt{AxelBcr/PQSB} extends the authors' Lean formalization (Theorem~5, Corollary~1, Theorem~2 in \texttt{Script/}, Proposition~1 in \texttt{Malleable/CommitReveal.lean} and \texttt{Malleable/HashChain.lean}) from Proposition~1 for hash chains, through the builders and the lock scripts, to coins at rest and spends in flight.
-\item Lean names are relative to the namespace \texttt{Introspection}; \href{\lb/Audit.lean}{\texttt{Audit.lean}} prints the axioms of every theorem named in Table~\ref{tab:results}, and the \href{\lb/README.md}{README} has one row per result.
-\item ``About 150 bits'' means a bound $(Q+1)2^{-150}$ or $(Q+1)2^{-152}$ at rest: classical forgers, random-oracle model, per coin.
+\item One hypothesis remains on the whole branch: $\Gamma$ of PQSB-legacy for equal subset sizes, the layouts of 92 to 132 bits (Section~\ref{sec:hyp}).
+\item The Favilla KEY has no builder loop, so there is no cap to remove; its own note, \texttt{favilla-key.pdf}, gives its results in full.
 \end{itemize}
 
-\section{Coverage}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{fig/results/card.pdf}
-\caption{Coverage of the branch, one cell per result at its parameter point. Orange: the one open hypothesis (Section~\ref{sec:hyp}). Dashed: the Favilla KEY has no loop, so there is no builder to uncap. $\Gamma=1$ for the KEY: the factor 2 in its bound is $\Gamma+1$. $\kappa$: the largest probability of one value of the words and passphrase together.}
-\label{fig:card}
-\end{figure}
-
-\section{Proof map}
+%==================================================================================================================
+\section{How the results fit together}
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-  nd/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, font=\footnotesize, text width=3.7cm, line width=0.7pt, minimum height=1.0cm},
-  pv/.style={nd, draw=cproved, fill=cproved!11},
-  hy/.style={nd, draw=chyp, fill=chyp!24, line width=1.1pt},
-  ex/.style={pv, dashed},
-  w2/.style={text width=7.9cm},
-  arr/.style={-{Stealth[length=1.8mm]}, semithick, draw=black!65}]
-\def\ca{1.94}\def\cb{6.14}\def\cc{10.34}\def\cd{14.54}\def\cm{8.24}
-\node[pv, w2] (p1) at (\cm,0) {\textbf{Proposition 1 for hash chains}\\ chains of different lengths, typed widths; $E$ counts chains};
-\node[pv, minimum height=1.1cm] (rd) at (\ca,-1.55) {\textbf{Secrets drawn again}\\ PQSB-legacy builder};
-\node[pv, w2, minimum height=1.1cm] (rr) at (\cm,-1.55) {\textbf{Key run again}\\ PQSB-segwit builder, for the pins and the tags};
-\node[pv, minimum height=1.1cm] (kd) at (\cd,-1.55) {\textbf{Seed with a leak}\\ KDF, Favilla KEY, leak $s\gg204$};
-\node[pv, minimum height=1.25cm] (bl) at (\ca,-3.1) {\textbf{Legacy builder, no cap}\\ at rest $(Q{+}1)2^{-150}$, $9\le E\le400$};
-\node[pv, w2, minimum height=1.25cm] (bs) at (\cm,-3.1) {\textbf{Segwit builder, no cap}\\ at rest $(Q{+}1)2^{-152}$, $4\le E\le126$};
-\node[pv, minimum height=1.25cm] (bk) at (\cd,-3.1) {\textbf{KEY code, at rest}\\ $(Q(\kappa{+}2^{-511})+(Q{+}1)2^{-152})(1{+}2^{-81})$};
-\node[pv, minimum height=2.2cm] (ll) at (\ca,-5.3) {\textbf{Legacy lock}\\ Lemma impl\\ at rest $(Q{+}1)2^{-150}$\\ \gsource\,CoreSig\\ \gtested\,bytes};
-\node[pv, minimum height=2.2cm] (lp) at (\cb,-5.3) {\textbf{Lock with pins}\\ Lemma impl\\ at rest $(Q{+}1)2^{-152}$\\ \gsource\,KeyLen\\ \gtested\,bytes};
-\node[pv, minimum height=2.2cm] (lt) at (\cc,-5.3) {\textbf{Lock with tags}\\ Lemma impl\\ at rest $(Q{+}1)2^{-152}$\\ \gsource\,KeyLen, 3DUP, SUB, ABS\\ \gtested\,bytes};
-\node[pv, minimum height=2.2cm] (lk) at (\cd,-5.3) {\textbf{KEY's lock}\\ pins layout\\ at rest\\ \gsource\,KeyLen\\ \gtested\,bytes};
-\node[pv, text width=11.3cm, minimum height=1.45cm] (t2) at (5.85,-7.85) {\textbf{Theorem 2}, the authors'\\ composed with each at-rest bound $f$:\\ $\Gamma f(Q_h{+}Q_s)+f(Q_h)+\bigl(Q_cT+T(T{-}1)/2\bigr)/|R|+(Q_c{+}1)\alpha$};
-\node[ex, minimum height=1.45cm] (pq) at (\cd,-7.85) {\texttt{pqsb-lean}\\ $\alpha$ (counting of the pool rule, Lemma relaxed), $\Gamma$ (Proposition sim), curve model \gsetting\,SEC~2};
-\node[pv, minimum height=0.85cm, anchor=north] (fl1) at (\ca,-9.2) {\textbf{Legacy, 140 bits}\\ $\alpha\le2^{-139.999}$, $\Gamma\le13/10$};
-\node[hy, minimum height=0.85cm, anchor=north] (fl2) at (\ca,-10.35) {\textbf{Legacy, 92 to 132 bits}\\ $\Gamma$ for equal sizes: hypothesis};
-\node[pv, w2, minimum height=2.0cm, anchor=north] (pool) at (\cm,-9.2) {\textbf{Any lock with a pool rule, in flight}\\ pins, 88 bits: $\alpha\le2^{-88.093}$, $\Gamma=2^{10}$ \rr{R12}\\ tags, 64 to 95 bits: $\alpha\le2^{-(b-0.001)}$, $\Gamma=2^{9}$ or $2^{10}$ \rr{R13}};
-\node[pv, minimum height=2.0cm, anchor=north] (fk) at (\cd,-9.2) {\textbf{KEY, 80 and 88 bits}\\ $\alpha\le2^{-80.093}$, $2^{-88.093}$, with the stop};
-\nb{p1}{\gproved}{R1}\nb{rd}{\gproved}{R2}\nb{rr}{\gproved}{R3}\nb{kd}{\gproved}{R4}
-\nb{bl}{\gproved}{R5}\nb{bs}{\gproved}{R6}\nb{bk}{\gproved}{R16}
-\nb{ll}{\gproved}{R9}\nb{lp}{\gproved}{R7}\nb{lt}{\gproved}{R8}\nb{lk}{\gproved}{R16}
-\nb{t2}{\gproved}{R10}\nb{pq}{\gproved}{R18}
-\nb{fl1}{\gproved}{R14}\nb{fl2}{\ghyp}{R15}\nb{pool}{\gproved}{R11}\nb{fk}{\gproved}{R17}
-\draw[arr] (p1.south west) -- (rd.north);
-\draw[arr] (p1.south) -- (rr.north);
-\draw[arr] (p1.south east) -- (kd.north);
-\draw[arr] (rd) -- (bl);
-\draw[arr] (rr) -- (bs);
-\draw[arr] (kd) -- (bk);
-\draw[arr] (bl) -- (ll);
-\draw[arr] (bs.south -| lp.north) -- (lp.north);
-\draw[arr] (bs.south -| lt.north) -- (lt.north);
-\draw[arr] (bk) -- (lk);
-\draw[arr] (ll.south) -- (ll.south |- t2.north);
-\draw[arr] (lp.south) -- (lp.south |- t2.north);
-\draw[arr] (lt.south) -- (lt.south |- t2.north);
-\draw[arr] (lk.south) -- ++(0,-0.3) -| (lt.south |- t2.north);
-\draw[arr, dashed] (pq.west) -- (t2.east);
-\draw[arr] (t2.south -| fl1.north) -- (fl1.north);
-\draw[arr] (t2.south -| pool.north) -- (pool.north);
-\draw[arr] ($(t2.south east)+(-0.5,0)$) -- (fk.north west);
+  nd/.style={draw=black!70, rounded corners=2pt, fill=black!4, minimum width=3.6cm, minimum height=0.62cm, font=\small, align=center},
+  hy/.style={nd, draw=chyp, fill=chyp!18},
+  rl/.style={font=\small\itshape, text=soft, anchor=east, align=right},
+  >={Stealth[length=5pt]}]
+\def\xa{0}\def\xb{4.25}\def\xc{8.5}
+\node[nd, minimum width=12.1cm] (p1) at (\xb,0) {Proposition 1 for hash chains \rid{R1}};
+\foreach \r/\y/\a/\b/\c in {
+  1/-1.35/{secrets drawn again \rid{R2}}/{key run again \rid{R3}}/{seed with a leak \rid{R4}},
+  2/-2.55/{legacy builder \rid{R5}}/{segwit builder \rid{R6}}/{the KEY's code \rid{R16}},
+  3/-3.75/{legacy lock \rid{R9}}/{pins and tags \rid{R7, R8}}/{the KEY's lock \rid{R16}}} {
+  \node[nd] (a\r) at (\xa,\y) {\a};
+  \node[nd] (b\r) at (\xb,\y) {\b};
+  \node[nd] (c\r) at (\xc,\y) {\c};
+}
+\node[hy, align=center] (a4) at (\xa,-5.05) {140 bits \rid{R14}\\ 92 to 132 bits if $\Gamma$ \rid{R15}};
+\node[nd] (b4) at (\xb,-5.05) {any pool lock \rid{R11--R13}};
+\node[nd] (c4) at (\xc,-5.05) {levels 80 and 88 \rid{R17}};
+\foreach \c in {a,b,c} {
+  \draw[->, thick, black!60] (p1.south -| \c1.north) -- (\c1.north);
+  \draw[->, thick, black!60] (\c1) -- (\c2);
+  \draw[->, thick, black!60] (\c2) -- (\c3);
+  \draw[->, thick, black!60] (\c3) -- (\c4);
+}
+\node[rl] at (-2.05,-1.35) {variant of\\ Proposition 1};
+\node[rl] at (-2.05,-2.55) {at rest,\\ as built};
+\node[rl] at (-2.05,-3.75) {lock script};
+\node[rl] at (-2.05,-5.05) {in flight,\\ Theorem 2};
+\node[font=\small\bfseries, anchor=north] at (\xa,-5.85) {PQSB-legacy};
+\node[font=\small\bfseries, anchor=north] at (\xb,-5.85) {PQSB-segwit};
+\node[font=\small\bfseries, anchor=north] at (\xc,-5.85) {Favilla KEY};
 \end{tikzpicture}
-\caption[The proof map]{The proof map. A node is a result of the branch, with its row of Table~\ref{tab:results}; the authors' Theorem~2 is composed with every at-rest bound; dashed: results of \texttt{pqsb-lean} used as inputs; \gsource\ a fact read from Bitcoin Core, \gtested\ the bytes of the lock checked by \texttt{script\_bytes.py}, \gsetting\ a setting. Every arrow is a step proved in Lean.}
+\caption{The three tracks of the branch. Every arrow is a step proved in Lean; R numbers are rows of Appendix~\ref{app:results}. In flight, the authors' Theorem~2 is composed with each lock, with $\alpha$ and $\Gamma$ from \texttt{pqsb-lean}. Orange: the one open hypothesis.}
 \label{fig:map}
 \end{figure}
 
+Each track starts from Proposition~1 for hash chains, in the form its builder needs:
+\begin{itemize}
+\item PQSB-legacy draws a secret again while its commitment equals an earlier one or lies in a forbidden set $D_{\mathrm{set}}$ (R2);
+\item PQSB-segwit runs the whole key again when two commitments are equal (R3);
+\item the Favilla KEY derives every secret from one seed and leaks $s\gg204$ of each scalar (R4).
+\end{itemize}
+
+%==================================================================================================================
 \section{At rest}
 
-\begin{figure}[H]
+\lead{Every lock is at about 150 bits per query at rest: the bound is $(Q+1)2^{-150}$ or $(Q+1)2^{-152}$.}
+
+\begin{table}[H]
 \centering
-\includegraphics[width=\textwidth]{fig/results/atrest.pdf}
-\caption{(a) Bits per query at rest against the number of commitments $E$ (classical forgers, random-oracle model, per coin): the main term $159-\log_2E$ of Proposition~1 at the deployed counts, and the floors of the theorems over their ranges. (b) The classical work proved here (at rest; the puzzle term of an 88-bit lock in flight) and the paper's quantum figures: about $2^{75}$ Grover evaluations at rest, $2^{44}$ in flight at 88 bits (\paper{1341-L1342}{the paper, lines 1341--1342}).}
-\label{fig:atrest}
-\end{figure}
+\begin{tabularx}{\linewidth}{@{}llYl@{}}
+\toprule
+Lock & Commitments & Bound & Lean \\
+\midrule
+PQSB-legacy & 9 to 400 & $(Q+1)2^{-150}$ & R5, R9 \\
+PQSB-segwit (pins, tags) & 4 to 126 & $(Q+1)2^{-152}$ & R6, R7, R8 \\
+Favilla KEY & 79 & $\bigl(Q(\kappa+2^{-511})+(Q+1)2^{-152}\bigr)(1+2^{-81})$ & R16 \\
+\bottomrule
+\end{tabularx}
+\caption{The at-rest bounds; $Q$ is the number of hash queries. None of them needs a cap on the builder.}
+\label{tab:rest}
+\end{table}
 
-\section{In flight}
+\begin{itemize}
+\item The main term of Proposition~1 at the deployed counts is $(Q+1)\,E\,2^{-159}$, that is $159-\log_2E$ bits per query: 150.52 at $E=356$, the largest legacy count, and 152.18 at $E=113$.
+\item The deployed counts are 164, 237, 345, 349, 350 and 356 commitments for PQSB-legacy, and 79, 82, 88, 90, 110 and 113 for PQSB-segwit. The floors of 150 and 152 bits hold over the whole ranges of the table.
+\item Quantum forgers are not covered. For scale, the paper estimates about $2^{75}$ Grover evaluations at rest and $2^{44}$ in flight at 88 bits (\paper{1341-L1342}{lines 1341--1342}).
+\end{itemize}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{fig/results/alpha.pdf}
-\par\smallskip
-\fbox{\parbox{0.96\textwidth}{\centering\small in flight $\;\le\;\Gamma f(Q_h+Q_s)+f(Q_h)+\dfrac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\,\alpha$}}
-\caption{The in-flight bound of Theorem~2 with a base bound $f$, and its two inputs per lock: $\alpha$ at every level with a Lean certificate (tags and legacy certify $2^{-(b-0.001)}$, pins and KEY $2^{-(b+0.093)}$) and $\Gamma$ (pins $2^{h+1}$ with $h=9$; tags $h=8$ for \texttt{L422} and \texttt{L224}, $h=9$ for \texttt{L424}; the exact value for sizes $(3,4,5)$ is $1.1288$, computed outside Lean). $Q_h$, $Q_s$: hash queries; $Q_c$: digest queries; $T$: rounds of the signer.}
-\label{fig:alpha}
-\end{figure}
+%==================================================================================================================
+\section{In flight}\label{sec:flight}
 
+\lead{The authors' Theorem~2, composed with each at-rest bound $f$, bounds a spend in flight.}
+
+\begin{result}
+A forger that makes $Q_h$ and $Q_s$ hash queries and $Q_c$ digest queries, against a signer with $T$ rounds, wins with probability at most
+\[
+\Gamma\,f(Q_h+Q_s)+f(Q_h)+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\,\alpha .
+\]
+Each lock brings two inputs: the puzzle term $\alpha$ and the simulation loss $\Gamma$.
+\end{result}
+
+\subsection{The two inputs, lock by lock}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L{3.3cm}L{3.2cm}YL{2.4cm}@{}}
+\toprule
+Lock & Levels & $\alpha$, certified in Lean & $\Gamma$ \\
+\midrule
+PQSB-legacy, sizes $(3,4,5)$ & 140 & $\le2^{-139.999}$ & $\le13/10$ \\
+PQSB-legacy, sizes $(4,4,4)$ & 92 to 132; certificate at 124 & $\le2^{-123.999}$ at 124 & open \\
+Lock with pins & 80, 88 & $2^{-80.093}$, $2^{-88.093}$ & $2^{10}$ \\
+Lock with tags & 64, 72, 77, 79, 80, 85, 87, 88, 93, 95 & $2^{-(b-0.001)}$ at level $b$ & $2^9$ or $2^{10}$ \\
+Favilla KEY & 80, 88 & $2^{-80.093}$, $2^{-88.093}$ & 1 \\
+\bottomrule
+\end{tabularx}
+\caption{$\alpha$ at every level with a Lean certificate, and $\Gamma$.}
+\label{tab:flight}
+\end{table}
+
+\begin{itemize}
+\item Tags and PQSB-legacy certify $\alpha\le2^{-(b-0.001)}$ at level $b$; pins and the KEY certify $2^{-(b+0.093)}$.
+\item For a lock with a pool rule $\Gamma=2^{h+1}$: $h=9$ for pins; $h=8$ for the tag layouts \texttt{L422} and \texttt{L224}, $h=9$ for \texttt{L424}.
+\item For PQSB-legacy with sizes $(3,4,5)$ Lean proves $\Gamma\le13/10$; the exact value, 1.1288, is computed outside Lean.
+\item For the KEY $\Gamma=1$: the factor 2 in its bound is $\Gamma+1$.
+\end{itemize}
+
+\subsection{The signers in use}
+
+The signer of the in-flight theorems is the model of the paper's Appendix~F.
+\begin{itemize}
+\item The deployed signers choose \texttt{nLockTime} and \texttt{nSequence} by their own search. That search is outside the Appendix~F nonce model of Theorem~2, so Remark \texttt{rem:predictable} (\paper{449-L453}{the paper, lines 449--453}) is unproved for them.
+\item A signer that puts a fresh 32-byte \texttt{OP\_RETURN} nonce in each round is an instance of Appendix~F.
+\end{itemize}
+
+%==================================================================================================================
 \section{The remaining hypothesis}\label{sec:hyp}
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  slot/.style={draw=black!70, rounded corners=2pt, fill=black!5, align=center, inner sep=2.5pt, font=\footnotesize, minimum width=2.2cm, minimum height=0.95cm},
-  cell/.style={draw=black!60, fill=white, minimum size=0.4cm, inner sep=0pt},
-  hit/.style={draw=chyp, fill=chyp!35, line width=1.3pt, minimum size=0.4cm, inner sep=0pt},
-  lab/.style={font=\footnotesize, align=center},
-  arr/.style={-{Stealth[length=1.8mm]}, semithick, draw=black!70}]
-% ---- (a) distinct sizes
-\begin{scope}
-\node[lab, anchor=south west] at (0,4.7) {\textbf{(a) sizes $(3,4,5)$: disjoint blocks}};
-\foreach \i/\t/\x in {1/3/1.4, 2/4/4.1, 3/5/6.8}{
-  \node[slot] (sa\i) at (\x,3.85) {slot \i, $t_{\i}=\t$\\ pivot $z(Y_{\i})$};
-  \foreach \k in {0,...,4}{\node[cell] at (\x-0.8+0.4*\k,1.75) {};}
-  \draw[cproved, line width=1.1pt, rounded corners=1pt] (\x-1.0,1.55) rectangle (\x+1.0,1.95);
-  \node[lab] at (\x,1.0) {$z(V\setminus J_X)$,\\ $|X|=\t$};
-  \draw[arr] (sa\i.south) -- node[right, font=\footnotesize, pos=0.45] {$d_{\i}$} (\x,2.05);
-}
-\node[lab] at (4.1,-0.05) {\gproved\ the blocks are disjoint: product of the slot factors,\\ blockwise simulator, $\Gamma\le13/10$ at 140 bits};
-\end{scope}
-% ---- (b) equal sizes
-\begin{scope}[xshift=8.75cm]
-\node[lab, anchor=south west] at (0,4.7) {\textbf{(b) sizes $(4,4,4)$: one shared block}};
-\foreach \i/\x in {1/1.4, 2/4.1, 3/6.8}{
-  \node[slot] (sb\i) at (\x,3.85) {slot \i, $t_{\i}=4$\\ pivot $z(Y_{\i})$};
-}
-\foreach \k in {0,...,8}{\node[cell] at (4.1-1.6+0.4*\k,1.75) {};}
-\node[hit] (cx) at (4.1,1.75) {};
-\draw[chyp, line width=1.1pt, rounded corners=1pt] (2.3,1.55) rectangle (5.9,1.95);
-\draw[arr] (sb1.south) -- node[above right, font=\footnotesize, pos=0.35, inner sep=1pt] {$d_1$} (cx.north west);
-\draw[arr] (sb2.south) -- node[right, font=\footnotesize, pos=0.4] {$d_2$} (cx.north);
-\draw[arr] (sb3.south) -- node[above left, font=\footnotesize, pos=0.35, inner sep=1pt] {$d_3$} (cx.north east);
-\node[lab, text width=8.0cm] at (4.1,0.95) {the same digest $z(V\setminus J_X)$, $|X|=4$, read by three slots:\\ $X$ rejected by slot 1 is tried again by slot 2 at a shifted challenge};
-\node[lab] at (4.1,-0.05) {\ghyp\ \textbf{hypothesis} h$\Gamma$: neither the product of the slot factors\\ nor the blockwise simulator applies};
-\end{scope}
-\end{tikzpicture}
-\caption{Why $\Gamma$ of PQSB-legacy is proved for pairwise distinct subset sizes and open for equal ones (the layouts of 92 to 132 bits with $t=(4,4,4)$). Slot $i$ reads its pivot $z(Y_i)$ and the digest column $z(V\setminus J_X)$ for $|X|=t_i$, and builds the challenge $d_i=2\,(z(Y_i)-z(V\setminus J_X))$.}
-\label{fig:hyp}
-\end{figure}
+\lead{$\Gamma$ of PQSB-legacy is proved when the subset sizes are pairwise distinct, and open when they are equal.}
 
-One hypothesis remains in the whole branch: $\Gamma$ of PQSB-legacy for equal subset sizes. It is the hypothesis \texttt{h$\Gamma$} of \lean{PQSB.legacy_lock_in_flight_ecdsa} and \lean{PQSB.legacy_lock_in_flight_real_ecdsa}; for pairwise distinct sizes $\Gamma$ is proved (\lean{PQSB.legacy_simulatable_distinct}), as in the 140-bit row of Table~\ref{tab:results}.
+Slot $i$ of the PQSB-legacy lock reads its pivot $z(Y_i)$ and the digest $z(V\setminus J_X)$ of the subsets $X$ of size $t_i$, and builds the challenge $d_i=2\,(z(Y_i)-z(V\setminus J_X))$.
 
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}YY@{}}
+\toprule
+Sizes & What the three slots read & $\Gamma$ \\
+\midrule
+$(3,4,5)$, 140 bits & three disjoint digest blocks, one per slot & proved, $\le13/10$: the slot factors multiply, and a blockwise simulator applies \\
+$(4,4,4)$, 92 to 132 bits & one digest block, shared by all three slots & open: a subset that slot~1 rejects is tried again by slot~2 at a shifted challenge, so neither argument applies \\
+\bottomrule
+\end{tabularx}
+\caption{Why distinct sizes are proved and equal sizes are not.}
+\label{tab:hyp}
+\end{table}
+
+It is the hypothesis \texttt{h$\Gamma$} of \lean{PQSB.legacy_lock_in_flight_ecdsa} and \lean{PQSB.legacy_lock_in_flight_real_ecdsa}. For pairwise distinct sizes, $\Gamma$ is proved by \lean{PQSB.legacy_simulatable_distinct}.
+
+%==================================================================================================================
 \section{Our chains and the authors' \texttt{HashChain.lean}}
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  bx/.style={draw=black!70, rounded corners=1.5pt, fill=black!4, minimum height=0.55cm, inner sep=1pt, font=\footnotesize, align=center},
-  lb/.style={font=\footnotesize, align=left},
-  cnt/.style={font=\footnotesize, text=black!70},
-  arr/.style={-{Stealth[length=1.5mm]}, semithick, draw=black!70}]
-% ---- the authors' file
-\begin{scope}
-\node[lb, anchor=south west] at (0,3.45) {\textbf{The authors' \texttt{Malleable/HashChain.lean}}};
-\foreach \r/\y in {1/2.75, 2/2.0, 3/1.25}{
-  \node[lb] (xa\r) at (0.3,\y) {$x_{\r}$};
-  \node[bx, minimum width=1.0cm] (a\r0) at (1.5,\y) {$H_0$};
-  \node[bx, minimum width=1.0cm] (a\r1) at (2.85,\y) {$H_1$};
-  \node[bx, minimum width=1.0cm] (a\r2) at (4.2,\y) {$H_2$};
-  \node[lb] (ca\r) at (5.45,\y) {$c_{\r}$};
-  \draw[arr] (xa\r) -- (a\r0);
-  \draw[arr] (a\r0) -- (a\r1);
-  \draw[arr] (a\r1) -- (a\r2);
-  \draw[arr] (a\r2) -- (ca\r);
-  \node[cnt] at (6.35,\y) {$3$};
-}
-\node[cnt, anchor=south] at (6.35,3.2) {links};
-\draw[black!50] (6.1,1.0) -- (6.6,1.0);
-\node[cnt] at (6.35,0.75) {$E=9$};
-\node[lb, anchor=north west, text width=7.9cm] at (0,0.45) {$N=3$ chains of one length $L=d+1$, level-separated oracles $\mathtt{In}\,X\,V\,d\to V$ into one output space $V$, forward-hash malleability\\[3pt]
-\rr{R19}\ $(Q+1)\,E\,(2/|V|+\varepsilon)$, $E=N(d+1)$ counts \textbf{links};\\ tighter: $(Q+1)N\varepsilon+(Q+1)N(2d+1)/|V|$};
-\end{scope}
-% ---- our file
-\begin{scope}[xshift=8.8cm]
-\node[lb, anchor=south west] at (0,3.45) {\textbf{Ours, \texttt{Malleable/CommitRevealChain.lean}}};
-\node[lb] (xb1) at (0.3,2.75) {$x_1$};
-\node[bx, minimum width=1.05cm] (b11) at (1.5,2.75) {256};
-\node[lb] (cb1) at (2.75,2.75) {$c_1$};
-\draw[arr] (xb1) -- (b11); \draw[arr] (b11) -- (cb1);
-\node[lb] (xb2) at (0.3,2.0) {$x_2$};
-\node[bx, minimum width=1.05cm] (b21) at (1.5,2.0) {256};
-\node[bx, minimum width=0.7cm] (b22) at (2.85,2.0) {160};
-\node[lb] (cb2) at (3.95,2.0) {$c_2$};
-\draw[arr] (xb2) -- (b21); \draw[arr] (b21) -- (b22); \draw[arr] (b22) -- (cb2);
-\node[lb] (xb3) at (0.3,1.25) {$x_3$};
-\node[bx, minimum width=1.05cm] (b31) at (1.5,1.25) {256};
-\node[bx, minimum width=1.05cm] (b32) at (2.85,1.25) {256};
-\node[bx, minimum width=0.7cm] (b33) at (4.2,1.25) {160};
-\node[lb] (cb3) at (5.3,1.25) {$c_3$};
-\draw[arr] (xb3) -- (b31); \draw[arr] (b31) -- (b32); \draw[arr] (b32) -- (b33); \draw[arr] (b33) -- (cb3);
-\draw[dashed, black!40, rounded corners=3pt] (0.0,2.42) rectangle (3.05,3.08);
-\draw[dashed, black!40, rounded corners=3pt] (0.0,1.67) rectangle (4.25,2.33);
-\draw[dashed, black!40, rounded corners=3pt] (0.0,0.92) rectangle (5.6,1.58);
-\foreach \y in {2.75,2.0,1.25}{\node[cnt] at (6.35,\y) {$1$};}
-\node[cnt, anchor=south] at (6.35,3.2) {chain};
-\draw[black!50] (6.1,1.0) -- (6.6,1.0);
-\node[cnt] at (6.35,0.75) {$E=3$};
-\node[lb, anchor=north west, text width=7.9cm] at (0,0.45) {chains of different lengths; one oracle $H:D\to Y$, inputs tagged with the hash name; typed widths, 256 bits for SHA256 and 160 for RIPEMD160 and SHA1 (fibres of at most $F$ answers); secrets in their own type\\[3pt]
-\rr{R1}\ $(Q+1)\,E\,(2F/M+\varepsilon)+(Q+1)\,E''(E'+2)/M$\\ $E$ counts \textbf{chains}, $E'$ links, $E''=\sum(\mathrm{len}\,e-1)$};
-\end{scope}
-\end{tikzpicture}
-\caption{Proposition~1 for hash chains: the authors' file and ours.}
-\label{fig:chains}
-\end{figure}
+\lead{The authors' file proves Proposition~1 for $N$ hash chains of one length. Ours is a separate proof for chains of different lengths.}
 
-The authors' \lf{Malleable/HashChain.lean} proves Proposition~1 for $N$ hash chains of one length; our \lf{Malleable/CommitRevealChain.lean} is a separate proof for chains of different lengths. On top of it the branch adds the builders as they run, the three lock scripts, the Favilla KEY, and Theorem~2 composed with all of them in flight (Figure~\ref{fig:map}).
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L{2.2cm}YY@{}}
+\toprule
+& The authors' \lf{Malleable/HashChain.lean} & Ours, \lf{Malleable/CommitRevealChain.lean} \\
+\midrule
+Chains & $N$ chains of one length $L=d+1$ & chains of different lengths \\
+Oracles & level-separated oracles $\mathtt{In}\,X\,V\,d\to V$ into one output space $V$; forward-hash malleability & one oracle $H:D\to Y$, inputs tagged with the hash name \\
+Widths & one output space $V$ & typed: 256 bits for SHA256, 160 for RIPEMD160 and SHA1 (fibres of at most $F$ answers); secrets in their own type \\
+$E$ counts & links, $E=N(d+1)$ & chains; $E'$ counts links, $E''=\sum(\mathrm{len}\,e-1)$ \\
+Bound & $(Q+1)\,E\,(2/|V|+\varepsilon)$; tighter: $(Q+1)N\varepsilon+(Q+1)N(2d+1)/|V|$ (R19) & $(Q+1)\,E\,(2F/M+\varepsilon)+(Q+1)\,E''(E'+2)/M$ (R1) \\
+\bottomrule
+\end{tabularx}
+\caption{Proposition~1 for hash chains, the two files. For three chains of three links, $E=9$ in their count and $E=3$ in ours.}
+\label{tab:chains}
+\end{table}
 
-\section{Setting and sources}
+On top of our proof the branch adds the builders as they run, the three lock scripts, the Favilla KEY, and Theorem~2 composed with all of them in flight (Figure~\ref{fig:map}).
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  col/.style={rounded corners=3pt, line width=1.0pt, inner sep=0pt},
-  hd/.style={draw, rounded corners=3pt, line width=1.0pt, align=left, font=\footnotesize\bfseries, minimum width=3.83cm, minimum height=0.66cm, inner xsep=7pt, anchor=north west},
-  tb/.style={anchor=north west, inner sep=3pt}]
-\newcommand{\gi}[1]{\begin{tabular}{@{}>{\raggedright\arraybackslash\footnotesize\hyphenpenalty=10000\hbadness=10000 }p{3.62cm}@{}}#1\end{tabular}}
-\node[hd, draw=cproved, fill=cproved!35] (h1) at (0,0) {\gproved\ proved in Lean};
-\node[hd, draw=csource, fill=csource!30] (h2) at (4.1,0) {\gsource\ read from source};
-\node[hd, draw=ctested, fill=ctested!40] (h3) at (8.2,0) {\gtested\ tested};
-\node[hd, draw=csetting, fill=csetting!35] (h4) at (12.3,0) {\gsetting\ setting};
-\node[tb] (t1) at (h1.south west) {\gi{\arrayrulecolor{cproved}\arrayrulewidth=0.5pt
-\textbf{R18}\ $q$, $p$ prime (Lucas--Pratt)\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{G3}\ KEY sampler try counts and comparison stops, modelled}};
-\node[tb] (t2) at (h2.south west) {\gi{\arrayrulecolor{csource}\arrayrulewidth=0.5pt
-\textbf{S1}\ Core key rule \texttt{KeyLen}\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{S2}\ Core encodings \texttt{CoreSig}\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{S3}\ Core \texttt{OP\_3DUP}, \texttt{OP\_SUB}, \texttt{OP\_ABS}\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{S4}\ Script model accepts what Core accepts\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{S5}\ \texttt{legacy\_four.py}: cells, shuffles, loop\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{S6}\ \texttt{p2wsh.py}: equal commitments refused\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{S7}\ \texttt{p2wsh\_tags.py}: tag signer, witness cap\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{S8}\ \texttt{pqv.c}, \texttt{pqv.h} at \texttt{09174b0}}};
-\node[tb] (t3) at (h3.south west) {\gi{\arrayrulecolor{ctested}\arrayrulewidth=0.5pt
-\textbf{T1}\ \texttt{script\_bytes.py}: 84 cases\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{T2}\ \texttt{pqv\_conformance.py}}};
-\node[tb] (t4) at (h4.south west) {\gi{\arrayrulecolor{csetting}\arrayrulewidth=0.5pt
-\textbf{G1}\ classical adversaries\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{G2}\ hashes as random oracles\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{G3}\ no side channel beyond the KEY sampler\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{G4}\ SEC~2 curve constants\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{G5}\ other digests independent per transaction\\[2pt]\hline\noalign{\vskip3pt}
-\textbf{G6}\ builder loop: supremum over the fuel}};
-\begin{scope}[on background layer]
-\node[col, draw=cproved, fill=cproved!7, fit=(h1)(t1)(t1.south west |- t2.south)] {};
-\node[col, draw=csource, fill=csource!6, fit=(h2)(t2)] {};
-\node[col, draw=ctested, fill=ctested!10, fit=(h3)(t3)(t3.south west |- t2.south)] {};
-\node[col, draw=csetting, fill=csetting!9, fit=(h4)(t4)(t4.south west |- t2.south)] {};
-\end{scope}
-\node[draw=chyp, fill=chyp!18, rounded corners=3pt, line width=1.1pt, align=left, font=\footnotesize, text width=15.7cm, inner sep=4pt, anchor=north west] at ($(h1.north west |- t2.south)+(0,-0.2)$) {\ghyp\ \textbf{open hypothesis}: $\Gamma$ of PQSB-legacy for equal subset sizes (the layouts of 92 to 132 bits), the one left on the whole branch (Section~\ref{sec:hyp}).};
-\end{tikzpicture}
-\caption{What the theorems rest on besides Lean: facts read from source, tests, and the setting, with the ID of their line in Table~\ref{tab:results} (\textbf{R}) or Table~\ref{tab:rests} (\textbf{S}, \textbf{T}, \textbf{G}).}
-\label{fig:grid}
-\end{figure}
+%==================================================================================================================
+\section{What it rests on}\label{sec:rests}
 
-\textbf{The signer.} The signer of the in-flight theorems is the model of the paper's Appendix~F. The deployed signers choose \texttt{nLockTime} and \texttt{nSequence} by their own search, which is outside the Appendix~F nonce model of Theorem~2, so Remark \texttt{rem:predictable} (\paper{449-L453}{the paper, lines 449--453}) is unproved for them; a signer that puts a fresh 32-byte \texttt{OP\_RETURN} nonce in each round is an instance of Appendix~F.
+\lead{Besides Lean, the results rest on facts read from the source, two tests and the setting. Appendix~\ref{app:rests} gives the lines.}
 
+\subsection{Read from the source}
+
+\begin{itemize}
+\item Bitcoin Core v32.1: the key rule \texttt{KeyLen}, the signature and key encodings \texttt{CoreSig}, and \texttt{OP\_3DUP}, \texttt{OP\_SUB}, \texttt{OP\_ABS} (S1 to S3). The Script model accepts every stack that Core accepts for the opcodes of the locks (S4).
+\item The builders: the cells, shuffles and loop of \texttt{legacy\_four.py} (S5), the refusal of equal commitments in \texttt{p2wsh.py} (S6), and the tag signer and witness cap of \texttt{p2wsh\_tags.py} (S7).
+\item The Favilla KEY: \texttt{pqv.c} and \texttt{pqv.h} at \texttt{09174b0} (S8).
+\end{itemize}
+
+\subsection{Tested}
+
+\begin{itemize}
+\item \texttt{script\_bytes.py}: the bytes of Lean's three locks against the Python builders and five mainnet lock scripts, 84 cases (T1).
+\item \texttt{pqv\_conformance.py}: \texttt{pqv\_derive} against the Lean model of the KEY (T2).
+\end{itemize}
+
+\subsection{The setting}
+
+\begin{itemize}
+\item Classical forgers only; quantum forgers are a separate question (G1).
+\item The hashes are random oracles, the paper's own model for Proposition~1 and Theorem~2 (G2).
+\item No side channel besides the KEY sampler's try counts and comparison stops (G3).
+\item secp256k1 has the SEC~2 parameters; the primality of $q$ and $p$ is proved (G4, R18).
+\item Digests of hash types other than \texttt{SIGHASH\_ALL} are drawn independently per transaction (G5).
+\item A builder that loops until it accepts has the law of the supremum over its fuel (G6).
+\end{itemize}
+
+%==================================================================================================================
 \clearpage
-\section{Reference tables}
+\appendix
 
-{\footnotesize\renewcommand{\arraystretch}{1.05}
-\captionof{table}{The results. $Q$, $Q_h$: hash queries; $Q_c$: digest queries; $T$: rounds of the signer; $\alpha_{\mu,D}=\texttt{segwitAlpha}\ \mu\ D$. Classical forgers, random-oracle model, per coin.}\label{tab:results}
-\begin{xltabular}{\textwidth}{@{}L{0.7cm}L{1.9cm}YL{4.0cm}L{3.5cm}@{}}
+\section{The results}\label{app:results}
+
+\lead{$Q$, $Q_h$: hash queries; $Q_c$: digest queries; $T$: rounds of the signer; $\alpha_{\mu,D}=\texttt{segwitAlpha}\ \mu\ D$. Classical forgers, random-oracle model, per coin.}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{xltabular}{\linewidth}{@{}L{0.75cm}L{2.9cm}Y@{}}
 \toprule
- & Result & Bound, at its parameter point & Lean name & File \\
+& Result & Bound and parameters; Lean names; file \\
 \midrule
 \endfirsthead
 \toprule
- & Result & Bound, at its parameter point & Lean name & File \\
+& Result & Bound and parameters; Lean names; file \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-R1 & Proposition 1, hash chains & $(Q+1)E(2F/M+\varepsilon)+(Q+1)E''(E'+2)/M$; distinct secrets, $L\le E$, $L^2\le E$; at the deployed counts $(Q+1)E(2^{-159}+2^{-\chi})$ plus less than $2^{-237}(Q+1)$ & \lean{Malleable.Chain.advantage_distinct_le_paper} & \lf{Malleable/CommitRevealChain.lean} \\
-R2 & Secrets drawn again & $(\prod_i(1-\rho_i))^{-1}$ times the distinct-commitment advantage, plus terms in $1/M$, $\rho_i^{T+1}$ and the largest probability $c_0$ of one value of a secret; $\rho_i=(|D_{\mathrm{set}}|+i)F/M$, at most $T+1$ draws & \lean{Malleable.Chain.Redraw.advantage_redraw_le_paper} & \lf{Malleable/CommitRevealChainRedraw.lean} \\
-R3 & Key run again & $(1-\rho)^{-1}$ times the distinct-commitment advantage, plus terms in $\varepsilon$, $1/M$ and $\rho^{T+1}$; $\rho=\binom{E}{2}F/M$, every cap $N\ge T$ & \lean{Malleable.Chain.RerunMul.advantage_rerun_le_mul_paper} & \lf{Malleable/CommitRevealChainRerun.lean} \\
-R4 & Secrets from a seed, with a leak & $Q\kappa$ plus Proposition~1 with the guessing probability given the leak, plus $\binom{E}{2}\varepsilon$ & \lean{Malleable.Chain.Kdf.advantageLeakDistinct_kdf_le_paper} & \lf{Malleable/CommitRevealChainKdf.lean} \\
-R5 & PQSB-legacy at rest & $(Q+1)2^{-150}$; 9 to 400 commitments; with the script's SHA1 openings; no cap & \lean{PQSB.legacy_at_rest_script}, \lean{PQSB.legacy_at_rest_real} & \lf{PQSB/AtRest.lean}, \lf{PQSB/AtRestReal.lean} \\
-R6 & PQSB-segwit at rest & $(Q+1)2^{-152}$; 4 to 126 commitments; no cap & \lean{PQSB.segwit_at_rest_wide}, \lean{PQSB.segwit_at_rest_real_wide} & \lf{PQSB/AtRest.lean}, \lf{PQSB/AtRestReal.lean} \\
-R7 & Lock with pins & selection argument at every position; at rest $(Q+1)2^{-152}$, $4\le E\le110$, $c\le h$, $h+c\le E$ & \lean{PQSB.Script.segwit_impl}, \lean{PQSB.segwit_lock_at_rest_any_real} & \lf{PQSB/ScriptPool.lean}, \lf{PQSB/LockAtRestPool.lean} \\
-R8 & Lock with tags & Lemma impl; at rest $(Q+1)2^{-152}$, $4\le E\le126$, layouts \texttt{L422}, \texttt{L224}, \texttt{L424} & \lean{PQSB.Script.tags_impl}, \lean{PQSB.tags_lock_at_rest_real} & \lf{PQSB/TagsPool.lean}, \lf{PQSB/TagsAtRest.lean} \\
-R9 & PQSB-legacy lock & Lemma impl, the reverse pair excluded; at rest $(Q+1)2^{-150}$, every \texttt{L.Ok} layout, $9\le S+K$ & \lean{PQSB.Script.legacy_impl}, \lean{PQSB.legacy_lock_at_rest_impl_real} & \lf{PQSB/LegacyImpl.lean}, \lf{PQSB/LockAtRestImpl.lean} \\
-R10 & Theorem 2 with a base bound $f$ & $\Gamma f(Q_h+Q_s)+f(Q_h)+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\alpha$ & \texttt{Script.Construction.}\allowbreak\lean{unforgeable} (the authors' Theorem 2), \lean{unforgeable_le_of_base}, \lean{flight_le_of_base} & \lf{Script/Main.lean}, \lf{Compose/Generic.lean} \\
-R11 & Any lock with a pool rule, in flight & $(2^{h+1}+1)(Q_h+1)2^{-152}+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\,\alpha_{\mu,D}$; $4\le E\le126$, lengths up to 59 & \lean{PQSB.pool_lock_in_flight_real_ecdsa} & \lf{Compose/PoolEcdsa.lean} \\
-R12 & Lock with pins, in flight & the same with $h=9$ and $\alpha\le2^{-88.093}$; lengths $(55,59,\dots,59)$, 79 commitments, 4 pins, $\mu=120$ & \lean{PQSB.segwit_lock_in_flight_real_88} & \lf{Compose/RealEcdsaSegwit.lean} \\
-R13 & Lock with tags, in flight & the same with $\alpha\le2^{-(b-0.001)}$, $h=8$ or $9$; $b\in\{64,72,77,79,80,85,87,88,93,95\}$ & \lean{PQSB.tags_lock_in_flight_real_64} to \texttt{\_95}, \lean{PQSB.tags_lock_in_flight_80} & \lf{Compose/TagsLevels.lean} \\
-R14 & PQSB-legacy, 140 bits, in flight & $(13/10+1)(Q_h+1)2^{-150}+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)2^{-139.999}+230\cdot2^{-160}$; lengths $(56,56,55,55)$, sizes $(3,4,5)$ & \lean{PQSB.legacy_lock_in_flight_real_ecdsa_140} & \lf{Compose/RealEcdsaLegacy.lean} \\
-R15 & PQSB-legacy, in flight, $\Gamma$ given & $\Gamma(Q_h+Q_s+1)2^{-150}+(Q_h+1)2^{-150}+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\alpha+K2^{-160}$; at 124 bits $\alpha\le2^{-123.999}$ & \lean{PQSB.legacy_lock_in_flight_real_ecdsa}, \lean{PQSB.legacy_alpha_124} & \lf{Compose/RealEcdsaLegacy.lean}, \lf{Compose/AlphaLegacyCount.lean} \\
-R16 & Favilla KEY at rest & $(Q(\kappa+2^{-511})+(Q+1)2^{-152})(1+2^{-81})$; 79 commitments, 66 tries & \lean{PQSB.favilla_key64_code_at_rest}; the KEY's lock, pins layout: \lean{PQSB.favilla_key64_lock_at_rest} & \lf{PQSB/FavillaKey64.lean}, \lf{PQSB/FavillaKey64Lock.lean} \\
-R17 & Favilla KEY in flight & puzzle term $(Q_c+1)2^{-80.093}$ and $(Q_c+1)2^{-88.093}$; $T\le2^{64}$ & \lean{PQSB.favilla_key_lock_in_flight_80}, \lean{PQSB.favilla_key_lock_in_flight_88} & \lf{Compose/FavillaAlpha.lean} \\
-R18 & secp256k1 & $q$ and $p=2^{256}-2^{32}-977$ prime, by Lucas--Pratt certificates & \lean{PQSB.secp256k1_order_prime}, \lean{PQSB.secp256k1_field_prime} & \lf{PQSB/Secp256k1Prime.lean} \\
-R19 & Proposition 1, the authors' file & $(Q+1)E(2/|V|+\varepsilon)$ with $E=N(d+1)$ counting links; tighter $(Q+1)N\varepsilon+(Q+1)N(2d+1)/|V|$; an unconditional form & \texttt{Malleable.HashChain.}\allowbreak\lean{advantage_distinct_le}, \lean{advantage_distinct_tight_le}, \lean{advantage_le_add_collision} & \lf{Malleable/HashChain.lean} \\
-\end{xltabular}}
+R1 & Proposition 1, hash chains & $(Q+1)E(2F/M+\varepsilon)+(Q+1)E''(E'+2)/M$; distinct secrets, $L\le E$, $L^2\le E$; at the deployed counts $(Q+1)E(2^{-159}+2^{-\chi})$ plus less than $2^{-237}(Q+1)$.\newline \lean{Malleable.Chain.advantage_distinct_le_paper}\newline \lf{Malleable/CommitRevealChain.lean} \\
+\addlinespace
+R2 & Secrets drawn again & $(\prod_i(1-\rho_i))^{-1}$ times the distinct-commitment advantage, plus terms in $1/M$, $\rho_i^{T+1}$ and the largest probability $c_0$ of one value of a secret; $\rho_i=(|D_{\mathrm{set}}|+i)F/M$, at most $T+1$ draws.\newline \lean{Malleable.Chain.Redraw.advantage_redraw_le_paper}\newline \lf{Malleable/CommitRevealChainRedraw.lean} \\
+\addlinespace
+R3 & Key run again & $(1-\rho)^{-1}$ times the distinct-commitment advantage, plus terms in $\varepsilon$, $1/M$ and $\rho^{T+1}$; $\rho=\binom{E}{2}F/M$, every cap $N\ge T$.\newline \lean{Malleable.Chain.RerunMul.advantage_rerun_le_mul_paper}\newline \lf{Malleable/CommitRevealChainRerun.lean} \\
+\addlinespace
+R4 & Secrets from a seed, with a leak & $Q\kappa$ plus Proposition~1 with the guessing probability given the leak, plus $\binom{E}{2}\varepsilon$.\newline \lean{Malleable.Chain.Kdf.advantageLeakDistinct_kdf_le_paper}\newline \lf{Malleable/CommitRevealChainKdf.lean} \\
+\addlinespace
+R5 & PQSB-legacy at rest & $(Q+1)2^{-150}$; 9 to 400 commitments; with the script's SHA1 openings; no cap.\newline \lean{PQSB.legacy_at_rest_script}, \lean{PQSB.legacy_at_rest_real}\newline \lf{PQSB/AtRest.lean}, \lf{PQSB/AtRestReal.lean} \\
+\addlinespace
+R6 & PQSB-segwit at rest & $(Q+1)2^{-152}$; 4 to 126 commitments; no cap.\newline \lean{PQSB.segwit_at_rest_wide}, \lean{PQSB.segwit_at_rest_real_wide}\newline \lf{PQSB/AtRest.lean}, \lf{PQSB/AtRestReal.lean} \\
+\addlinespace
+R7 & Lock with pins & Selection argument at every position; at rest $(Q+1)2^{-152}$, $4\le E\le110$, $c\le h$, $h+c\le E$.\newline \lean{PQSB.Script.segwit_impl}, \lean{PQSB.segwit_lock_at_rest_any_real}\newline \lf{PQSB/ScriptPool.lean}, \lf{PQSB/LockAtRestPool.lean} \\
+\addlinespace
+R8 & Lock with tags & Lemma impl; at rest $(Q+1)2^{-152}$, $4\le E\le126$, layouts \texttt{L422}, \texttt{L224}, \texttt{L424}.\newline \lean{PQSB.Script.tags_impl}, \lean{PQSB.tags_lock_at_rest_real}\newline \lf{PQSB/TagsPool.lean}, \lf{PQSB/TagsAtRest.lean} \\
+\addlinespace
+R9 & PQSB-legacy lock & Lemma impl, the reverse pair excluded; at rest $(Q+1)2^{-150}$, every \texttt{L.Ok} layout, $9\le S+K$.\newline \lean{PQSB.Script.legacy_impl}, \lean{PQSB.legacy_lock_at_rest_impl_real}\newline \lf{PQSB/LegacyImpl.lean}, \lf{PQSB/LockAtRestImpl.lean} \\
+\addlinespace
+R10 & Theorem 2 with a base bound $f$ & $\Gamma f(Q_h+Q_s)+f(Q_h)+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\alpha$.\newline \texttt{Script.Construction.}\allowbreak\lean{unforgeable} (the authors' Theorem 2), \lean{unforgeable_le_of_base}, \lean{flight_le_of_base}\newline \lf{Script/Main.lean}, \lf{Compose/Generic.lean} \\
+\addlinespace
+R11 & Any lock with a pool rule, in flight & $(2^{h+1}+1)(Q_h+1)2^{-152}+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\,\alpha_{\mu,D}$; $4\le E\le126$, lengths up to 59.\newline \lean{PQSB.pool_lock_in_flight_real_ecdsa}\newline \lf{Compose/PoolEcdsa.lean} \\
+\addlinespace
+R12 & Lock with pins, in flight & The same with $h=9$ and $\alpha\le2^{-88.093}$; lengths $(55,59,\dots,59)$, 79 commitments, 4 pins, $\mu=120$.\newline \lean{PQSB.segwit_lock_in_flight_real_88}\newline \lf{Compose/RealEcdsaSegwit.lean} \\
+\addlinespace
+R13 & Lock with tags, in flight & The same with $\alpha\le2^{-(b-0.001)}$, $h=8$ or $9$; $b\in\{64,72,77,79,80,85,87,88,93,95\}$.\newline \lean{PQSB.tags_lock_in_flight_real_64} to \texttt{\_95}, \lean{PQSB.tags_lock_in_flight_80}\newline \lf{Compose/TagsLevels.lean} \\
+\addlinespace
+R14 & PQSB-legacy, 140 bits, in flight & $(13/10+1)(Q_h+1)2^{-150}+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)2^{-139.999}+230\cdot2^{-160}$; lengths $(56,56,55,55)$, sizes $(3,4,5)$.\newline \lean{PQSB.legacy_lock_in_flight_real_ecdsa_140}\newline \lf{Compose/RealEcdsaLegacy.lean} \\
+\addlinespace
+R15 & PQSB-legacy, in flight, $\Gamma$ given & $\Gamma(Q_h+Q_s+1)2^{-150}+(Q_h+1)2^{-150}+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\alpha+K2^{-160}$; at 124 bits $\alpha\le2^{-123.999}$.\newline \lean{PQSB.legacy_lock_in_flight_real_ecdsa}, \lean{PQSB.legacy_alpha_124}\newline \lf{Compose/RealEcdsaLegacy.lean}, \lf{Compose/AlphaLegacyCount.lean} \\
+\addlinespace
+R16 & Favilla KEY at rest & $(Q(\kappa+2^{-511})+(Q+1)2^{-152})(1+2^{-81})$; 79 commitments, 66 tries.\newline \lean{PQSB.favilla_key64_code_at_rest}; the KEY's lock, pins layout: \lean{PQSB.favilla_key64_lock_at_rest}\newline \lf{PQSB/FavillaKey64.lean}, \lf{PQSB/FavillaKey64Lock.lean} \\
+\addlinespace
+R17 & Favilla KEY in flight & Puzzle term $(Q_c+1)2^{-80.093}$ and $(Q_c+1)2^{-88.093}$; $T\le2^{64}$.\newline \lean{PQSB.favilla_key_lock_in_flight_80}, \lean{PQSB.favilla_key_lock_in_flight_88}\newline \lf{Compose/FavillaAlpha.lean} \\
+\addlinespace
+R18 & secp256k1 & $q$ and $p=2^{256}-2^{32}-977$ prime, by Lucas--Pratt certificates.\newline \lean{PQSB.secp256k1_order_prime}, \lean{PQSB.secp256k1_field_prime}\newline \lf{PQSB/Secp256k1Prime.lean} \\
+\addlinespace
+R19 & Proposition 1, the authors' file & $(Q+1)E(2/|V|+\varepsilon)$ with $E=N(d+1)$ counting links; tighter $(Q+1)N\varepsilon+(Q+1)N(2d+1)/|V|$; an unconditional form.\newline \texttt{Malleable.HashChain.}\allowbreak\lean{advantage_distinct_le}, \lean{advantage_distinct_tight_le}, \lean{advantage_le_add_collision}\newline \lf{Malleable/HashChain.lean} \\
+\end{xltabular}
+\endgroup
 
-\medskip
-{\footnotesize\renewcommand{\arraystretch}{1.12}
-\captionof{table}{Facts read from source (\textbf{S}), tests (\textbf{T}) and the setting (\textbf{G}), in detail.}\label{tab:rests}
-\begin{xltabular}{\textwidth}{@{}L{1.05cm}YL{5.2cm}@{}}
+%==================================================================================================================
+\section{Sources, tests and setting}\label{app:rests}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{xltabular}{\linewidth}{@{}L{0.75cm}YL{5.0cm}@{}}
 \toprule
- & Statement & Where \\
+& Statement & Where \\
 \midrule
 \endfirsthead
 \toprule
- & Statement & Where \\
+& Statement & Where \\
 \midrule
 \endhead
 \bottomrule
 \endlastfoot
-\gsource\,S1 & Bitcoin Core v32.1: the key rule \texttt{Script.KeyLen}. & \texttt{src/script/interpreter.cpp} lines 349, 1069--1092, 1702--1706; \texttt{src/pubkey.h} lines 66--73, 95--102, 191--194 \\
-\gsource\,S2 & Bitcoin Core v32.1: the signature and key encoding rules \texttt{Script.Impl.CoreSig}. & \texttt{interpreter.cpp} lines 211--218, 345--349, 1162--1191, 1702--1711; the same \texttt{pubkey.h} lines \\
-\gsource\,S3 & Bitcoin Core v32.1: \texttt{OP\_3DUP}, \texttt{OP\_SUB} and \texttt{OP\_ABS}. & \texttt{interpreter.cpp} lines 727--739, 929--953, 955--1000 \\
-\gsource\,S4 & The Script model accepts every stack that Core accepts for the opcodes of the locks. & Bitcoin Core v32.1 \\
-\gsource\,S5 & The builders: the cells and the bound $L$ of \lean{PQSB.legacySignOk_of_support}, the cell shuffles and the loop of the list secrets. & \texttt{legacy\_four.py}: \qsb{legacy_four.py}{89-L96}{lines 89--96}, \qsb{legacy_four.py}{96}{line 96}, \qsb{legacy_four.py}{106}{line 106} \\
-\gsource\,S6 & The builders: the refusal of equal commitments, after which no lock is written, so a written lock has the law of the builder run again until its commitments are distinct. & \texttt{p2wsh.py}: \qsb{p2wsh.py}{69}{line 69} \\
-\gsource\,S7 & The signer of the lock with tags: \texttt{p2wsh\_tags.solve\_tags} returns tags that the rule accepts, so it satisfies \texttt{TagsAimOk}; \texttt{TagLock.witness} caps the pairs that \texttt{arrangements} counts. & \texttt{p2wsh\_tags.py}: \qsb{p2wsh_tags.py}{161}{line 161}, \qsb{p2wsh_tags.py}{300}{line 300}, \qsb{p2wsh_tags.py}{204}{line 204} \\
-\gsource\,S8 & The Favilla KEY. & \texttt{pqv.c} and \texttt{pqv.h} of favilla-key at \texttt{09174b0}, with the lines in the companion note \texttt{favilla-key.pdf} \\
-\gtested\,T1 & \href{\lb/scripts/script_bytes.py}{\texttt{scripts/script\_bytes.py}} checks the bytes of Lean's three locks against the Python builders and five mainnet lock scripts, runs an honest stack of each level through Lean's interpreter and two tampered witnesses for each level with tags: 84 cases, a test. & \\
-\gtested\,T2 & \href{\lb/scripts/pqv_conformance.py}{\texttt{scripts/pqv\_conformance.py}} compares \texttt{pqv\_derive} with the Lean model on test vaults. & companion note \texttt{favilla-key.pdf} \\
-\gsetting\,G1 & Classical adversaries. Quantum adversaries are a separate project; the paper's quantum figures are quoted beside the classical ones. & \\
-\gsetting\,G2 & SHA256, RIPEMD160, SHA1, HMAC-SHA512 and PBKDF2 as random oracles, except where a row states a PRF assumption (the Favilla KEY's item values). This is the paper's own model for Proposition~1 and Theorem~2. For PBKDF2 and the KEY's root step the PRF property does not apply: it is about a secret uniform key, and they have a low-entropy password and a public key. & \\
-\gsetting\,G3 & No side channel other than the Favilla KEY sampler's try counts and comparison stops. The timing of the hash code, cache behaviour, power and EM traces and faults depend on the hardware and on the hash implementations, while the models are read from the code. & \lean{PQSB.favilla_key_timing}, \lean{PQSB.favilla_key_cmp} \\
-\gsetting\,G4 & The secp256k1 group facts are the SEC~2 parameters: the group of points, the generator, \texttt{xcoord} and $r=\mathrm{xcoord}(G/2)$ are the constants of the curve model \texttt{CurveData} of \texttt{pqsb-lean}. The primality of $q$ and $p$ is proved (R18). & \\
-\gsetting\,G5 & The digests of hash types other than \texttt{SIGHASH\_ALL} are drawn independently per transaction, the model of Theorem~2. In Bitcoin two transactions can share such a digest (those of \texttt{SIGHASH\_NONE}, or the constant of legacy \texttt{SIGHASH\_SINGLE}); the paper's Appendix \texttt{app:types} bounds $\alpha$ for any fixed values of those digests. & \lf{Script/Basic.lean}; \paper{1407}{the paper, line 1407} \\
-\gsetting\,G6 & The law of a builder that loops until it accepts is the supremum over its fuel (least fixed point), taken as the definition; the rows with no cap use it. & \\
-\end{xltabular}}
+S1 & Bitcoin Core v32.1: the key rule \texttt{Script.KeyLen}. & \texttt{src/script/interpreter.cpp} lines 349, 1069--1092, 1702--1706; \texttt{src/pubkey.h} lines 66--73, 95--102, 191--194 \\
+S2 & Bitcoin Core v32.1: the signature and key encoding rules \texttt{Script.Impl.CoreSig}. & \texttt{interpreter.cpp} lines 211--218, 345--349, 1162--1191, 1702--1711; the same \texttt{pubkey.h} lines \\
+S3 & Bitcoin Core v32.1: \texttt{OP\_3DUP}, \texttt{OP\_SUB} and \texttt{OP\_ABS}. & \texttt{interpreter.cpp} lines 727--739, 929--953, 955--1000 \\
+S4 & The Script model accepts every stack that Core accepts for the opcodes of the locks. & Bitcoin Core v32.1 \\
+S5 & The builders: the cells and the bound $L$ of \lean{PQSB.legacySignOk_of_support}, the cell shuffles and the loop of the list secrets. & \texttt{legacy\_four.py}: \qsb{legacy_four.py}{89-L96}{lines 89--96}, \qsb{legacy_four.py}{96}{line 96}, \qsb{legacy_four.py}{106}{line 106} \\
+S6 & The builders: the refusal of equal commitments, after which no lock is written, so a written lock has the law of the builder run again until its commitments are distinct. & \texttt{p2wsh.py}: \qsb{p2wsh.py}{69}{line 69} \\
+S7 & The signer of the lock with tags: \texttt{p2wsh\_tags.solve\_tags} returns tags that the rule accepts, so it satisfies \texttt{TagsAimOk}; \texttt{TagLock.witness} caps the pairs that \texttt{arrangements} counts. & \texttt{p2wsh\_tags.py}: \qsb{p2wsh_tags.py}{161}{line 161}, \qsb{p2wsh_tags.py}{300}{line 300}, \qsb{p2wsh_tags.py}{204}{line 204} \\
+S8 & The Favilla KEY. & \texttt{pqv.c} and \texttt{pqv.h} of favilla-key at \texttt{09174b0}, with the lines in the note \texttt{favilla-key.pdf} \\
+\addlinespace
+T1 & \href{\lb/scripts/script_bytes.py}{\texttt{scripts/script\_bytes.py}} checks the bytes of Lean's three locks against the Python builders and five mainnet lock scripts, runs an honest stack of each level through Lean's interpreter and two tampered witnesses for each level with tags: 84 cases. & \\
+T2 & \href{\lb/scripts/pqv_conformance.py}{\texttt{scripts/pqv\_conformance.py}} compares \texttt{pqv\_derive} with the Lean model on test vaults. & the note \texttt{favilla-key.pdf} \\
+\addlinespace
+G1 & Classical adversaries. Quantum adversaries are a separate project; the paper's quantum figures are quoted beside the classical ones. & \\
+G2 & SHA256, RIPEMD160, SHA1, HMAC-SHA512 and PBKDF2 as random oracles, except where a row states a PRF assumption (the Favilla KEY's item values). This is the paper's own model for Proposition~1 and Theorem~2. For PBKDF2 and the KEY's root step the PRF property does not apply: it is about a secret uniform key, and they have a low-entropy password and a public key. & \\
+G3 & No side channel other than the Favilla KEY sampler's try counts and comparison stops. The timing of the hash code, cache behaviour, power and EM traces and faults depend on the hardware and on the hash implementations, while the models are read from the code. & \lean{PQSB.favilla_key_timing}, \lean{PQSB.favilla_key_cmp} \\
+G4 & The secp256k1 group facts are the SEC~2 parameters: the group of points, the generator, \texttt{xcoord} and $r=\mathrm{xcoord}(G/2)$ are the constants of the curve model \texttt{CurveData} of \texttt{pqsb-lean}. The primality of $q$ and $p$ is proved (R18). & \\
+G5 & The digests of hash types other than \texttt{SIGHASH\_ALL} are drawn independently per transaction, the model of Theorem~2. In Bitcoin two transactions can share such a digest (those of \texttt{SIGHASH\_NONE}, or the constant of legacy \texttt{SIGHASH\_SINGLE}); the paper's Appendix \texttt{app:types} bounds $\alpha$ for any fixed values of those digests. & \lf{Script/Basic.lean}; \paper{1407}{the paper, line 1407} \\
+G6 & The law of a builder that loops until it accepts is the supremum over its fuel (least fixed point), taken as the definition; the rows with no cap use it. & \\
+\end{xltabular}
+\endgroup
 
 \end{document}
