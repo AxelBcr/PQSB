@@ -12,7 +12,7 @@ Mainnet. The lock scripts of the mainnet spends (script_bytes_mainnet.json, fetc
 mempool.space, so the check runs offline): the witness scripts of the PQSB-segwit spends and the
 bare scriptPubKey of the PQSB-legacy spend. The public data (commitments, keys, dummy signatures)
 is read from the script, the Python builder must give the script back, and Lean must give the
-same bytes. The first spend (no pins, c = 0) is a byte check only: the theorems need c >= 1. For
+same bytes. The first spend has no pins (c = 0); PQSB.segwit_lock_at_rest_any covers it. For
 the legacy spend both the prefix (legacyPrefix, through repetition 0's selection) and the whole
 lock (legacyLock) are compared.
 
