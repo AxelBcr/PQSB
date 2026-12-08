@@ -1,0 +1,759 @@
+builder_conformance.py: random cases from --rng 20261208; checkout 961072b, Python 3.12.10, 2026-12-08 19:21
+
+legacy: 176 keys built in 2 s, 19173 KB for Lean
+legacy: Lean answered in 148 s
+
+legacy level 92
+  legacy_four.LEVELS[92]: 150 scalars in vectors of 30+37+40+43, 206 list secrets, D (57, 57, 57, 57)
+  fixed: rng seed 0                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 1                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 4294967295                                     ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: strict DER at scalar draws 3 and 70 and list draw 17   ok  py: 359 draws for 356 entries, 3 refused (3 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER at the first scalar draw and the last list draw ok  py: 358 draws for 356 entries, 2 refused (2 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: equal scalar commitments (draw 20 repeats 7, draw 60 repeats 1) ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: list draws repeat a scalar and a list commitment       ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER lookalikes are kept (10 scalar, 10 list)    ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: eight refusals of one entry                            ok  py: 364 draws for 356 entries, 8 refused (4 strict DER, 4 repeats); Lean: run accepted, support in, cells distinct
+  rigged: offset one past the free part                          ok  py: 356 draws for 356 entries; Lean: run accepted, support out at draw column 0, cells distinct
+  rigged: offset in the next cell                                ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells shared
+  rigged: constructor: equal scalar commitments (entries 3 and 9) ok  py: 356 draws for 356 entries, lock refused: two commitments are the same; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: a list commitment that reads as strict DER ok  py: 356 draws for 356 entries, lock refused: a commitment reads as a strict DER signature; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: strict DER lookalikes are accepted        ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  10 random, 3 fixed, 11 rigged: 24 keys, 8544 secrets, 8561 draws (17 refused: 10 strict DER, 9 repeats)
+  numbers          same (96 compared)
+  counts           same (24 compared)
+  vectors          same (47 compared)
+  scalar           same (3613 compared)
+  opening          same (3613 compared)
+  support          same (18500 compared)
+  windows          same (24 compared)
+  draw commitment  same (8561 compared)
+  strict DER       same (8561 compared)
+  repeat           same (8561 compared)
+  run              same (8544 compared)
+  commitment       same (8544 compared)
+  expected         same (39 compared)
+
+legacy level 100
+  legacy_four.LEVELS[100]: 150 scalars in vectors of 30+37+40+43, 206 list secrets, D (56, 57, 57, 57)
+  fixed: rng seed 0                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 1                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 4294967295                                     ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: strict DER at scalar draws 3 and 70 and list draw 17   ok  py: 359 draws for 356 entries, 3 refused (3 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER at the first scalar draw and the last list draw ok  py: 358 draws for 356 entries, 2 refused (2 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: equal scalar commitments (draw 20 repeats 7, draw 60 repeats 1) ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: list draws repeat a scalar and a list commitment       ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER lookalikes are kept (10 scalar, 10 list)    ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: eight refusals of one entry                            ok  py: 364 draws for 356 entries, 8 refused (4 strict DER, 4 repeats); Lean: run accepted, support in, cells distinct
+  rigged: offset one past the free part                          ok  py: 356 draws for 356 entries; Lean: run accepted, support out at draw column 0, cells distinct
+  rigged: offset in the next cell                                ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells shared
+  rigged: constructor: equal scalar commitments (entries 3 and 9) ok  py: 356 draws for 356 entries, lock refused: two commitments are the same; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: a list commitment that reads as strict DER ok  py: 356 draws for 356 entries, lock refused: a commitment reads as a strict DER signature; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: strict DER lookalikes are accepted        ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  10 random, 3 fixed, 11 rigged: 24 keys, 8544 secrets, 8561 draws (17 refused: 10 strict DER, 9 repeats)
+  numbers          same (96 compared)
+  counts           same (24 compared)
+  vectors          same (47 compared)
+  scalar           same (3613 compared)
+  opening          same (3613 compared)
+  support          same (18500 compared)
+  windows          same (24 compared)
+  draw commitment  same (8561 compared)
+  strict DER       same (8561 compared)
+  repeat           same (8561 compared)
+  run              same (8544 compared)
+  commitment       same (8544 compared)
+  expected         same (39 compared)
+
+legacy level 108
+  legacy_four.LEVELS[108]: 150 scalars in vectors of 30+37+40+43, 206 list secrets, D (56, 56, 57, 57)
+  fixed: rng seed 0                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 1                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 4294967295                                     ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: strict DER at scalar draws 3 and 70 and list draw 17   ok  py: 359 draws for 356 entries, 3 refused (3 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER at the first scalar draw and the last list draw ok  py: 358 draws for 356 entries, 2 refused (2 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: equal scalar commitments (draw 20 repeats 7, draw 60 repeats 1) ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: list draws repeat a scalar and a list commitment       ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER lookalikes are kept (10 scalar, 10 list)    ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: eight refusals of one entry                            ok  py: 364 draws for 356 entries, 8 refused (4 strict DER, 4 repeats); Lean: run accepted, support in, cells distinct
+  rigged: offset one past the free part                          ok  py: 356 draws for 356 entries; Lean: run accepted, support out at draw column 0, cells distinct
+  rigged: offset in the next cell                                ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells shared
+  rigged: constructor: equal scalar commitments (entries 3 and 9) ok  py: 356 draws for 356 entries, lock refused: two commitments are the same; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: a list commitment that reads as strict DER ok  py: 356 draws for 356 entries, lock refused: a commitment reads as a strict DER signature; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: strict DER lookalikes are accepted        ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  10 random, 3 fixed, 11 rigged: 24 keys, 8544 secrets, 8561 draws (17 refused: 10 strict DER, 9 repeats)
+  numbers          same (96 compared)
+  counts           same (24 compared)
+  vectors          same (47 compared)
+  scalar           same (3613 compared)
+  opening          same (3613 compared)
+  support          same (18500 compared)
+  windows          same (24 compared)
+  draw commitment  same (8561 compared)
+  strict DER       same (8561 compared)
+  repeat           same (8561 compared)
+  run              same (8544 compared)
+  commitment       same (8544 compared)
+  expected         same (39 compared)
+
+legacy level 116
+  legacy_four.LEVELS[116]: 150 scalars in vectors of 30+37+40+43, 206 list secrets, D (56, 56, 56, 57)
+  fixed: rng seed 0                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 1                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 4294967295                                     ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: strict DER at scalar draws 3 and 70 and list draw 17   ok  py: 359 draws for 356 entries, 3 refused (3 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER at the first scalar draw and the last list draw ok  py: 358 draws for 356 entries, 2 refused (2 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: equal scalar commitments (draw 20 repeats 7, draw 60 repeats 1) ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: list draws repeat a scalar and a list commitment       ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER lookalikes are kept (10 scalar, 10 list)    ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: eight refusals of one entry                            ok  py: 364 draws for 356 entries, 8 refused (4 strict DER, 4 repeats); Lean: run accepted, support in, cells distinct
+  rigged: offset one past the free part                          ok  py: 356 draws for 356 entries; Lean: run accepted, support out at draw column 0, cells distinct
+  rigged: offset in the next cell                                ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells shared
+  rigged: constructor: equal scalar commitments (entries 3 and 9) ok  py: 356 draws for 356 entries, lock refused: two commitments are the same; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: a list commitment that reads as strict DER ok  py: 356 draws for 356 entries, lock refused: a commitment reads as a strict DER signature; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: strict DER lookalikes are accepted        ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  10 random, 3 fixed, 11 rigged: 24 keys, 8544 secrets, 8561 draws (17 refused: 10 strict DER, 9 repeats)
+  numbers          same (96 compared)
+  counts           same (24 compared)
+  vectors          same (47 compared)
+  scalar           same (3613 compared)
+  opening          same (3613 compared)
+  support          same (18500 compared)
+  windows          same (24 compared)
+  draw commitment  same (8561 compared)
+  strict DER       same (8561 compared)
+  repeat           same (8561 compared)
+  run              same (8544 compared)
+  commitment       same (8544 compared)
+  expected         same (39 compared)
+
+legacy level 124
+  legacy_four.LEVELS[124]: 150 scalars in vectors of 30+37+40+43, 206 list secrets, D (56, 56, 56, 56)
+  fixed: rng seed 0                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 1                                              ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 4294967295                                     ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: strict DER at scalar draws 3 and 70 and list draw 17   ok  py: 359 draws for 356 entries, 3 refused (3 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER at the first scalar draw and the last list draw ok  py: 358 draws for 356 entries, 2 refused (2 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: equal scalar commitments (draw 20 repeats 7, draw 60 repeats 1) ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: list draws repeat a scalar and a list commitment       ok  py: 358 draws for 356 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER lookalikes are kept (10 scalar, 10 list)    ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  rigged: eight refusals of one entry                            ok  py: 364 draws for 356 entries, 8 refused (4 strict DER, 4 repeats); Lean: run accepted, support in, cells distinct
+  rigged: offset one past the free part                          ok  py: 356 draws for 356 entries; Lean: run accepted, support out at draw column 0, cells distinct
+  rigged: offset in the next cell                                ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells shared
+  rigged: constructor: equal scalar commitments (entries 3 and 9) ok  py: 356 draws for 356 entries, lock refused: two commitments are the same; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: a list commitment that reads as strict DER ok  py: 356 draws for 356 entries, lock refused: a commitment reads as a strict DER signature; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: strict DER lookalikes are accepted        ok  py: 356 draws for 356 entries; Lean: run accepted, support in, cells distinct
+  10 random, 3 fixed, 11 rigged: 24 keys, 8544 secrets, 8561 draws (17 refused: 10 strict DER, 9 repeats)
+  numbers          same (96 compared)
+  counts           same (24 compared)
+  vectors          same (47 compared)
+  scalar           same (3613 compared)
+  opening          same (3613 compared)
+  support          same (18500 compared)
+  windows          same (24 compared)
+  draw commitment  same (8561 compared)
+  strict DER       same (8561 compared)
+  repeat           same (8561 compared)
+  run              same (8544 compared)
+  commitment       same (8544 compared)
+  expected         same (39 compared)
+
+legacy level 132
+  legacy_four.LEVELS[132]: 127 scalars in vectors of 48+26+26+27, 222 list secrets, D (55, 56, 56, 56)
+  fixed: rng seed 0                                              ok  py: 349 draws for 349 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 1                                              ok  py: 349 draws for 349 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 4294967295                                     ok  py: 349 draws for 349 entries; Lean: run accepted, support in, cells distinct
+  rigged: strict DER at scalar draws 3 and 70 and list draw 17   ok  py: 352 draws for 349 entries, 3 refused (3 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER at the first scalar draw and the last list draw ok  py: 351 draws for 349 entries, 2 refused (2 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: equal scalar commitments (draw 20 repeats 7, draw 60 repeats 1) ok  py: 351 draws for 349 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: list draws repeat a scalar and a list commitment       ok  py: 351 draws for 349 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER lookalikes are kept (10 scalar, 10 list)    ok  py: 349 draws for 349 entries; Lean: run accepted, support in, cells distinct
+  rigged: eight refusals of one entry                            ok  py: 357 draws for 349 entries, 8 refused (4 strict DER, 4 repeats); Lean: run accepted, support in, cells distinct
+  rigged: offset one past the free part                          ok  py: 349 draws for 349 entries; Lean: run accepted, support out at draw column 0, cells distinct
+  rigged: offset in the next cell                                ok  py: 349 draws for 349 entries; Lean: run accepted, support in, cells shared
+  rigged: constructor: equal scalar commitments (entries 3 and 9) ok  py: 349 draws for 349 entries, lock refused: two commitments are the same; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: a list commitment that reads as strict DER ok  py: 349 draws for 349 entries, lock refused: a commitment reads as a strict DER signature; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: strict DER lookalikes are accepted        ok  py: 349 draws for 349 entries; Lean: run accepted, support in, cells distinct
+  10 random, 3 fixed, 11 rigged: 24 keys, 8376 secrets, 8393 draws (17 refused: 10 strict DER, 9 repeats)
+  numbers          same (96 compared)
+  counts           same (24 compared)
+  vectors          same (47 compared)
+  scalar           same (3061 compared)
+  opening          same (3061 compared)
+  support          same (16814 compared)
+  windows          same (24 compared)
+  draw commitment  same (8393 compared)
+  strict DER       same (8393 compared)
+  repeat           same (8393 compared)
+  run              same (8376 compared)
+  commitment       same (8376 compared)
+  expected         same (39 compared)
+
+legacy level 140
+  legacy_four.LEVELS[140]: 115 scalars in vectors of 28+29+30+28, 230 list secrets, D (56, 56, 55, 55)
+  fixed: rng seed 0                                              ok  py: 345 draws for 345 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 1                                              ok  py: 345 draws for 345 entries; Lean: run accepted, support in, cells distinct
+  fixed: rng seed 4294967295                                     ok  py: 345 draws for 345 entries; Lean: run accepted, support in, cells distinct
+  rigged: strict DER at scalar draws 3 and 70 and list draw 17   ok  py: 348 draws for 345 entries, 3 refused (3 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER at the first scalar draw and the last list draw ok  py: 347 draws for 345 entries, 2 refused (2 strict DER, 0 repeats); Lean: run accepted, support in, cells distinct
+  rigged: equal scalar commitments (draw 20 repeats 7, draw 60 repeats 1) ok  py: 347 draws for 345 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: list draws repeat a scalar and a list commitment       ok  py: 347 draws for 345 entries, 2 refused (0 strict DER, 2 repeats); Lean: run accepted, support in, cells distinct
+  rigged: strict DER lookalikes are kept (10 scalar, 10 list)    ok  py: 345 draws for 345 entries; Lean: run accepted, support in, cells distinct
+  rigged: eight refusals of one entry                            ok  py: 353 draws for 345 entries, 8 refused (4 strict DER, 4 repeats); Lean: run accepted, support in, cells distinct
+  rigged: offset one past the free part                          ok  py: 345 draws for 345 entries; Lean: run accepted, support out at draw column 0, cells distinct
+  rigged: offset in the next cell                                ok  py: 345 draws for 345 entries; Lean: run accepted, support in, cells shared
+  rigged: constructor: equal scalar commitments (entries 3 and 9) ok  py: 345 draws for 345 entries, lock refused: two commitments are the same; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: a list commitment that reads as strict DER ok  py: 345 draws for 345 entries, lock refused: a commitment reads as a strict DER signature; Lean: run REJECTED, support in, cells distinct
+  rigged: constructor: strict DER lookalikes are accepted        ok  py: 345 draws for 345 entries; Lean: run accepted, support in, cells distinct
+  10 random, 3 fixed, 11 rigged: 24 keys, 8280 secrets, 8297 draws (17 refused: 10 strict DER, 9 repeats)
+  numbers          same (96 compared)
+  counts           same (24 compared)
+  vectors          same (47 compared)
+  scalar           same (2773 compared)
+  opening          same (2773 compared)
+  support          same (15926 compared)
+  windows          same (24 compared)
+  draw commitment  same (8297 compared)
+  strict DER       same (8297 compared)
+  repeat           same (8297 compared)
+  run              same (8280 compared)
+  commitment       same (8280 compared)
+  expected         same (39 compared)
+
+legacy: the comparisons catch corrupted records (8 of 8 caught, by the comparison named)
+  a secret differs in one byte                                             caught by opening
+  a kept commitment differs in one byte                                    caught by commitment
+  a refused draw is kept (the last draw of an entry is dropped)            caught by run
+  Python says "strict DER" of a commitment that is not                     caught by strict DER
+  Python says "repeat" of a commitment that is not                         caught by repeat
+  a digest differs in one byte                                             caught by draw commitment
+  a cell differs by one                                                    caught by scalar
+  a vector's bound of randbelow differs by one                             caught by vectors
+
+strict DER: 8774 strings of 20 bytes (5656 read as strict DER, 3118 do not)
+  Dset membership  same (8774 compared)
+
+legacy: the test of the free part (2^200 <= free part) at 11 edge points
+  free part test   same (11 compared)
+  n=4 (D 59): passes, n=79 (D 59): passes, n=113 (D 59): passes, n=125 (D 59): passes, n=126 (D 59): passes, n=127 (D 59): refused, n=128 (D 59): refused, n=32765 (D 58): passes, n=32766 (D 58): passes, n=32767 (D 58): refused, n=32768 (D 58): refused
+
+pins: 267 keys built in 1 s, 9521 KB for Lean
+pins: Lean answered in 43 s
+
+pins level 64
+  p2wsh_pins.LEVELS[64]: 79 entries, 9 positions (lengths 58..59), 4 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2054 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2054 compared)
+  opening          same (2054 compared)
+  support          same (5846 compared)
+  windows          same (26 compared)
+  commitment       same (2054 compared)
+  tag              same (1580 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 72
+  p2wsh_pins.LEVELS[72]: 79 entries, 9 positions (lengths 57..59), 4 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2054 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2054 compared)
+  opening          same (2054 compared)
+  support          same (5846 compared)
+  windows          same (26 compared)
+  commitment       same (2054 compared)
+  tag              same (1580 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 77
+  p2wsh_pins.LEVELS[77]: 99 entries, 8 positions (lengths 56..59), 5 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2574 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2574 compared)
+  opening          same (2574 compared)
+  support          same (7326 compared)
+  windows          same (26 compared)
+  commitment       same (2574 compared)
+  tag              same (1980 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 79
+  p2wsh_pins.LEVELS[79]: 88 entries, 8 positions (lengths 56..59), 6 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2288 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2288 compared)
+  opening          same (2288 compared)
+  support          same (6512 compared)
+  windows          same (26 compared)
+  commitment       same (2288 compared)
+  tag              same (1760 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 80
+  p2wsh_pins.LEVELS[80]: 79 entries, 9 positions (lengths 56..59), 4 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2054 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2054 compared)
+  opening          same (2054 compared)
+  support          same (5846 compared)
+  windows          same (26 compared)
+  commitment       same (2054 compared)
+  tag              same (1580 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 85
+  p2wsh_pins.LEVELS[85]: 99 entries, 8 positions (lengths 55..59), 5 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2574 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2574 compared)
+  opening          same (2574 compared)
+  support          same (7326 compared)
+  windows          same (26 compared)
+  commitment       same (2574 compared)
+  tag              same (1980 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 87
+  p2wsh_pins.LEVELS[87]: 88 entries, 8 positions (lengths 55..59), 6 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2288 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2288 compared)
+  opening          same (2288 compared)
+  support          same (6512 compared)
+  windows          same (26 compared)
+  commitment       same (2288 compared)
+  tag              same (1760 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 88
+  p2wsh_pins.LEVELS[88]: 79 entries, 9 positions (lengths 55..59), 4 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2054 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2054 compared)
+  opening          same (2054 compared)
+  support          same (5846 compared)
+  windows          same (26 compared)
+  commitment       same (2054 compared)
+  tag              same (1580 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 93
+  p2wsh_pins.LEVELS[93]: 99 entries, 8 positions (lengths 54..59), 5 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2574 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2574 compared)
+  opening          same (2574 compared)
+  support          same (7326 compared)
+  windows          same (26 compared)
+  commitment       same (2574 compared)
+  tag              same (1980 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins level 95
+  p2wsh_pins.LEVELS[95]: 88 entries, 8 positions (lengths 55..59), 6 pins
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2288 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2288 compared)
+  opening          same (2288 compared)
+  support          same (6512 compared)
+  windows          same (26 compared)
+  commitment       same (2288 compared)
+  tag              same (1760 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+pins: the comparisons catch corrupted records (7 of 7 caught, by the comparison named)
+  a secret differs in one byte                                             caught by opening
+  a commitment differs in one byte                                         caught by commitment
+  a tag differs in one byte                                                caught by tag
+  Python says "equal commitments" of a key whose commitments are distinct  caught by refusal
+  a cell differs by one                                                    caught by scalar
+  an offset differs by one                                                 caught by scalar
+  the bound of randbelow differs by one                                    caught by numbers
+
+segwit: the test of the free part (2^200 <= free part) at 11 edge points
+  free part test   same (11 compared)
+  n=4 (D 59): passes, n=79 (D 59): passes, n=113 (D 59): passes, n=125 (D 59): passes, n=126 (D 59): passes, n=127 (D 59): refused, n=128 (D 59): refused, n=32765 (D 58): passes, n=32766 (D 58): passes, n=32767 (D 58): refused, n=32768 (D 58): refused
+
+tags: 267 keys built in 1 s, 11302 KB for Lean
+tags: Lean answered in 50 s
+
+tags level 64
+  p2wsh_tags.LEVELS[64]: 113 entries, 8 positions (lengths 58..59), schedule AllBlCllllf, joins 422
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2938 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2938 compared)
+  opening          same (2938 compared)
+  support          same (8362 compared)
+  windows          same (26 compared)
+  commitment       same (2938 compared)
+  tag              same (2260 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 72
+  p2wsh_tags.LEVELS[72]: 113 entries, 8 positions (lengths 57..59), schedule AllBlCllllf, joins 422
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2938 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2938 compared)
+  opening          same (2938 compared)
+  support          same (8362 compared)
+  windows          same (26 compared)
+  commitment       same (2938 compared)
+  tag              same (2260 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 77
+  p2wsh_tags.LEVELS[77]: 82 entries, 9 positions (lengths 57..59), schedule AllBlClllllf, joins 424
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2132 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2132 compared)
+  opening          same (2132 compared)
+  support          same (6068 compared)
+  windows          same (26 compared)
+  commitment       same (2132 compared)
+  tag              same (1640 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 79
+  p2wsh_tags.LEVELS[79]: 113 entries, 8 positions (lengths 56..59), schedule AlBllCllllf, joins 224
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2938 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2938 compared)
+  opening          same (2938 compared)
+  support          same (8362 compared)
+  windows          same (26 compared)
+  commitment       same (2938 compared)
+  tag              same (2260 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 80
+  p2wsh_tags.LEVELS[80]: 113 entries, 8 positions (lengths 56..59), schedule AllBlCllllf, joins 422
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2938 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2938 compared)
+  opening          same (2938 compared)
+  support          same (8362 compared)
+  windows          same (26 compared)
+  commitment       same (2938 compared)
+  tag              same (2260 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 85
+  p2wsh_tags.LEVELS[85]: 82 entries, 9 positions (lengths 56..59), schedule AllBlClllllf, joins 424
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2132 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2132 compared)
+  opening          same (2132 compared)
+  support          same (6068 compared)
+  windows          same (26 compared)
+  commitment       same (2132 compared)
+  tag              same (1640 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 87
+  p2wsh_tags.LEVELS[87]: 113 entries, 8 positions (lengths 55..59), schedule AlBllCllllf, joins 224
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2938 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2938 compared)
+  opening          same (2938 compared)
+  support          same (8362 compared)
+  windows          same (26 compared)
+  commitment       same (2938 compared)
+  tag              same (2260 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 88
+  p2wsh_tags.LEVELS[88]: 113 entries, 8 positions (lengths 55..59), schedule AllBlCllllf, joins 422
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2938 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2938 compared)
+  opening          same (2938 compared)
+  support          same (8362 compared)
+  windows          same (26 compared)
+  commitment       same (2938 compared)
+  tag              same (2260 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 93
+  p2wsh_tags.LEVELS[93]: 82 entries, 9 positions (lengths 55..59), schedule AllBlClllllf, joins 424
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2132 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2132 compared)
+  opening          same (2132 compared)
+  support          same (6068 compared)
+  windows          same (26 compared)
+  commitment       same (2132 compared)
+  tag              same (1640 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags level 95
+  p2wsh_tags.LEVELS[95]: 113 entries, 8 positions (lengths 54..59), schedule AlBllCllllf, joins 224
+  fixed: rng seed 0                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 1                                              ok  py: 1 key; Lean: injective 1, support in
+  fixed: rng seed 4294967295                                     ok  py: 1 key; Lean: injective 1, support in
+  rigged: two equal commitments (entries 5 and 9)                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, first and last entry                ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: equal commitments, adjacent entries                    ok  py: 2 keys, key 0 refused: equal commitments; Lean: injective 0,1, support in,in
+  rigged: three equal commitments, then a second refused key     ok  py: 3 keys, key 0 refused: equal commitments, key 1 refused: equal commitments; Lean: injective 0,0,1, support in,in,in
+  rigged: commitments equal but for the last byte                ok  py: 1 key; Lean: injective 1, support in
+  rigged: offset one past the free part                          ok  py: 1 key; Lean: injective 1, support out
+  rigged: offset in the next cell                                ok  py: 2 keys, key 0 refused: two acceptance windows overlap; Lean: injective 1,1, support out,in
+  10 random, 3 fixed, 7 rigged: 26 keys built (5 refused as equal commitments, 1 for another reason), 2938 secrets
+  numbers          same (156 compared)
+  counts           same (52 compared)
+  scalar           same (2938 compared)
+  opening          same (2938 compared)
+  support          same (8362 compared)
+  windows          same (26 compared)
+  commitment       same (2938 compared)
+  tag              same (2260 compared)
+  refusal          same (26 compared)
+  expected         same (30 compared)
+
+tags: the comparisons catch corrupted records (7 of 7 caught, by the comparison named)
+  a secret differs in one byte                                             caught by opening
+  a commitment differs in one byte                                         caught by commitment
+  a tag differs in one byte                                                caught by tag
+  Python says "equal commitments" of a key whose commitments are distinct  caught by refusal
+  a cell differs by one                                                    caught by scalar
+  an offset differs by one                                                 caught by scalar
+  the bound of randbelow differs by one                                    caught by numbers
+
+segwit: the test of the free part (2^200 <= free part) at 11 edge points
+  free part test   same (11 compared)
+  n=4 (D 59): passes, n=79 (D 59): passes, n=113 (D 59): passes, n=125 (D 59): passes, n=126 (D 59): passes, n=127 (D 59): refused, n=128 (D 59): refused, n=32765 (D 58): passes, n=32766 (D 58): passes, n=32767 (D 58): refused, n=32768 (D 58): refused
+
+totals
+  legacy   7 levels, 168 cases,  168 keys,  59376 secrets,  59495 draws,  471885 comparisons
+  pins    10 levels, 200 cases,  260 keys,  22802 secrets,  153744 comparisons
+  tags    10 levels, 200 cases,  260 keys,  26962 secrets,  181264 comparisons
+  Lean 4.36.0; theorems of the scratch file: acceptsB_iff, legSuppB_sound, legSupp_iff, legacy_scan_of_accepts, legacy_support_oneShot, lookup_eq, mem_Dset_iff, rejB_iff, segSuppB_sound, segSupp_iff, segwit_support_oneShot, sel_eq_of_accepts
+  axioms they depend on: Classical.choice, Quot.sound, propext
+
+every comparison agrees; 248 s
