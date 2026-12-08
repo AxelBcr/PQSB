@@ -144,7 +144,10 @@ paper's informal statement have to be compared by a reader.
    points share a first component, and that a first component `x` has at most two nonzero
    points, or four when `x < c` (`c = p_curve - q`). These are the facts used in Appendix A.
    Nothing about discrete logarithms is assumed. The secp256k1 group order, its primality, the
-   fiber bound and the value of `r = xcoord(G/2)` are hypotheses, not theorems. The value of
+   fiber bound and the value of `r = xcoord(G/2)` are hypotheses here, not theorems.
+   `introspection-lean` proves the primality of the group order
+   (`Introspection/PQSB/Secp256k1Prime.lean`, `secp256k1_order_prime`); this library keeps it
+   as a hypothesis because it cannot import `introspection-lean`, which imports it. The value of
    `secpR` was checked outside Lean by computing `R = κG` and confirming `R + R = G`.
    `Toy.lean` gives a model for every odd prime, so the hypotheses are consistent.
 2. **ECDSA verification** is the predicate `ECV` of the opening of Section 5: `Q ≠ 0`,
@@ -173,31 +176,35 @@ paper's informal statement have to be compared by a reader.
 ## Not formalized in this library
 
 - **Theorem 1** (Section 3.3) is proved in `introspection-lean`, not here. **Corollary 1**
-  (Section 3.4, security with retries) is not in this library.
+  (Section 3.4, security with retries) is not in this library; `introspection-lean` proves it.
 - **Theorem 2 as a whole** (One-time unforgeability in Script, Section 4.6; proof in
   Appendix F). The game of Definition 3, the malleable multi-time signature of Definition 4,
   the simulatable search of Definition 5, the nonce term `ε_ρ` with the coupling of signing to
-  fresh labels (Step 1), and the base-signature term `ε_H` (Step 2) are not modelled. What is
-  proved is the last term: the per-label bounds `α` and the adaptive search bound
-  `(Q+1) ∏ α_i` (Step 3).
+  fresh labels (Step 1), and the base-signature term `ε_H` (Step 2) are not modelled here. What
+  is proved here is the last term: the per-label bounds `α` and the adaptive search bound
+  `(Q+1) ∏ α_i` (Step 3). `introspection-lean` proves Theorem 2 and composes it with the
+  results of this library for both constructions (its `Compose/` folder).
 - **Proposition 1** (commit-and-reveal signatures, Section 4.2) is proved in `introspection-lean`
-  for plain commitments, not here.
+  for plain commitments and hash chains, not here.
 - **Lemma 2** (Implementation soundness, Appendix D.3) and the selection argument for
   PQSB-segwit (Appendix C, "Selection and opening checks"). Both need a formal semantics of the
   Script interpreter (stack operations, `CHECKMULTISIG`, signature hashing with `FindAndDelete`
-  and `CODESEPARATOR`). Only arithmetic that Lemma 2 relies on is checked (`legacy_depths`,
-  `legacy_boundary`, the resource counts of PQSB-legacy).
+  and `CODESEPARATOR`). Only arithmetic that Lemma 2 relies on is checked here (`legacy_depths`,
+  `legacy_boundary`, the resource counts of PQSB-legacy). `introspection-lean` models Script
+  and proves both (`Script.legacy_impl`, `Script.segwit_pool`).
 - **PQSB-segwit**: the factor 0.95 in the signer's success probability, which the paper estimates by
-  sampling; that the script follows the pool rule (Appendix C argues this, and it needs a
-  semantics of the Script interpreter); and hashes and tags, which are not modelled, entries
-  being indices.
+  sampling; that the script follows the pool rule (proved in `introspection-lean`,
+  `Script.segwit_pool`); and hashes and tags, which are not modelled here, entries being
+  indices.
 - **Proposition 3**: its last sentence, that the factors of the slots multiply, and the case of
-  equal subset sizes, which the paper leaves open.
+  equal subset sizes. `introspection-lean` proves the product for PQSB-legacy with pairwise
+  distinct subset sizes (`legacy_simulatable_distinct`); for equal sizes it stays a hypothesis.
 - **Appendix E**: the reused-subset-hash correction (`δ`, `W_+`) and the moments of `T_ρ`.
   The PQSB-legacy trial counts such as `2^28.712` are not evaluated, since they involve
   `(1 - p)^m` with `m` near `7 · 10^7`.
-- **Section 8.3 (Interpreting the security level)**: security at rest and in flight, the
-  comparison of forgery work with mining rewards, and the discussion of quantum attacks.
+- **Section 8.3 (Interpreting the security level)**: security at rest and in flight (proved in
+  `introspection-lean`), the comparison of forgery work with mining rewards, and the
+  discussion of quantum attacks.
 - Section 5.2.3: the remark that zero keys occur with probability at most `2h/q`.
 - QSB and PQB (Section 5.1), which the paper only describes.
 
