@@ -39,8 +39,8 @@ import Introspection.PQSB.Numeric
       makes at most `Q` queries,
       `advantageLeakDistinct ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152`. This is the probability
       of the joint event that the adversary wins and the commitments are pairwise
-      distinct. It covers a KEY that refuses a key with two equal commitments and stops;
-      a KEY that derives again after a refusal is not covered.
+      distinct. Its key generation is a KEY that refuses a key with two equal commitments and
+      stops; a KEY that derives again after a refusal has another key generation.
     * `favilla_at_rest`: `advantageLeak ≤ Q·(κ + 2^-255) + (Q + 1)·2^-152 + 2^-147`; the
       last term bounds two equal commitments, which the Favilla builder is not known to
       refuse.
@@ -72,8 +72,8 @@ import Introspection.PQSB.Numeric
     the source of the KEY; `PQSB/FavillaKey.lean` follows `pqv.c`. The sampler tries the
     counters `0, 1, ..., C`, reads the 32 bytes of a try as a big-endian integer, and keeps
     the first one that lies in the free part, else the value at counter `C`; a KEY that
-    masks the bytes, adds an offset or maps them to an offset in the cell is not covered
-    here (`PQSB/FavillaKey.lean` covers the masking sampler of `pqv.c`). The
+    masks the bytes, adds an offset or maps them to an offset in the cell has another
+    sampler (`PQSB/FavillaKey.lean` proves the bound for the masking sampler of `pqv.c`). The
     adversary gets the commitments and the top bits. It is not given the co-signature
     key, other vaults made from the same words, or the KEY's answers to the phone beyond
     what the commitments and the top bits decide; whether the real answers are such

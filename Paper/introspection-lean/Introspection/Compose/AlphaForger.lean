@@ -76,7 +76,8 @@ theorem segwit_forger_event {Pt : Type} [AddCommGroup Pt]
     [NeZero (freeWidth Lw E)] (aux : ProbComp (Equiv.Perm (Fin E))) (N h c : ℕ)
     (ht : 0 < h + c) (hh : 0 < h) (hch : c ≤ h) (hhc : h + c ≤ E) (μ : ℕ) (D : Fin h → ℕ)
     (pub : Bytes) (H : Point → Answer) (k : (Fin E → Bytes) × (Fin E → Bytes))
-    (hk : SegwitKeyOk D k) (es₀ : Fin h → Fin E) (hes₀ : es₀ ∈ segwitRel E c h μ)
+    (hk : (∀ e, (k.2 e).val.length = 20) ∧ ∀ e, (scalarOf (k.1 e)).isSome)
+    (es₀ : Fin h → Fin E) (hes₀ : es₀ ∈ segwitRel E c h μ)
     (r : List (Fin E) × List (Fin E))
     (hr₀ : Script.poolRun c 0 (List.finRange E) (List.ofFn es₀) = some r)
     (w : Digests h) (g : Script.Stack)
@@ -194,7 +195,7 @@ theorem segwit_forger_event {Pt : Type} [AddCommGroup Pt]
       (segwitScalar k.1 (es.getD i ⟨0, hE⟩)) (digAt w i.succ) (digAt w i.castSucc)
       (zOf w i.succ) (zOf w i.castSucc) := by
     intro i
-    obtain ⟨s, hs, -, hsq, hso⟩ := scalarOf_spec (hk.2.1 (es.getD i ⟨0, hE⟩))
+    obtain ⟨s, hs, -, hsq, hso⟩ := scalarOf_spec (hk.2 (es.getD i ⟨0, hE⟩))
     have hseg : segwitScalar k.1 (es.getD i ⟨0, hE⟩) = (s : ZMod qS) := by
       unfold segwitScalar
       rw [hs]
@@ -269,7 +270,8 @@ theorem segwit_forgerBound {Pt : Type} [AddCommGroup Pt]
   refine (prEvent_mono _ _ _ ?_).trans (hbound.trans ?_)
   · rintro w ⟨g, hchk, -, hmall⟩
     obtain ⟨H', cs, hcs⟩ := @of_decide_eq_true _ (Classical.propDecidable _) hchk
-    refine segwit_forger_event C hr key hE hE110 Lw aux N h c ht hh hch hhc μ D pub H k hk
+    refine segwit_forger_event C hr key hE hE110 Lw aux N h c ht hh hch hhc μ D pub H k
+      ⟨hk.1, hk.2.1⟩
       es₀ hes₀ r hr₀ w g ⟨H', cs, hcs⟩ fun i => ?_
     have hi := hmall.2 i
     rw [hfull] at hi

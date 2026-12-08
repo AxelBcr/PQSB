@@ -31,15 +31,15 @@ import Introspection.Compose.Sim
     selection of the phone is read back by `ext`) and `hg0` (payloads that `ext` reads back at
     one selection `n0`, which the simulator outputs when no challenge succeeds).
     `Compose/SegwitFlight.lean` discharges `hbridge`, `hfill` and `hg0` for the KEY's witness
-    and `ext := segwitExtAll`.
+    and `ext := segwitExtAll`, and `Compose/FavillaAlpha.lean` discharges `hα`.
 
-    Not covered. A phone that chooses its request (a compromised phone): the KEY opens any
-    selection that passes at the transaction of the request, so the selection is no longer the
-    output of a search at a fresh challenge, and Theorem 2 does not apply. The signer is the
-    model of the paper's Appendix F. The deployed signers (the solver, `legacy_four.py`,
-    `pqv.c`) choose `nLockTime` and `nSequence` in a fixed public order, which is outside
-    Theorem 2's Appendix F nonce model, so Remark `rem:predictable` is unproved for them; a
-    signer that puts a fresh 32-byte `OP_RETURN` nonce in each round is an instance of
+    The setting: the phone is honest. A phone that chooses its request (a compromised phone)
+    makes the KEY open any selection that passes at the transaction of the request, which is
+    then not the output of a search at a fresh challenge, so Theorem 2 does not apply. The
+    signer is the model of the paper's Appendix F. The deployed signers (the solver,
+    `legacy_four.py`, `pqv.c`) choose `nLockTime` and `nSequence` in a fixed public order, which
+    is outside Theorem 2's Appendix F nonce model, so Remark `rem:predictable` is unproved for
+    them; a signer that puts a fresh 32-byte `OP_RETURN` nonce in each round is an instance of
     Appendix F. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain

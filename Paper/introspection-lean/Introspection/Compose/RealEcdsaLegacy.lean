@@ -36,12 +36,12 @@ import Introspection.Compose.Gamma
     builder only through its public key and its signing, which do not depend on the cap:
     `legacyConRealG` takes it at the cap `0`, and any cap gives the same function.
 
-    Hypotheses that remain: those of `legacy_lock_in_flight_ecdsa` without the capped builder's
-    `δ` (the curve model, any key decoding, uniform and independent 256-bit digests per label),
-    and what `Compose/Real.lean` leaves outside the model (the law of the loop is the supremum
-    over the fuel; one loop per secret against the list budget of `legacy_four.py`; the cell
-    shuffles drawn before the secrets). Not covered, as with the cap: equal subset sizes for
-    `Γ` (the 92- to 132-bit layouts, `t = (4, 4, 4)`). -/
+    The setting: that of `legacy_lock_in_flight_ecdsa` without the capped builder's `δ` (the
+    curve model, any key decoding, uniform and independent 256-bit digests per label), and as in
+    `Compose/Real.lean` (the law of the loop is the supremum over the fuel; one loop per secret
+    against the list budget of `legacy_four.py`; the cell shuffles drawn before the secrets).
+    The remaining hypothesis, as with the cap: `Γ` for equal subset sizes (the layouts of 92 to
+    132 bits, `t = (4, 4, 4)`). -/
 namespace Introspection.Script
 open OracleComp OracleSpec Malleable
 open scoped ENNReal

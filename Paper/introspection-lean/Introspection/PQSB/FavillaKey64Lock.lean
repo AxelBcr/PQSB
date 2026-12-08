@@ -26,8 +26,8 @@ import Introspection.PQSB.FavillaKey64
     `favilla64_pk_length` for `keyGen64`), whose tree reads at most `Q` values
     (`reads_toTree`), so `favilla_key64_at_rest_joint` and `favilla_key64_at_rest` apply.
 
-    Not covered: what `PQSB/FavillaKeyLock.lean` leaves out (one vault at a time) and what
-    `PQSB/FavillaKey64.lean` leaves out. -/
+    The setting and the scope are those of `PQSB/FavillaKeyLock.lean` (one vault at a time) and
+    of `PQSB/FavillaKey64.lean`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey

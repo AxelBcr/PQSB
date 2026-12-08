@@ -49,10 +49,10 @@ import Introspection.PQSB.FavillaKeyPrfMade
     step for an event of the key (`Derive.keyEvent_prf_le`) costs `Adv_PRF(D_made)`, and
     `favilla_key_not_made_ideal` bounds it under uniform item values.
 
-    Not covered: a standard-model argument for PBKDF2, the root's HMAC and the commitments
-    (random oracles), that `F` is a PRF (the assumption; `Adv_PRF` is a term of the bounds),
-    quantum queries, spends of the vault, side channels, a union over the vaults of the same
-    words, and the lock script. -/
+    The setting: PBKDF2, the root's HMAC and the commitments are random oracles; that `F` is a
+    PRF is the assumption (`Adv_PRF` is a term of the bounds); classical queries; no side
+    channel. These bounds are for one vault, at rest, against the base scheme: no form for a
+    spend, for several vaults or against the lock script is stated for this model. -/
 
 namespace Introspection.Malleable.Chain.Derive
 open OracleComp OracleSpec

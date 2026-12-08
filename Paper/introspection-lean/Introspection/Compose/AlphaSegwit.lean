@@ -22,13 +22,13 @@ import Introspection.Compose.SegwitFlight
     `segwit_lock_in_flight_88`: the lock of the paper's 88-bit level (79 commitments, 9
     positions, 4 pins, lengths `(55, 59, ..., 59)`, at most 120 arrangements): `α ≤ 2^-88.093`.
 
-    What remains a hypothesis of the model: the curve is a `CurveData` of `pqsb-lean` with
-    `r = xcoord(G/2) = rFix` and `c = p - q` (that `q` (`secpQ`) is prime, the hypothesis of
-    `CurveData`, is proved: `secp256k1_order_prime`, `Secp256k1Prime.lean`); the key
-    decoding `key` is any function; the 256-bit digests of the script codes and hash types are
-    uniform and independent per label (Theorem 2's random oracle `chal`). Model departures
-    (design note `stage2-alpha`): non-`ALL` hash types are part of the label's challenge (gap
-    G1); the signer signs only with keys that pass `SegwitKeyOk`, which every key of the
+    The setting: the curve is a `CurveData` of `pqsb-lean` with `r = xcoord(G/2) = rFix` and
+    `c = p - q`, the SEC 2 parameters (that `q` (`secpQ`) is prime, the hypothesis of
+    `CurveData`, is proved: `secp256k1_order_prime`, `Secp256k1Prime.lean`); the key decoding
+    `key` is any function; the 256-bit digests of the script codes and hash types are uniform
+    and independent per label (Theorem 2's random oracle `chal`), so the digests of the hash
+    types other than `SIGHASH_ALL` are part of the label's challenge (the README's setting
+    bullet). The signer signs only with keys that pass `SegwitKeyOk`, which every key of the
     builder does (`segwitKeyOk_of_support`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain

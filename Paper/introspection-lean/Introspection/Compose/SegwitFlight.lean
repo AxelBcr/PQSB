@@ -25,8 +25,8 @@ import Introspection.Compose.SegwitBridge
       the payloads of the simulator is left.
 
     Hypotheses left here: `hα` and `hΓ` (PQSB-segwit), `hα` (the Favilla KEY). For PQSB-segwit
-    `Compose/AlphaSegwit.lean` discharges both (`segwit_lock_in_flight_ecdsa`); `hα` of the
-    Favilla KEY stays a hypothesis. -/
+    `Compose/AlphaSegwit.lean` discharges both (`segwit_lock_in_flight_ecdsa`); for the Favilla
+    KEY `Compose/FavillaAlpha.lean` discharges `hα` (`favilla_key_lock_in_flight_keys_ecdsa`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.FavKey

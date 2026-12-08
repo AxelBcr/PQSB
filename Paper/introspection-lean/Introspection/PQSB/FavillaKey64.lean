@@ -63,10 +63,12 @@ import Introspection.PQSB.FavillaKey
     `Pr[made]`: an event of the vault has the probability that it has under uniform item values,
     for both KEYs (`keyEvent_keyGen64`, `keyEvent_keyGen`), so `favilla_key_made` applies.
 
-    Not covered, as in `PQSB/FavillaKey.lean`: a PRF or standard-model argument, quantum queries,
-    spends of the vault, side channels, a union over the vaults of the same words, and that the
-    code is this model (read from `pqv.c`; `scripts/pqv_conformance.py` compares the two on
-    test vaults). The lock script: `PQSB/FavillaKey64Lock.lean`. -/
+    The setting, as in `PQSB/FavillaKey.lean`: classical queries; PBKDF2 and HMAC-SHA512 random
+    oracles (HMAC-SHA512 as a PRF: `PQSB/FavillaKey64Hmac.lean`); no side channel. Read from
+    source: that the code is this model (`pqv.c`; `scripts/pqv_conformance.py` compares the two
+    on test vaults). One vault, at rest: the lock script is `PQSB/FavillaKey64Lock.lean`; a
+    spend and the union over the vaults of the same words are stated for the 32-byte model
+    (`Compose/SegwitFlight.lean`, `PQSB/FavillaKeyMultiPerVault.lean`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey

@@ -31,8 +31,8 @@ import Introspection.Malleable.Chain.DeriveBasic
       `keyDist K R` (`D_R`: it queries every item, draws the oracle and accepts when the key is
       in `R`; `keyDist_within`).
 
-    Not covered here: that the root is uniform (`rootDist`, a term of the bound, not an
-    assumption). `D_A` draws the oracle `H` as a whole table; `Chain/DerivePrfLazy.lean` gives a
+    The root need not be uniform: its distance from uniform (`rootDist`) is a term of the
+    bound. `D_A` draws the oracle `H` as a whole table; `Chain/DerivePrfLazy.lean` gives a
     lazily sampling version with the same advantage and counts its queries, and
     `Chain/DerivePrfStd.lean` relates this PRF game to VCVio's (`prfAdvantage_eq_std`). -/
 namespace Introspection.Malleable.Chain

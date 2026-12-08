@@ -26,10 +26,11 @@ import Introspection.PQSB.FavillaKeyCmp
     accepts is then an opening read without a query (`lockAdvantageMade_le`), and the forger's
     win is a win of the game of the joint theorem of the view, with the same queries.
 
-    Not covered: what `PQSB/FavillaKeyTiming.lean`, `PQSB/FavillaKeyCmp.lean` and
-    `PQSB/FavillaKeyLock.lean` do not cover (side channels other than the counters and the
-    comparison of the tries, and the other limits of `PQSB/FavillaKey.lean`). One opening is
-    all that the bound needs; the pool rule at every position is `Script.segwit_pool`. -/
+    The setting and the scope are those of `PQSB/FavillaKeyTiming.lean`,
+    `PQSB/FavillaKeyCmp.lean` and `PQSB/FavillaKeyLock.lean` (no side channel other than the
+    counters and the comparison stops of the tries; the other items of `PQSB/FavillaKey.lean`).
+    One opening is all that the bound needs; the pool rule at every position is
+    `Script.segwit_pool`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey

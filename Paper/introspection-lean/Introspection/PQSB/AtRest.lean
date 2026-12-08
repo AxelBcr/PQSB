@@ -33,7 +33,7 @@ import Introspection.Malleable.CommitRevealChainRerun
     132-bit rows) and 345 (140), and 237 and 164 in the paper's two smaller 124-bit rows.
     PQSB-segwit has
     79 or 88 (builder levels), 90 (old files without pins), 110 (the paper's 91-bit lock).
-    The old no-pin layouts with 121 commitments are above `E ≤ 110` and are not covered.
+    The old no-pin layouts have 121 commitments, more than the hypothesis `E ≤ 110` allows.
 
     Proof. `Redraw.advantage_redraw_capA_le_paper` at the cap `T = 7` and
     `RerunMul.advantage_rerun_le_mul_paper` at `T = 1`, with the facts of `Layout.lean`,

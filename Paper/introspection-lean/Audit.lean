@@ -309,3 +309,23 @@ import Introspection
 #print axioms Introspection.PQSB.legacy_lock_in_flight_real_ecdsa_140
 #check @Introspection.PQSB.prob_keyOk_not_legacyKeyOk_le
 #print axioms Introspection.PQSB.prob_keyOk_not_legacyKeyOk_le
+#check @Introspection.PQSB.favilla_key_lock_in_flight_joint_ecdsa
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_joint_ecdsa
+#check @Introspection.PQSB.favilla_key_lock_in_flight_keys_ecdsa
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_keys_ecdsa
+#check @Introspection.PQSB.favilla_key_lock_in_flight_stop_ecdsa
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_stop_ecdsa
+#check @Introspection.PQSB.favilla_key_lock_in_flight_stop_num_ecdsa
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_stop_num_ecdsa
+#check @Introspection.PQSB.favilla_key_lock_in_flight_80
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_80
+#check @Introspection.PQSB.favilla_key_lock_in_flight_88
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_88
+#check @Introspection.PQSB.favilla_forgerBound
+#print axioms Introspection.PQSB.favilla_forgerBound
+#check @Introspection.PQSB.favKeyOk_of_support
+#print axioms Introspection.PQSB.favKeyOk_of_support
+#check @Introspection.PQSB.segwit_alpha_80
+#print axioms Introspection.PQSB.segwit_alpha_80
+#check @Introspection.Script.Construction.flightAdvantageJoint_le_guard
+#print axioms Introspection.Script.Construction.flightAdvantageJoint_le_guard

@@ -59,3 +59,4 @@ import Introspection.Compose.Gamma
 import Introspection.Compose.GammaKey
 import Introspection.Compose.RealEcdsaSegwit
 import Introspection.Compose.RealEcdsaLegacy
+import Introspection.Compose.FavillaAlpha

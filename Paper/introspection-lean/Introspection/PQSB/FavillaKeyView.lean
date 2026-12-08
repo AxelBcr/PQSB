@@ -34,7 +34,7 @@ import Introspection.PQSB.FavillaKey
       `PQSB/FavillaKey.lean`, with `viewSeed`, `viewRoot`, `viewOf` in place of `vaultSeed`,
       `vaultRoot`, `vaultOf` (`idealGen_viewSeed`, `idealGen_viewRoot`, `readsOff_view*`).
 
-    Not covered: what the two files that use it do not cover; see them. -/
+    The setting and the scope are those of the two files that use it. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey

@@ -38,7 +38,7 @@ private theorem flight_legacy_pk_length (S K : ℕ) (H : Point → Answer)
 
 /-- A walk under the KEY's oracle `G` at the chain points is a walk under the hash oracle
     `fun x => G (.inl x)`. -/
-private theorem flight_walk_chainPt {B D Y Mn J : Type} {E : ℕ} (enc : Fin E → ℕ → B → D)
+theorem flight_walk_chainPt {B D Y Mn J : Type} {E : ℕ} (enc : Fin E → ℕ → B → D)
     (dec : Fin E → ℕ → Y → B) (G : Fav.Pt D Mn Y J → Y) (e : Fin E) (d j : ℕ) (b : B) :
     walk (Fav.chainPt enc) dec G e d j b = walk enc dec (fun x => G (.inl x)) e d j b := by
   induction j with

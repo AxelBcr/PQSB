@@ -22,10 +22,10 @@ import Introspection.Compose.AlphaSegwit
     to it by `simulatable_of_congr`. Neither needs the keys that the builder returns: the signer
     checks its guard `SegwitKeyOk` itself (`segwitOrd`) and fails at the keys without it.
 
-    What remains a hypothesis of the model: that of `segwit_lock_in_flight_ecdsa` (the curve model
-    `CurveData` with the secp256k1 constants, any key decoding, uniform and independent 256-bit
-    digests per label), and what `Compose/Real.lean` leaves outside (the law of the loop is the
-    supremum over the fuel; the signer of Appendix F, not the measured spends). -/
+    The setting, as in `segwit_lock_in_flight_ecdsa`: the curve model `CurveData` with the
+    secp256k1 constants, any key decoding, uniform and independent 256-bit digests per label;
+    and as in `Compose/Real.lean`: the law of the loop is the supremum over the fuel, and the
+    signer is that of Appendix F (`Compose/Segwit.lean` says where the deployed signers stand). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal

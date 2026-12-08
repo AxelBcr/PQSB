@@ -22,10 +22,10 @@ import Introspection.Compose.AlphaLegacy
     success of slots `0..i-1` and the entries they take do not read block `i`, and block `i`
     succeeds with probability at least `θ_i` whatever entries `T` (with `|T| = G_i`) were taken
     (`legacy_succ_ge`, from `card_and_local_ge`), and (b) the simulator can write each block from
-    its own draw without overwriting another (`legSim_count`). When two sizes are equal the
-    blocks share the digests `V ∖ J_X` of the common size: a subset that slot `i` rejected is
-    tried again by slot `j` at the challenge shifted by `2 (z(Y_j) - z(Y_i))`, so neither (a) nor
-    (b) holds (design note `stage2-gamma`, research folder).
+    its own draw without overwriting another (`legSim_count`). Slots of equal size share the
+    digests `V ∖ J_X` of the common size: a subset that slot `i` rejected is tried again by
+    slot `j` at the challenge shifted by `2 (z(Y_j) - z(Y_i))`, so for equal sizes neither (a)
+    nor (b) is available.
 
     `legacy_lock_in_flight_ecdsa_distinct`: `legacy_lock_in_flight_ecdsa` for this signer, `hΓ`
     discharged (`Qs = 0`): the forger wins with probability at most
@@ -33,15 +33,15 @@ import Introspection.Compose.AlphaLegacy
     `legacy_lock_in_flight_ecdsa_140`: the 140-bit layout (`(3, 4, 5)`): `Γ ≤ 1.3`,
     `α ≤ 2^-139.999`.
 
-    Hypotheses that remain: those of `legacy_lock_in_flight_ecdsa` (the curve model, whose `q` is
-    prime by `secp256k1_order_prime`, any key decoding, uniform independent 256-bit digests per
-    label, the capped builder's `δ`). The signer signs only with keys that pass `LegacySignOk`
+    The setting: that of `legacy_lock_in_flight_ecdsa` (the curve model, whose `q` is prime by
+    `secp256k1_order_prime`, any key decoding, uniform independent 256-bit digests per label,
+    the capped builder's `δ`). The signer signs only with keys that pass `LegacySignOk`
     (scalar secrets that are openings, acceptance sets of a vector of equal size and pairwise
     disjoint: the hypothesis of Proposition 3), which every key of the builder does when its
     cells are those of `legacy_four.py` (`legacySignOk_of_support`, `GammaKey.lean`); its search
     order over subsets is `legRank`, and the witness items that the extraction does not read are
-    any function `gate`. Not covered: equal subset sizes (the 92- to 132-bit layouts,
-    `t = (4, 4, 4)`). -/
+    any function `gate`. The remaining hypothesis: `Γ` for equal subset sizes (the 92- to
+    132-bit layouts, `t = (4, 4, 4)`; `legacy_lock_in_flight_ecdsa` keeps `hΓ`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal

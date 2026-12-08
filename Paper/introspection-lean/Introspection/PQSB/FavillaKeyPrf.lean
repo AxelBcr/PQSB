@@ -63,13 +63,13 @@ import Introspection.PQSB.FavillaKey
       co-signature key (247 to 251) are those of `favillaKey`, and `HASH160` (line 241) is a
       random oracle.
 
-    Not covered. In `favilla_key_at_rest_prf`, that the root is uniform: `δ_root` is a term of
-    the bound, not an assumption; for a root that is a function of the words,
+    The root. In `favilla_key_at_rest_prf` the root need not be uniform: `δ_root` is a term of
+    the bound; for a root that is a function of the words,
     `δ_root ≥ Pr[root ∈ T] - |T|/|S|` for the set `T` of their roots (`Derive.rootDist_ge`),
-    near `1`, which is why the KEY as built is `favilla_key_at_rest_prf_ro`. A standard-model
-    argument for the commitments, the seed and the root (they stay a random oracle). The rest
-    of the list of `PQSB/FavillaKey.lean` (quantum queries, spends, side channels, one vault at
-    a time, the lock script).
+    near `1`, which is why the KEY as built is `favilla_key_at_rest_prf_ro`. The setting: the
+    commitments, the seed and the root stay random oracles, and the rest is as in
+    `PQSB/FavillaKey.lean` (classical queries, no side channel, one vault at a time, the base
+    scheme rather than the lock script).
 
     Further files. `keyPrfDist` and `keyMadeDist` draw the oracle as a whole table: the lazy
     versions with the same advantage and their query counts are in `PQSB/FavillaKeyLazy.lean`.

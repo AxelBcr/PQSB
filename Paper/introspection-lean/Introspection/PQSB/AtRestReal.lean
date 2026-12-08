@@ -32,14 +32,14 @@ import Introspection.Malleable.Chain.RealFuel
     (PQSB-segwit): `Unbounded.advantageReal_redraw_le`, `Unbounded.advantageReal_redrawA_le`,
     `Unbounded.advantageReal_rerun_le` (`CommitRevealChainReal.lean`).
 
-    What stays outside the model is listed in `AtRest.lean`. One gap
-    is particular to PQSB-legacy's real builder: the auxiliary choices (the cell shuffles)
-    are drawn before all the secrets, while `legacy_four.py` shuffles the cells of each
-    vector just before drawing its scalars. The law of the key is the same, on paper: each
-    shuffle is drawn once and none of the draws made before it reads it, so it can be drawn
-    first. Lean cannot state this with an opaque `aux : ProbComp A`; it would need `aux` as
-    a product of one shuffle per vector. PQSB-segwit has no such gap: each run of its
-    builder draws `aux` again, as each call of `p2wsh.Lock.generate` shuffles again. -/
+    The setting is listed in `AtRest.lean`. One fact about PQSB-legacy's real builder is read
+    from `legacy_four.py` (line 94): Lean draws the auxiliary choices (the cell shuffles)
+    before all the secrets, while `legacy_four.py` shuffles the cells of each vector just
+    before drawing its scalars. The law of the key is the same: each shuffle is drawn once and
+    none of the draws made before it reads it, so it can be drawn first. Lean does not state
+    this, since `aux : ProbComp A` is opaque; it would need `aux` as a product of one shuffle
+    per vector. PQSB-segwit needs no such step: each run of its builder draws `aux` again, as
+    each call of `p2wsh.Lock.generate` shuffles again. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal

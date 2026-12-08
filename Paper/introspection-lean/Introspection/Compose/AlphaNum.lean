@@ -27,7 +27,7 @@ open scoped ENNReal
 local notation "qS" => _root_.PQSB.secpQ
 
 /-- `x ^ k * 2 ^ e ≤ 1` gives `x ≤ 2 ^ (-(e / k))`: the `k`-th root. -/
-private theorem le_two_rpow_neg {x : ℝ≥0∞} {k e : ℕ} (hk : k ≠ 0) (h : x ^ k * 2 ^ e ≤ 1) :
+theorem le_two_rpow_neg {x : ℝ≥0∞} {k e : ℕ} (hk : k ≠ 0) (h : x ^ k * 2 ^ e ≤ 1) :
     x ≤ (2 : ℝ≥0∞) ^ (-((e : ℝ) / k)) := by
   have hk' : (0 : ℝ) < k := by exact_mod_cast Nat.pos_of_ne_zero hk
   have e1 : ((2 : ℝ≥0∞) ^ ((e : ℝ) / k)) ^ k = 2 ^ e := by
@@ -41,7 +41,7 @@ private theorem le_two_rpow_neg {x : ℝ≥0∞} {k e : ℕ} (hk : k ≠ 0) (h :
 
 /-- The kernel certificate for `a / Q + m (b / T)`: with `N = a T + m b Q` and `M = Q T`,
     `N ^ k 2 ^ e ≤ M ^ k` gives `(a / Q + m (b / T)) ^ k 2 ^ e ≤ 1`. -/
-private theorem pow_mul_le_one (a b Q T m k e : ℕ) (hQ : Q ≠ 0) (hT : T ≠ 0)
+theorem pow_mul_le_one (a b Q T m k e : ℕ) (hQ : Q ≠ 0) (hT : T ≠ 0)
     (hc : (a * T + m * b * Q) ^ k * 2 ^ e ≤ (Q * T) ^ k) :
     ((a : ℝ≥0∞) / Q + m * ((b : ℝ≥0∞) / T)) ^ k * 2 ^ e ≤ 1 := by
   have hQ0 : (Q : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hQ
