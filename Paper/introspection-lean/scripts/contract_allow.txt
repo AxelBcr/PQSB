@@ -21,3 +21,10 @@ Retry.main_term
 Retry.round_term
 Retry.virtual_success
 Retry.win_le_single_add_bad
+Malleable.HashChain.advantage_distinct_tight_le
+Malleable.HashChain.advantage_le_add_choose
+Malleable.HashChain.example_threeLink_le
+Malleable.HashChain.example_twoLink_le
+Malleable.HashChain.guesserLink_advantage_ge
+Malleable.HashChain.guesserRoot_advantage_ge
+Malleable.HashChain.not_chainDistinct_le

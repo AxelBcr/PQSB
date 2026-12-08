@@ -32,15 +32,17 @@ each folder: 0 failed on the same 4-core machine with `search_shani_cpu`.
 
 ## Choosing the mode, the level and the hardware
 
-* **Mode.** *SegWit PQSB*, the P2WSH lock with pins: levels 64 to 95 bits; its address is an ordinary P2WSH address that any
+* **Mode.** *SegWit PQSB*, the P2WSH lock with tags over groups ([`tags.md`](tags.md)): ten levels from 64 to 95 bits; its address is an ordinary P2WSH address that any
   wallet pays, and its spend is standard, so any node relays it. *Legacy PQSB*, the legacy lock with four components:
   levels 92 to 140 bits; both of its transactions are nonstandard and go to a miner directly.
 * **Level.** The classical forgery work in bits: a forger who holds the openings of one spend succeeds with chance at
   most 2^-level a try. A higher level takes more tries to sign.
 * **Hardware.** The page gives the expected time to sign every level of the mode on each machine measured in
-  `qsb2/estimates.py` (an RTX 5090, an M3's GPU, an M3's 8 CPU cores, 4 x86 cores with the SHA extensions), and on this machine. "This machine, not
-  measured yet" takes the rates of the measured machine its solver build stands for, named under the table (`search_metal` the M3's GPU, `search` the RTX 5090,
-  `search_armsha_cpu` the M3's CPU, `search_shani_cpu` the x86 cores) until you press **Measure this machine**, which runs the search the spend will use for about 10 seconds
+  `qsb2/estimates.py` (an RTX 5090; an M3 with its GPU and 8 CPU cores at once, the `--hybrid` search of `p2wsh spend` and
+  `legacy spend`; 4 x86 cores with the SHA extensions), and on this machine. Times under a second are shown in s, ms or
+  µs. "This machine, not measured yet" takes the rates of the build it has, named under the table (`search_metal` the
+  M3's GPU alone, `search` the RTX 5090, `search_armsha_cpu` the M3's CPU alone, `search_shani_cpu` the x86 cores): the
+  builder signs with one build, not with both at once. That holds until you press **Measure this machine**, which runs the search the spend will use for about 10 seconds
   (`p2wsh rate --seconds 10` or `legacy rate --seconds 10`), takes the rate it measured, and sets the hardware to this
   machine.
 
@@ -49,6 +51,14 @@ luck, so a single spend can finish much sooner or take much longer: roughly half
 and about one in twenty take three times as long or more. The page and the CLI say so above the table.
 
 A new SegWit vault starts at level 80, a new Legacy vault at level 124. Levels under 80 bits suit a first try.
+
+**A SegWit vault made before the lock with tags.** It holds SegWit PQSB's earlier lock, with pins
+([`pins.md`](pins.md)), or the first one, with none. Such a lock is no longer made, and a vault that holds one works as
+it did: it is listed with "earlier lock", it shows that lock's tries, times and spend size at its level, and it is
+funded and spent as before. Nothing has to be done to it, and its coins are not affected. The page and the CLI tell the
+kind of lock from `LOCK.json` itself; the vault's record, `LOCK.kind.txt`, is the same for both. An earlier lock cannot
+be turned into a new one: to move its coins to the lock with tags, spend the vault to the address of a new vault. A
+new vault always gets the lock with tags.
 
 **Vaults.** Each payment takes a new vault, since a vault is spent once. A vault is a folder of its own in the vaults
 folder (`~/pqsb` by default): **New vault** makes the next, `vault-01`, `vault-02` and so on, and the list shows every
@@ -72,7 +82,8 @@ are listed, the rest are in a dropdown under them, and Show filters the list by 
    transaction yourself instead. That transaction is the funding: the page keeps it as `FUND.hex`, and its output and
    amount in `FUND.outpoint.txt`.
 3. **The spend.** Give your address and a fee in sat/vB, at least 1. The page sizes the spend for the address it pays,
-   from the lock's own sizes: at most 1,061 vB to a P2WPKH address (1,077 vB at levels 87 and 95), and 12 vB more to a
+   from the lock's own sizes: at most 1,180 vB to a P2WPKH address (1,065 vB at levels 77, 85 and 93; for an earlier
+   lock, with pins, 1,061 to 1,125 vB), and 12 vB more to a
    P2WSH or Taproot address, so the fee never comes out under the rate you gave. `p2wsh spend` searches, checks the
    spend with the model and the consensus library, and writes `LOCK.spend.hex` only if both accept it. It refuses a
    fee under 1 sat/vB, which many nodes do not relay, before the search and again before it writes: the lock is then
@@ -95,6 +106,41 @@ are listed, the rest are in a dropdown under them, and Show filters the list by 
    the consensus library, and writes `LOCK.spend.hex` only if both accept it. Submit the funding to a miner directly,
    and the spend once the funding is mined: a miner's service that takes nonstandard transactions, such as
    [MARA Slipstream](https://slipstream.mara.com/). The page links it when Legacy PQSB is chosen.
+
+**A damaged vault.** Every file of a vault must be about the lock that is in its folder. A vault is damaged when its
+`LOCK.json` is missing, cannot be loaded as the signer loads it, or is for another network; when its record,
+`LOCK.kind.txt`, is missing, cannot be read, or names another level than the lock's; or when another file is not about
+that lock: the saved address, a funding transaction or outpoint that does not pay it, an unsigned funding that does not
+pay it, a spend that is not its spend, a mined mark of another spend. A file restored from another vault's backup is
+the usual cause. A damaged vault is listed as damaged and is not the vault opened at the start. Opened, it says which
+file is wrong, shows no steps and no address to pay, and nothing is run or written in its folder; new secrets are never
+made beside an earlier vault's files. Restore the file from your backup, or open another vault.
+
+The address the page and the terminal show for a SegWit vault is always computed from the lock in the folder at that
+moment, never read from `LOCK.address.txt`; the deposit address of a Legacy vault is computed from its key in the same
+way. For this the page reads the open vault's files once at every refresh, once a second, `LOCK.json` among them,
+and compares their contents, so a file put in place of another is noticed whatever its date and size. The other vaults of
+the list are read when one of their files looks changed.
+
+**A lock that has its spend.** `LOCK.json` records its spend. A vault whose lock has one takes no payment and shows no
+address, with or without `LOCK.spend.hex` in the folder: a folder restored with the lock alone reads "spend built", and
+the page shows the spend as the lock keeps it, and its actions (mining it on the regtest node, the mainnet check) use
+that same copy.
+
+**What is signed is what was agreed to.** The page hands the signer the funding's txid and output along with the file:
+`p2wsh spend --outpoint TXID:N --amount SATS` and `legacy spend --outpoint TXID:N`. The signer reads the funding file
+itself and signs nothing if it is not that transaction. A step's result is kept only if it pays the lock that is in the
+folder when the step ends.
+
+**A payment that pays the vault more than once.** A vault is spent once, so of two outputs of one transaction that
+pay the same vault, one can be spent and the other stays locked for good: a second spend would show more of the vault's
+secrets. The page asks first, naming the outputs and their amounts, and on agreement goes on with the largest; the
+terminal version asks the same. The answer names the transaction and the output it was given for: it is kept in
+`FUND.output.txt`, so it is asked once for a transaction, and asked before the spend for a funding file that was put in
+the folder by hand; an answer given for one output is never taken for another. `legacy spend` refuses such a funding
+unless `--output N` names the output to spend; `p2wsh spend` takes the output named by `--outpoint`. The security of
+the output that is spent is the vault's level, unchanged. A deposit address paid twice is refused as before: its key is
+an ordinary one, and the coins stay yours.
 
 On mainnet, step 2 of Legacy PQSB says what the two transactions cost: the funding transaction and the spend, with
 their sizes at the vault's level and their fees at 2 sat/vB (about 20,154 and 3,500 sats at level 124), and the least

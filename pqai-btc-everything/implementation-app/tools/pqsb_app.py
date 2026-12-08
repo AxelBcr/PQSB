@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/pqsb_app.py: a small local page that walks through a spend of PQSB on your own machine, in either mode:
-Legacy PQSB (the legacy lock with four components) or SegWit PQSB (the P2WSH lock with pins), at the level you choose, with the
+Legacy PQSB (the legacy lock with four components) or SegWit PQSB (the P2WSH lock with tags over groups), at the level you choose, with the
 expected time to sign at that level on the hardware you choose.
 
     python3 tools/pqsb_app.py                   opens the page (127.0.0.1 only) and prints its address
@@ -20,6 +20,9 @@ The page runs the repository's own commands, unchanged:
     p2wsh rate, legacy rate      this machine's rates, for the time estimates
 and, on regtest, a node of its own whose wallet of play coins pays the vault and mines its transactions.
 
+A SegWit vault made before the lock with tags holds the earlier lock, with pins. It is listed as such and funded and
+spent as before, with its own figures; no new vault gets that lock.
+
 The time to sign is the expected tries of the level at the rates of the hardware: the machines measured in
 qsb2/estimates.py, or this machine's own rates once measured. A single search varies widely around it.
 
@@ -30,14 +33,17 @@ tab downloads the explorer's index.json (docs/explorer.md), from PQSB_EXPLORER_I
 same whole index, so its server does not learn which transaction you look at.
 """
 import argparse
+from contextlib import contextmanager
 import atexit
 import base64
+import hashlib
 import json
 import math
 import os
 import pathlib
 import re
 import secrets
+import stat
 import subprocess
 import sys
 import tempfile
@@ -51,18 +57,23 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from qsb2 import check, cli as wallet_cli, ecc, estimates, legacy_four, p2wsh_pins, solver  # noqa: E402
+from qsb2 import check, cli as wallet_cli, ecc, estimates, legacy_four, p2wsh, p2wsh_pins, p2wsh_tags, solver  # noqa: E402
 from qsb2 import tx as txm  # noqa: E402
 from qsb2.script import hash160  # noqa: E402
 
-MODES = {'legacy': legacy_four, 'segwit': p2wsh_pins}
-LOCKS = {'legacy': legacy_four.Lock, 'segwit': p2wsh_pins.PinLock}
+MODES = {'legacy': legacy_four, 'segwit': p2wsh_tags}
+LOCKS = {'legacy': legacy_four.Lock, 'segwit': p2wsh_tags.TagLock}
 LEVELS = {m: [str(b) for b in sorted(mod.LEVELS)] for m, mod in MODES.items()}
+# SegWit PQSB's earlier lock, with pins: a vault made before the lock with tags holds it. It is told by its LOCK.json
+# (p2wsh_tags.kind_of), keeps its own levels and figures, and is funded and spent as before. None is made any more.
+EARLIER = p2wsh_pins
+EARLIER_LEVELS = [str(b) for b in sorted(EARLIER.LEVELS)]
+LOCK_WORDS = {'tags': 'the lock with tags', 'pins': 'the earlier lock, with pins', 'plain': 'the first lock, with no pins'}
 DEFAULT_LEVEL = {'legacy': '124', 'segwit': '80'}            # the levels a new vault starts at
 NETWORKS = ('main', 'regtest')
 FILES = dict(lock='LOCK.json', kind='LOCK.kind.txt', address='LOCK.address.txt', deposit_key='DEPOSIT.key.json',
              deposit='DEPOSIT.address.txt', unsigned='FUND.unsigned.hex', funding='FUND.hex',
-             outpoint='FUND.outpoint.txt', prev='PREV.hex', spend='LOCK.spend.hex',
+             outpoint='FUND.outpoint.txt', one_output='FUND.output.txt', prev='PREV.hex', spend='LOCK.spend.hex',
              mined='LOCK.spend.mined.txt')            # the spend's txid and block, once it is known to be mined
 FETCH = 'https://mempool.space/api/tx/{}/hex'
 STATUS = 'https://mempool.space/api/tx/{}/status'
@@ -75,7 +86,8 @@ ANSWER_MAX = 8_000_002                       # characters: the hex of the larges
 INDEX_MAX = 32 << 20                         # bytes: far above any real index, so a wrong address cannot fill memory
 
 # Which machine of qsb2/estimates.py the solver built here stands for, if any.
-BUILD_HARDWARE = {'search_metal': 'm3-gpu', 'search': 'rtx5090', 'search_armsha_cpu': 'm3-cpu', 'search_shani_cpu': 'x86-cpu'}
+BUILD_HARDWARE = {'search_metal': 'search_metal', 'search': 'rtx5090', 'search_armsha_cpu': 'search_armsha_cpu',
+                  'search_shani_cpu': 'x86-cpu'}   # this machine's stand-in, by the build it has: a column, or estimates.SINGLE_BUILD
 
 TOKEN = secrets.token_urlsafe(24)
 # The Explorer tab's page shows an index downloaded from elsewhere, so it never gets TOKEN: it has a key of its own, which
@@ -108,7 +120,14 @@ def path(name, folder=None):
 
 def read_text(name):
     try:
-        with open(path(name)) as f: return f.read().strip()
+        with open(path(name), encoding='utf-8', errors='replace') as f: return f.read().strip()
+    except OSError:
+        return ''
+
+
+def read_text_in(name, folder):
+    try:
+        with open(path(name, folder), encoding='utf-8', errors='replace') as f: return f.read().strip()
     except OSError:
         return ''
 
@@ -121,10 +140,38 @@ def write_file(name, text, mode=0o644, new=False, *, folder=None):
     with os.fdopen(fd, 'w') as f: f.write(text.strip() + '\n')
 
 
-def lock_of(mode, level):
-    """A lock of this level with fresh secrets, for its figures only: they depend on the level, not on the secrets."""
-    if (mode, level) not in _LOCKS: _LOCKS[(mode, level)] = LOCKS[mode].level(int(level))
-    return _LOCKS[(mode, level)]
+def lock_of(mode, level, earlier=False, plain=None):
+    """A lock of this level with fresh secrets, for its figures only: they depend on the level, not on the secrets.
+    earlier: SegWit PQSB's earlier lock, with pins, at its own level of that name. plain: (limits, entries) of the first
+    SegWit lock, with no pins, which is of no level's table: a lock of that shape, whatever the level."""
+    if plain and mode == 'segwit':
+        if ('plain', plain) not in _LOCKS: _LOCKS[('plain', plain)] = p2wsh.Lock.generate(*plain)
+        return _LOCKS[('plain', plain)]
+    earlier = bool(earlier and mode == 'segwit')
+    if (mode, level, earlier) not in _LOCKS:
+        _LOCKS[(mode, level, earlier)] = EARLIER.PinLock.level(int(level)) if earlier else LOCKS[mode].level(int(level))
+    return _LOCKS[(mode, level, earlier)]
+
+
+def lock_kind(folder=None):
+    """Which SegWit PQSB the vault in the folder holds, from its lock as it is now: 'tags', 'pins' or 'plain'; None for
+    a Legacy vault, a folder with no vault yet, or a vault whose lock cannot be told."""
+    got = vault_checked(folder)
+    return got.get('lock_kind') if got else None
+
+
+def earlier_open():
+    """Whether the open vault holds an earlier SegWit lock: its figures are then the earlier lock's, at its level."""
+    return STATE['mode'] == 'segwit' and lock_kind() in ('pins', 'plain') and STATE['level'] in EARLIER_LEVELS
+
+
+def plain_open():
+    """(limits, entries) of the open vault's lock when it is the first SegWit lock, with no pins; else None. That lock
+    is of no table, so its size, tries and time are those of its own shape: with the figures of the lock with pins at
+    the level of that name, a fee came out under what the spend needs, and the signer refused it."""
+    if STATE['mode'] != 'segwit': return None
+    got = vault_checked()
+    return got.get('lock_shape') if got and got.get('lock_kind') == 'plain' else None
 
 
 def funding_vbytes(level):
@@ -149,9 +196,11 @@ def spend_vbytes(mode, level, to=None):
     """The most virtual bytes the spend can take when it pays `to`, from the lock's own sizes: at most 1 vB (SegWit) or
     a few bytes (Legacy) above the spend itself, so a fee rate times this never falls under that rate. The size depends
     on the address paid: without one yet, a P2WPKH address (22 bytes of script); a P2WSH or Taproot address is 12 more.
-    SegWit: 1,061 vB with 9 positions and 1,077 with 8, to P2WPKH. Legacy: 1,748 to 1,754."""
+    SegWit: about 1,180 vB with 8 positions and 1,065 with 9, to P2WPKH (the earlier lock, with pins: 1,061 with 9
+    positions, 1,077 or 1,125 with 8; the first lock, with no pins: 1,130 with 10 positions over 90 entries). Legacy:
+    1,748 to 1,754."""
     spk = payout_script(to) if to else bytes(22)
-    lk = lock_of(mode, level)
+    lk = lock_of(mode, level, earlier_open(), plain_open())
     return lk.spend_vsize(spk) if mode == 'segwit' else lk.spend_size(spk)
 
 
@@ -173,18 +222,22 @@ def rates_of(key, mode):
         if mode in MEASURED: return MEASURED[mode]['rates'], f'measured here with {MEASURED[mode]["build"]}'
         hw = BUILD_HARDWARE.get(build_name())
         if not hw: return None, 'no rates for this machine yet: measure them below'
-        h = estimates.HARDWARE[hw]
+        h = estimates.HARDWARE.get(hw) or estimates.SINGLE_BUILD[hw]
         return h['p2wsh' if mode == 'segwit' else 'legacy'], f'not measured yet, so the rates of {h["name"]}, {h["build"]}, stand in'
     h = estimates.HARDWARE[key]
     return h['p2wsh' if mode == 'segwit' else 'legacy'], f'measured on {h["name"]}, {h["build"]}'
 
 
 def estimates_table(mode):
-    """Every level of the mode: its forger's bound, the signer's expected tries, and the time on each hardware."""
+    """Every level of the mode: its forger's bound, the signer's expected tries, and the time on each hardware. For an
+    open vault of the earlier SegWit lock, that lock's levels and figures; for one of the first lock, with no pins, the
+    one row of that lock, under the level its record names."""
     cols = [(k, lbl) for k, lbl in hardware_choices()]
     rows = []
-    for b in LEVELS[mode]:
-        lk = lock_of(mode, b)
+    earlier = mode == STATE['mode'] and earlier_open()
+    plain = plain_open() if mode == STATE['mode'] else None
+    for b in ([STATE['level']] if plain else EARLIER_LEVELS if earlier else LEVELS[mode]):
+        lk = lock_of(mode, b, earlier, plain)
         tries = lk.owner_tries() if mode == 'segwit' else sum(lk.figures()['tries'])
         cells = {}
         for k, _ in cols:
@@ -199,13 +252,19 @@ def estimates_table(mode):
 def estimate_now():
     r, src = rates_of(STATE['hardware'], STATE['mode'])
     if r is None: return dict(text=src, seconds=None)
-    s = estimates.seconds(STATE['mode'], lock_of(STATE['mode'], STATE['level']), r)
+    s = estimates.seconds(STATE['mode'], lock_of(STATE['mode'], STATE['level'], earlier_open(), plain_open()), r)
     return dict(seconds=s, when=estimates.when(s), source=src,
-                text=(f'Under a second' if s < 1 else f'About {estimates.when(s)}') + f' expected at level {STATE["level"]}, {src}.')
+                text=f'About {estimates.when(s)} expected at level {STATE["level"]}, {src}.')
 
 
 RATE_LINE = re.compile(r'^\s+(nonce|subset [123])\s+([\d,]+) tries a second(?: on one process,\s+([\d,]+) on \d+)?')
 P2WSH_RATE_LINE = re.compile(r'^\s+([\d,]+) tries a second \(')
+P2WSH_BUILD_LINE = re.compile(r'^(\S+): the search of SegWit PQSB')     # the build p2wsh rate measured: the faster of two
+
+
+def measured_build(out, default):
+    """The build `p2wsh rate` says it measured (solver.segwit_solver takes the faster of a GPU and a CPU build), else `default`."""
+    return next((m.group(1) for m in map(P2WSH_BUILD_LINE.match, out) if m), default)
 
 
 def measure_args(mode):
@@ -229,7 +288,7 @@ def api_measure(b):
         if code != 0: return
         if mode == 'segwit':
             got = [float(m.group(1).replace(',', '')) for m in map(P2WSH_RATE_LINE.match, out) if m]
-            if got: MEASURED[mode] = dict(rates=got[0], build=build)
+            if got: MEASURED[mode] = dict(rates=got[0], build=measured_build(out, build))
         else:
             got = {m.group(1): float((m.group(3) or m.group(2)).replace(',', '')) for m in map(RATE_LINE.match, out) if m}
             if len(got) == 4: MEASURED[mode] = dict(rates=[got[k] for k in ('nonce', 'subset 1', 'subset 2', 'subset 3')], build=build)
@@ -292,9 +351,10 @@ class FieldError(ValueError):
 
 
 class Confirm(ValueError):
-    """Something to ask before going on: the page asks it, and sends the request again with `key` set once agreed."""
-    def __init__(self, key, text):
-        super().__init__(text); self.key = key
+    """Something to ask before going on: the page asks it, and sends the request again with `key` set to `value` once
+    agreed. A value other than True names what was asked about, so that the answer cannot be taken for another."""
+    def __init__(self, key, text, value=True):
+        super().__init__(text); self.key = key; self.value = value
 
 
 HIGH_RATE = 150                              # sat/vB: a fee rate above this is asked about before it is used
@@ -332,9 +392,22 @@ def pay_to(v):
     return to
 
 
+class VaultProblem(ValueError):
+    """The vault's own files do not hold together: shown on the page, and no step runs in that folder."""
+
+
+PROBLEM = ('This vault\'s {} {}, so nothing can be done with it, and it must not be paid: its coins could not be spent. '
+           'Restore the file from your backup, or open another vault.')
+NO_RECORD = ('This folder holds a vault\'s files ({}), but its record {} is missing or cannot be read, so nothing can be '
+             'done with it, and it must not be paid. Restore the folder from your backup, or open another vault.')
+LOCK_SEEN = {}                                   # a lock's path: (its file's time and size, its network, what is wrong)
+KIND_KEPT = set()                                # older records that could not be rewritten: not tried at every look
+
+
 def folder_kind():
     """(mode, level) of the vault in the folder, or None."""
-    k = kind_at(STATE['folder'])
+    try: k = kind_at(STATE['folder'])
+    except VaultProblem: return None
     return (k[0], k[1]) if k else None
 
 
@@ -346,40 +419,335 @@ def lock_network(folder):
     return lock['network']
 
 
-def kind_at(folder):
-    """Older two-field records get their network from the lock, including vaults without an address yet."""
+def lock_seen(folder):
+    """(network, '') of the lock in the folder, or (None, what is wrong with its file). The secrets file is opened once
+    for each state of it, told by its time and size, and not at every look."""
+    lock = os.path.join(folder, FILES['lock'])
+    try: st = os.stat(lock)
+    except FileNotFoundError: return None, 'is missing'
+    except OSError: return None, 'cannot be opened'
+    key = (st.st_mtime_ns, st.st_size)
+    seen = LOCK_SEEN.get(lock)
+    if seen and seen[0] == key: return seen[1], seen[2]
+    try: network, why = lock_network(folder), ''
+    except OSError: return None, 'cannot be opened'                 # in use at this instant, perhaps: looked at again
+    except ValueError: network, why = None, 'cannot be read, or names no network'
+    LOCK_SEEN[lock] = (key, network, why)
+    return network, why
+
+
+def _keep_network(kind, k, network):
+    """Writes the network into an older record, in place and with its time kept: the vaults are ordered by it."""
+    if kind in KIND_KEPT: return
+    tmp = None
     try:
-        with open(os.path.join(folder, FILES['kind'])) as f: k = f.read().split()
+        st = os.stat(kind)
+        if not os.access(kind, os.W_OK): raise PermissionError(13, 'read-only', kind)
+        fd, tmp = tempfile.mkstemp(prefix='.pqsb-', dir=os.path.dirname(kind))
+        with os.fdopen(fd, 'w') as f: f.write(f'{k[0]} {k[1]} {network}\n')
+        os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
+        os.replace(tmp, kind); tmp = None
+        os.chmod(kind, stat.S_IMODE(st.st_mode))
+    except OSError:
+        KIND_KEPT.add(kind)                         # a record that cannot be written: left as it is, and not tried again
+    finally:
+        if tmp:
+            try: os.unlink(tmp)
+            except OSError: pass
+
+
+def kind_at(folder):
+    """(mode, level, network) of the vault in the folder, or None. A record of an older version names no network: it is
+    read from the lock once and written into the record, so that the secrets file is not opened again for it."""
+    kind = os.path.join(folder, FILES['kind'])
+    try:
+        with open(kind, encoding='utf-8', errors='replace') as f: k = f.read().split()
     except OSError:
         return None
-    if len(k) < 2: return None
+    if len(k) < 2 or k[0] not in MODES or (len(k) > 2 and k[2] not in NETWORKS): return None
+    if k[1] not in LEVELS[k[0]] and not (k[0] == 'segwit' and k[1] in EARLIER_LEVELS): return None
     if len(k) > 2: return k[0], k[1], k[2]
-    return k[0], k[1], lock_network(folder)
+    network, why = lock_seen(folder)
+    if why: raise VaultProblem(PROBLEM.format(FILES['lock'], why))
+    _keep_network(kind, k, network)
+    return k[0], k[1], network
 
+
+VAULT_SEEN = {}                                  # a vault's folder: (what its files look like from outside, the check)
+VAULT_NOW = {}                                   # a vault's folder: (a digest of its files' contents, the check)
+CHECKED = ('lock', 'address', 'funding', 'outpoint', 'unsigned', 'spend', 'mined')      # the files the check reads
+NO_CHECK = dict(fault=None, spk=None, address='', coin=None, spent_by='', spend_hex='', lock_kind=None, lock_shape=None)
+BUSY = 'cannot be opened just now'
+
+
+def _text(data):
+    return (data or b'').decode('utf-8', 'replace').strip()
+
+
+def _tx(data):
+    """The transaction of a file of hex; None for a file that is not there or is empty. ValueError for any other."""
+    raw = _text(data)
+    if not raw: return None
+    try: return txm.parse_tx(bytes.fromhex(raw))
+    except Exception: raise ValueError('not a transaction') from None             # noqa: BLE001
+
+
+def _levels(mode, lock):
+    """The levels whose lock this is, in the table of its own kind (SegWit: the lock with tags, or the earlier lock with
+    pins), or None for a lock that is of no table: the first SegWit lock, with no pins."""
+    table = MODES[mode].LEVELS
+    try:
+        if mode != 'segwit': shape = (tuple(lock.D), tuple(lock.t), lock.K, tuple(lock.Ns))
+        elif p2wsh_tags.kind_of(lock) == 'tags': shape = (tuple(lock.D), len(lock.coms), lock.sched, lock.sizes, lock.cutoff)
+        else: shape, table = (tuple(lock.D), len(lock.coms), lock.k), EARLIER.LEVELS
+    except AttributeError:
+        return None
+    return [str(bits) for bits, v in table.items() if tuple(v) == shape]
+
+
+def _vault_check(k, f):
+    """What the files of a vault say together, from their contents (f: name to bytes, None for a file not there):
+    fault, (the file, what is wrong with it) or None; spk, the scriptPubKey the vault's coin is paid to; address, the
+    SegWit vault's address; coin, (txid, output, sats) of the funding the spend takes; spent_by, the txid of the vault's
+    spend when it has one, and spend_hex, that spend when only the lock holds it. The lock is loaded as the signer loads
+    it, and every other file must be about that lock: the level of the record, the saved address, the funding and its
+    outpoint, the unsigned funding, the spend and its mined mark. The address is the lock's own, never the saved line."""
+    mode, level, network = k
+    out = dict(NO_CHECK)
+
+    def bad(name, text):
+        out.update(fault=(name, text), address='', coin=None); return out
+    if f['lock'] is None: return bad('lock', 'is missing')
+    try: d = json.loads(f['lock'])
+    except ValueError: return bad('lock', 'cannot be read, or names no network')
+    if not isinstance(d, dict) or d.get('network') not in NETWORKS: return bad('lock', 'cannot be read, or names no network')
+    if d['network'] != network: return bad('lock', 'is for another network than the vault\'s record says')
+    try:
+        if mode == 'legacy' and d.get('lock') != 'legacy-four': raise ValueError('not a Legacy lock')
+        lock = MODES[mode].from_json(d)
+        script = lock.script
+    except Exception:                                                              # noqa: BLE001
+        return bad('lock', f'does not hold the secrets of a {mode} PQSB lock')
+    if mode == 'segwit':
+        out.update(lock_kind=p2wsh_tags.kind_of(lock))
+        if out['lock_kind'] == 'plain': out.update(lock_shape=(tuple(lock.D), lock.n))      # of no table: its own figures
+    levels = _levels(mode, lock)
+    if levels is not None and level not in levels:
+        return bad('kind', f'says {level} bits, and the lock in the folder is ' + (f'one of {levels[0]} bits' if levels else 'of no level of this version'))
+    if mode == 'segwit':
+        own = txm.p2wsh_address(network, script)
+        if _text(f['address']) not in ('', own):
+            return bad('lock', 'is not the lock of this vault\'s address: its secrets cannot spend what that address holds')
+        spk = txm.script_of_address(own, network)
+        out.update(spk=spk, address=own)
+    else:
+        spk = script
+        out.update(spk=spk)
+    try: fund = _tx(f['funding'])
+    except ValueError: return bad('funding', 'is not a transaction')
+    pays = [(i, v) for i, (v, to) in enumerate(fund.outputs) if to == spk] if fund else []
+    if fund and not pays: return bad('lock', 'is not the lock that this vault\'s funding transaction pays: its secrets cannot spend it')
+    if mode == 'segwit':
+        if _text(f['outpoint']):
+            m = re.fullmatch(r'([0-9a-f]{64}):(\d{1,6}) (\d{1,16})', _text(f['outpoint']))
+            if m and not fund:
+                bad('funding', 'is missing')
+                out['fault'] += (f'This vault\'s {FILES["funding"]} is missing: {FILES["outpoint"]} says the vault was funded by '
+                                 f'transaction {m[1]}. Nothing can be done with the vault until that file is back, and it must not '
+                                 f'be paid again. Save that transaction, as hex, as {FILES["funding"]} in the vault\'s folder (a block '
+                                 'explorer shows a transaction\'s hex), or restore the file from your backup.',)
+                return out
+            if not m or fund.txid() != m[1] or (int(m[2]), int(m[3])) not in pays:
+                return bad('outpoint', f'does not name an output of {FILES["funding"]} that pays this vault')
+            out.update(coin=(m[1], int(m[2]), int(m[3])))
+    else:
+        if pays: out.update(coin=(fund.txid(),) + max(pays, key=lambda o: (o[1], -o[0])))
+        try: unsigned = _tx(f['unsigned'])
+        except ValueError: return bad('unsigned', 'is not a transaction')
+        if unsigned and not any(to == spk for _, to in unsigned.outputs): return bad('unsigned', 'does not pay this vault\'s lock')
+    recorded = d.get('spent_by') if isinstance(d.get('spent_by'), str) else ''
+    try: spend = _tx(f['spend'])
+    except ValueError: return bad('spend', 'is not a transaction')
+    if spend:
+        if recorded and spend.txid() != recorded: return bad('spend', 'is not the spend that this vault\'s lock recorded')
+        took = (spend.inputs[0].txid, spend.inputs[0].vout) if spend.inputs else None
+        if fund and (not took or took[0] != fund.txid() or took[1] not in [i for i, _ in pays]):
+            return bad('spend', 'does not spend this vault\'s funding')
+        if fund and mode == 'legacy': out.update(coin=(fund.txid(), took[1], dict(pays)[took[1]]))
+        out.update(spent_by=spend.txid())
+    elif recorded:                                  # spent, by its lock's own record: the spend's file is not needed to know
+        kept = d.get('spend_hex') if isinstance(d.get('spend_hex'), str) else ''
+        try: kept = kept if txm.parse_tx(bytes.fromhex(kept)).txid() == recorded else ''
+        except Exception: kept = ''                                                 # noqa: BLE001
+        out.update(spent_by=recorded, spend_hex=kept)
+    mark = _text(f['mined']).split()
+    if mark and mark[0] != out['spent_by']: return bad('mined', 'is not about this vault\'s spend')
+    return out
+
+
+LOOK = threading.local()                         # within one_look: the checks made in it, by folder and record
+
+
+@contextmanager
+def one_look():
+    """Within it, a vault's files are read once: every part of one status answer then speaks of the same files."""
+    LOOK.seen = {}
+    try: yield
+    finally: LOOK.seen = None
+
+
+def vault_now(folder, k):
+    """_vault_check on the vault's files as they are at this instant. They are read whole at every call (once within
+    one_look), so that a file put in place of another is seen whatever its time and size; the check itself is made once
+    for each content."""
+    held = getattr(LOOK, 'seen', None)
+    if held is not None:
+        if (folder, k) not in held: held[(folder, k)] = _vault_now(folder, k)
+        return held[(folder, k)]
+    return _vault_now(folder, k)
+
+
+def _vault_now(folder, k):
+    f = {}
+    try:
+        for name in CHECKED:
+            try:
+                with open(path(name, folder), 'rb') as stream: f[name] = stream.read()
+            except FileNotFoundError: f[name] = None
+    except OSError:                                 # held by another program: nothing is shown, and it is looked at again
+        return dict(NO_CHECK, fault=(name, BUSY))
+    h = hashlib.sha256(repr(k).encode())
+    for name in CHECKED: h.update(b'-' if f[name] is None else b'+' + len(f[name]).to_bytes(8, 'big') + f[name])
+    seen = VAULT_NOW.get(folder)
+    if not seen or seen[0] != h.digest(): seen = VAULT_NOW[folder] = (h.digest(), _vault_check(k, f))
+    return seen[1]
+
+
+def _stamp(name, folder):
+    try: st = os.stat(path(name, folder))
+    except OSError: return None
+    return st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def vault_seen(folder, k):
+    """vault_now for the list of vaults, which shows no address: made again only when a file of the vault looks changed
+    from outside, so that the secrets of every vault are not read at every look. The open vault is always read."""
+    key = (k,) + tuple(_stamp(n, folder) for n in CHECKED)
+    seen = VAULT_SEEN.get(folder)
+    if seen and seen[0] == key: return seen[1]
+    got = vault_now(folder, k)
+    if not (got['fault'] and got['fault'][1] == BUSY): VAULT_SEEN[folder] = (key, got)
+    return got
+
+
+def problem_of(got):
+    """The fault of a check in words for the page: its own sentence when it has one, which says how to mend it."""
+    fault = got['fault']
+    return '' if not fault else fault[2] if len(fault) > 2 else PROBLEM.format(FILES[fault[0]], fault[1])
+
+
+def vault_checked(folder=None):
+    """The check of the vault in the folder as it is now, or None for a folder with no vault that can be told."""
+    folder = folder or STATE['folder']
+    try: k = kind_at(folder)
+    except VaultProblem: return None
+    return vault_now(folder, k) if k else None
+
+
+def vault_problem(folder=None):
+    """What keeps the vault in the folder from being used, in words for the page, or '': a file of it is missing, cannot
+    be read, or is not about the lock in the folder; or the folder holds a vault's files without a record that can be
+    read. Told from the files as they are now."""
+    folder = folder or STATE['folder']
+    try: k = kind_at(folder)
+    except VaultProblem as e: return str(e)
+    if not k:
+        held = vault_files(folder)
+        if not held or (JOB['running'] and JOB['kind'] == 'new' and folder == STATE['folder']): return ''   # being made
+        return NO_RECORD.format(', '.join(held), FILES['kind'])
+    return problem_of(vault_now(folder, k))
+
+
+def vault_address(folder=None):
+    """The SegWit vault's address to pay, from its lock as it is now: never a saved line that the lock at hand was not
+    checked against, and '' for a vault with a problem or with its spend, which takes no payment."""
+    if vault_problem(folder): return ''
+    got = vault_checked(folder)
+    return got['address'] if got and not got['fault'] and not got['spent_by'] else ''
+
+
+def vault_spend(folder=None):
+    """The vault's spend, as hex, or '': its file, or, when only the lock holds it, the lock's own copy, which the check
+    took only if it is the transaction of the txid the lock recorded. The page shows this, and its actions use it."""
+    raw = read_text_in('spend', folder or STATE['folder'])
+    if raw: return raw
+    got = vault_checked(folder)
+    return got['spend_hex'] if got and not got['fault'] else ''
+
+
+def lock_spent(folder=None):
+    """Whether the vault's lock has its spend: by the lock's own record, with or without the spend's file."""
+    got = vault_checked(folder)
+    return bool(got and got['spent_by'])
+
+
+def pays_vault(raw, folder):
+    """Whether the transaction raw pays the lock that is in the folder now: asked before a step's result is kept."""
+    got = vault_checked(folder)
+    if not got or got['fault'] or vault_problem(folder): return False
+    try: return any(to == got['spk'] for _, to in txm.parse_tx(bytes.fromhex(raw)).outputs)
+    except Exception: return False                                                 # noqa: BLE001
+
+
+def sound_vault():
+    problem = vault_problem()
+    if problem: raise VaultProblem(problem)
+
+
+def vault_files(folder=None):
+    """The names of a vault's own files that are in the folder."""
+    return [FILES[k] for k in FILES if os.path.lexists(path(k, folder))]
+
+
+def _listed(name, d):
+    """A vault of the list, or None for a folder that holds none."""
+    problem, spk, k = '', None, None
+    try: k = kind_at(d)
+    except VaultProblem as e:                       # an older record whose lock does not say the network
+        with open(os.path.join(d, FILES['kind']), encoding='utf-8', errors='replace') as f: k = tuple(f.read().split()[:2]) + (None,)
+        problem = str(e)
+    if not k:                                       # a vault's files without a record that can be read: said, not hidden
+        held = [] if d == STATE['folder'] and JOB['running'] and JOB['kind'] == 'new' else vault_files(d)
+        if not held: return None
+        return dict(name=name, path=d, mode=None, level=None, network=None, sats=None, status='damaged',
+                    problem=NO_RECORD.format(', '.join(held), FILES['kind']), mtime=os.path.getmtime(d))
+    got = None
+    if not problem:                                 # the open vault is read as it is now; the others when they look changed
+        got = vault_now(d, k) if d == STATE['folder'] else vault_seen(d, k)
+        problem = problem_of(got)
+    has = lambda n: os.path.exists(os.path.join(d, FILES[n]))                          # noqa: E731
+    sound = got and not problem
+    return dict(name=name, path=d, mode=k[0], level=k[1], network=k[2], problem=problem,
+                lock=got.get('lock_kind') if got else None,                         # SegWit: tags, pins or plain
+                sats=got['coin'][2] if sound and got['coin'] else None,          # of the funding the lock here can spend
+                status='damaged' if problem else 'spent' if has('mined') else 'spend built' if got['spent_by'] else 'funded' if has('funding') else 'secrets set up',
+                mtime=os.path.getmtime(os.path.join(d, FILES['kind'])))
 
 
 def vaults():
     """Every vault in the vaults folder (and the folder itself, as the page once kept one there): its name, mode, level,
-    network, where it stands, and the sats it holds when the funding says."""
+    network, where it stands, and the sats it holds when the funding says. A vault whose files do not hold together is
+    listed as damaged, and one that cannot be looked at does not keep the others from the list."""
     home, out = STATE['home'], []
     try: names = sorted(n for n in os.listdir(home) if os.path.isdir(os.path.join(home, n)))
     except OSError: names = []
     for name, d in [('.', home)] + [(n, os.path.join(home, n)) for n in names]:
-        try: k = kind_at(d)
-        except (OSError, ValueError): continue
-        if not k: continue
-        has = lambda n: os.path.exists(os.path.join(d, FILES[n]))                      # noqa: E731
-        sats = None
-        try:
-            with open(os.path.join(d, FILES['outpoint'])) as f: sats = int(f.read().split()[1])
-        except (OSError, IndexError, ValueError):
-            try:
-                with open(os.path.join(d, FILES['funding'])) as f: sats = txm.parse_tx(bytes.fromhex(f.read().strip())).outputs[0][0]
-            except Exception:                                                         # noqa: BLE001
-                pass
-        out.append(dict(name=name, path=d, mode=k[0], level=k[1], network=k[2], sats=sats,
-                        status='spent' if has('mined') else 'spend built' if has('spend') else 'funded' if has('funding') else 'secrets set up',
-                        mtime=os.path.getmtime(os.path.join(d, FILES['kind']))))
+        try: v = _listed(name, d)
+        except Exception as e:                                                        # noqa: BLE001
+            v = dict(name=name, path=d, mode=None, level=None, network=None, sats=None, status='damaged', mtime=0,
+                     problem=f'This vault\'s files cannot be read ({type(e).__name__}), so nothing can be done with it, and it '
+                             'must not be paid. Restore the folder from your backup, or open another vault.')
+        if v: out.append(v)
     return out
 
 
@@ -399,7 +767,10 @@ def api_vault(b):
         STATE['folder'] = next_vault(); return {'folder': STATE['folder']}
     v = next((x for x in vaults() if x['name'] == str(b.get('name'))), None)
     if not v: raise ValueError('no such vault in the vaults folder')
-    STATE.update(folder=v['path'], mode=v['mode'], level=v['level'], network=v['network'])
+    STATE['folder'] = v['path']                     # a damaged vault opens too, to say what is wrong with it
+    if v['mode'] in MODES and v['level'] in LEVELS[v['mode']] + (EARLIER_LEVELS if v['mode'] == 'segwit' else []):
+        STATE.update(mode=v['mode'], level=v['level'])
+    if v['network'] in NETWORKS: STATE['network'] = v['network']
     return {'folder': v['path']}
 
 
@@ -426,7 +797,7 @@ def remember(**kw):
 
 def open_latest():
     """At start: the latest vault not yet spent, or a new vault."""
-    open_ = [v for v in vaults() if v['status'] != 'spent']
+    open_ = [v for v in vaults() if v['status'] not in ('spent', 'damaged')]
     if open_:
         v = max(open_, key=lambda x: x['mtime'])
         STATE.update(folder=v['path'], mode=v['mode'], level=v['level'], network=v['network'])
@@ -442,8 +813,13 @@ def api_settings(b):
     if mode not in MODES: raise ValueError('mode: legacy or segwit')
     if b.get('network') not in NETWORKS: raise ValueError('network: main or regtest')
     level = str(b.get('level'))
-    if level not in LEVELS[mode]: raise ValueError(f'level: one of {", ".join(LEVELS[mode])}')
+    k = None
+    try: k = kind_at(folder)
+    except VaultProblem: pass
+    if level not in LEVELS[mode] and not (k and k[:2] == (mode, level)):          # an earlier vault keeps its own level
+        raise ValueError(f'level: one of {", ".join(LEVELS[mode])}')
     hw = str(b.get('hardware') or 'auto')
+    hw = estimates.RENAMED.get(hw, hw)
     if hw != 'auto' and hw not in estimates.HARDWARE: raise ValueError('hardware: one of the list')
     bitcoin_bin = os.path.expanduser(str(b.get('bitcoin_bin', STATE['bitcoin_bin']) or '').strip())
     if JOB['running']:
@@ -451,6 +827,8 @@ def api_settings(b):
         if requested != tuple(STATE[k] for k in ('home', 'folder', 'mode', 'level', 'network', 'hardware', 'bitcoin_bin')):
             raise ValueError('wait for the running step before changing settings')
         return
+    problem = vault_problem(folder)
+    if problem: raise VaultProblem(problem)
     k = kind_at(folder)
     if k and k != (mode, level, b['network']):
         raise ValueError(f'this vault is {k[0]} PQSB at level {k[1]} on {k[2]}: its settings are fixed once its secrets are '
@@ -466,6 +844,10 @@ def need_verifier():
 
 def api_new(b):
     if os.path.exists(path('lock')): raise ValueError('this vault has its secrets already: start a new vault for another payment')
+    held = vault_files()
+    if held:                                        # new secrets beside an earlier vault's address or funding: never
+        raise ValueError(f'this folder holds files of a vault ({", ".join(held)}) without its {FILES["lock"]}: new secrets '
+                         'are not made beside them. Restore the file from your backup, or start a new vault.')
     need_verifier()
     os.makedirs(STATE['folder'], exist_ok=True)
     folder, network = STATE['folder'], STATE['network']
@@ -486,6 +868,7 @@ def api_deposit(b):
     """Legacy: the deposit address of this folder's lock, made once, with its key in DEPOSIT.key.json (mode 600)."""
     if STATE['mode'] != 'legacy': raise ValueError('SegWit PQSB has no deposit address: pay the vault\'s own address')
     if not os.path.exists(path('lock')): raise ValueError('set up the secrets first')
+    not_spent()
     if lock_network(STATE['folder']) != STATE['network']:
         raise ValueError('the lock belongs to a different network')
     try:
@@ -553,27 +936,56 @@ def _parse(raw, txid=None):
     return t
 
 
-def _paying(t, addr, what):
-    """(vout, sats) of the one output of t that pays addr."""
+def one_output(txid, outs, what, agreed, chosen=None):
+    """Of the outputs (vout, sats) of the transaction txid that pay the vault, the one to spend. A vault is spent once,
+    so of several one is spent, the largest unless chosen names it, and the others stay locked for good: asked first.
+    The answer is kept with the transaction's txid and the output, in FUND.output.txt, so that it is asked once for a
+    transaction and asked again for another, or for a funding file put in the folder by hand."""
+    if len(outs) == 1: return outs[0]
+    pick = max(outs, key=lambda o: (o[1], -o[0])) if chosen is None else next(o for o in outs if o[0] == chosen)
+    asked = f'{txid}:{pick[0]}'                     # what the question is about, and what its answer must name
+    if read_text('one_output') == asked: return pick
+    if agreed != asked:
+        rest = sum(v for _, v in outs) - pick[1]
+        raise Confirm('one_output_ok',
+                      f'This transaction pays {what} {"twice" if len(outs) == 2 else f"{len(outs)} times"}: ' +
+                      ', '.join(f'output {i} with {v:,} sats' for i, v in outs) +
+                      f'.\n\nA vault can be spent once only. The builder can spend output {pick[0]}' +
+                      (', the largest,' if pick == max(outs, key=lambda o: (o[1], -o[0])) else '') + f' and the other '
+                      f'{rest:,} sats stay locked for good: neither this builder nor the command line will spend them, since a '
+                      'second spend would show more of the vault\'s secrets.\n\nThis cannot be undone. Go on with '
+                      f'output {pick[0]} and give up the other {rest:,} sats?', asked)
+    write_file('one_output', asked)
+    return pick
+
+
+def _paying(t, addr, what, agreed=None, chosen=None):
+    """(vout, sats) of the output of t that pays addr. agreed is for the vault's own address: the answer to one_output's
+    question, or False for none yet; None refuses several outputs outright."""
     spk = txm.script_of_address(addr, STATE['network'])
     outs = [(i, v) for i, (v, s) in enumerate(t.outputs) if s == spk]
     if not outs: raise FieldError('hex', f'This transaction pays nothing to {what}. Is it the right payment?')
-    if len(outs) > 1: raise FieldError('hex', f'This transaction pays {what} more than once: a vault takes one payment.')
-    return outs[0]
+    if len(outs) > 1 and agreed is None:
+        raise FieldError('hex', f'This transaction pays {what} more than once: a vault takes one payment.')
+    if chosen is not None and chosen not in [i for i, _ in outs]: raise ValueError(f'output {chosen} of this transaction does not pay {what}')
+    return one_output(t.txid(), outs, what, agreed, chosen)
 
 
 def not_spent():
-    if read_text('spend'): raise ValueError('this vault\'s spend is built already: start a new vault for another payment')
+    """A vault takes no payment and no step once it has its spend: by its spend's file, or by its lock's own record."""
+    if read_text('spend') or lock_spent(): raise ValueError('this vault\'s spend is built already: start a new vault for another payment')
 
 
-def legacy_lock_out(raw):
-    """(txid, vout) of the output of the funding transaction raw that pays this folder's Legacy lock."""
+def legacy_lock_out(raw, agreed=None):
+    """(txid, vout) of the output of the funding transaction raw that pays this folder's Legacy lock: of several, the
+    largest. agreed None reads which it is, for the list and the node; a step that keeps or spends it gives the answer
+    to one_output's question, or False for none yet."""
     t = _parse(raw)
     with open(path('lock')) as f: script = legacy_four.from_json(json.load(f)).script
-    outs = [i for i, (_, s) in enumerate(t.outputs) if s == script]
+    outs = [(i, v) for i, (v, s) in enumerate(t.outputs) if s == script]
     if not outs: raise ValueError('this transaction pays nothing to the vault\'s lock')
-    if len(outs) > 1: raise ValueError("this transaction pays the vault's lock more than once: a vault takes one payment")
-    return t.txid(), outs[0]
+    if agreed is None: return t.txid(), max(outs, key=lambda o: (o[1], -o[0]))[0]
+    return t.txid(), one_output(t.txid(), outs, 'the vault\'s lock', agreed)[0]
 
 
 def api_fetch(b):
@@ -646,15 +1058,17 @@ def api_spend_status(b):
     """Mainnet: whether the vault's spend is mined (tx_status). Once it is, the vault keeps that: it is spent."""
     with VAULT_LOCK:
         check_selection(b)
+        sound_vault()
         if STATE['network'] != 'main': raise ValueError('the check reads mainnet only')
         folder = STATE['folder']
-        raw = read_text('spend')
+        raw = vault_spend()
         if not raw: raise ValueError('this vault has no spend yet')
         txid = _parse(raw).txid()
     # Do not hold up vault switching while the status service answers.
     with STATUS_LOCK:
         r = tx_status(txid)
         with VAULT_LOCK:
+            if vault_problem(folder) or vault_spend(folder) != raw: return r     # damaged or changed meanwhile
             if r['state'] == 'mined':
                 write_file('mined', f'{txid} {r["height"]}', folder=folder)
             elif r['state'] in ('mempool', 'unseen'):
@@ -668,7 +1082,7 @@ def spend_mined():
     mining or the mainnet check wrote; without it, the regtest node is asked for the spend's coin, and the file written."""
     got = read_text('mined').split()
     if got: return dict(txid=got[0], height=int(got[1]) if len(got) > 1 and got[1].isdigit() else None)
-    raw = read_text('spend')
+    raw = vault_spend()
     if not (raw and NODE and STATE['network'] == 'regtest'): return None
     try:
         txid = txm.parse_tx(bytes.fromhex(raw)).txid()
@@ -684,12 +1098,12 @@ def spend_mined():
 def api_lock_paid(b):
     """SegWit: the payment to the lock's own address is the funding. Keeps it, and its output and amount for the spend."""
     if STATE['mode'] != 'segwit': raise ValueError('Legacy PQSB is funded through its deposit address')
-    addr = read_text('address')
-    if not addr: raise ValueError('set up the secrets first')
     not_spent()
+    addr = vault_address()
+    if not addr: raise ValueError('set up the secrets first')
     raw = str(b.get('hex', '')).strip()
     t = _parse(raw, str(b.get('txid', '')).strip().lower() or None)
-    vout, sats = _paying(t, addr, 'the vault\'s address')
+    vout, sats = _paying(t, addr, 'the vault\'s address', b.get('one_output_ok') or False)
     write_file('funding', raw); write_file('outpoint', f'{t.txid()}:{vout} {sats}')
     return {'outpoint': f'{t.txid()}:{vout}', 'sats': sats}
 
@@ -718,6 +1132,8 @@ def api_deposit_paid(b):
 
     def done(code, out):
         line = out[0].strip() if out else ''
+        if code == 0 and HEX.match(line) and not pays_vault(line, folder):
+            JOB['log'].append('not kept: the vault\'s files changed while the step ran, and this does not pay its lock'); return
         if code == 0 and HEX.match(line):
             write_file('funding', line, folder=folder); JOB['log'].append(f'wrote {path("funding", folder)}')
     return run_job('fundtx', args, done=done)
@@ -750,6 +1166,8 @@ def api_fundtx(b):
 
     def done(code, out):
         raw = out[0].strip() if out else ''
+        if code == 0 and HEX.match(raw) and not pays_vault(raw, folder):
+            JOB['log'].append('not kept: the vault\'s files changed while the step ran, and this does not pay its lock'); return
         if code == 0 and HEX.match(raw):
             write_file('funding' if key else 'unsigned', raw, folder=folder)
             JOB['log'].append(f'wrote {path("funding" if key else "unsigned", folder)}')
@@ -763,7 +1181,8 @@ def api_funding(b):
     not_spent()
     raw = str(b.get('hex', '')).strip()
     if not HEX.match(raw) or len(raw) % 2: raise FieldError('hex', 'Paste the signed funding transaction, as hex.')
-    try: legacy_lock_out(raw)
+    try: legacy_lock_out(raw, b.get('one_output_ok') or False)
+    except Confirm: raise
     except ValueError as e: raise FieldError('hex', str(e)[0].upper() + str(e)[1:] + '.')
     write_file('funding', raw)
 
@@ -783,8 +1202,8 @@ UNMINED = ('This vault\'s funding is not known to be mined: the check in step 2 
 
 def api_spend(b):
     if not os.path.exists(path('lock')): raise ValueError('set up the secrets first')
-    if not read_text('funding'): raise ValueError('the funding transaction comes first (step 2)')
     not_spent()                                       # the command refuses a second spend too: here, before anything runs
+    if not read_text('funding'): raise ValueError('the funding transaction comes first (step 2)')
     to = pay_to(b.get('to'))
     r = rate(b.get('fee_rate'), 'fee')
     if STATE['mode'] == 'segwit' and r < 1: raise FieldError('fee_rate', RELAY_FLOOR)
@@ -795,16 +1214,21 @@ def api_spend(b):
             raise ValueError('the funding transaction changed; review it before spending')
         if (STATE['folder'], funding_txid) not in FUNDING_MINED and b.get('unmined_ok') is not True:
             raise Confirm('unmined_ok', UNMINED)
+    agreed = b.get('one_output_ok') or False
     if STATE['mode'] == 'segwit':
         op, sats = read_text('outpoint').split()
+        if read_text('funding'):                    # paid more than once: asked, unless this transaction was agreed to
+            _paying(_parse(read_text('funding'), op.split(':')[0]), vault_address(), 'the vault\'s address', agreed, int(op.split(':')[1]))
         if int(sats) - fee < txm.dust(payout_script(to)):
             raise FieldError('fee_rate', f'The vault holds {int(sats):,} sats: a fee of {fee:,} leaves too little to pay out.')
         fee_asked(b, fee, r, int(sats), 'the spend')
         return run_job('spend', ['p2wsh', 'spend', path('lock'), '--outpoint', op, '--amount', sats, '--to', to,
                                  '--fee', fee, '--funding', path('funding')])
     t = _parse(read_text('funding'))
-    fee_asked(b, fee, r, t.outputs[legacy_lock_out(read_text('funding'))[1]][0], 'the spend')
-    return run_job('spend', ['legacy', 'spend', path('lock'), '--funding', path('funding'), '--to', to, '--fee', fee])
+    fid, vout = legacy_lock_out(read_text('funding'), agreed)
+    fee_asked(b, fee, r, t.outputs[vout][0], 'the spend')
+    return run_job('spend', ['legacy', 'spend', path('lock'), '--funding', path('funding'), '--to', to, '--fee', fee,
+                             '--outpoint', f'{fid}:{vout}'])
 
 
 # ---------------------------------------------------------------- the page's own regtest node
@@ -917,7 +1341,8 @@ def api_node_pay(b):
     sats = amount(b.get('sats'), 'amount')
     if not os.path.exists(path('lock')): raise ValueError('set up the secrets first')
     if read_text('funding'): raise ValueError('this vault is funded already')
-    to = read_text('address') if STATE['mode'] == 'segwit' else api_deposit({})['address']
+    not_spent()
+    to = vault_address() if STATE['mode'] == 'segwit' else api_deposit({})['address']
     txid = NODE.call('sendtoaddress', to, round(sats / 1e8, 8)); NODE.call('generatetoaddress', 1, NODE.addr)
     raw = NODE.call('gettransaction', txid)['hex']
     if STATE['mode'] == 'segwit':
@@ -931,15 +1356,23 @@ def api_node_pay(b):
 def legacy_mined():
     """Legacy, on the regtest node: whether the vault's funding is in the chain with its coin unspent, and whether its
     spend is."""
-    fid, vout = legacy_lock_out(read_text('funding'))
+    raw = vault_spend()
+    spend = _parse(raw) if raw else None
+    if spend:
+        if not spend.inputs: raise ValueError('the Legacy spend has no funding input')
+        coin = spend.inputs[0]                     # the exact outpoint signed, even after a lock-only restore
+        fid, vout = coin.txid, coin.vout
+    else:
+        vault = vault_checked()
+        if not vault or not vault['coin']: return False, False
+        fid, vout, _ = vault['coin']
     funded = NODE.call('gettxout', fid, vout, False) is not None
-    spend = read_text('spend')
-    return funded, bool(spend) and NODE.call('gettxout', txm.parse_tx(bytes.fromhex(spend)).txid(), 0, False) is not None
+    return funded, bool(spend) and NODE.call('gettxout', spend.txid(), 0, False) is not None
 
 
 def funding_mined():
     """For the page: whether the regtest node has mined this Legacy vault's funding."""
-    if not (NODE and STATE['mode'] == 'legacy' and read_text('funding')): return False
+    if not (NODE and STATE['mode'] == 'legacy'): return False
     try: return any(legacy_mined())
     except Exception: return False                                                 # noqa: BLE001
 
@@ -951,7 +1384,7 @@ def api_node_mine(b):
     need_node()
     what = b.get('what')
     if what not in ('funding', 'spend'): raise ValueError('mine: the funding or the spend')
-    raw = read_text(what)
+    raw = vault_spend() if what == 'spend' else read_text(what)
     if not raw: raise ValueError(f'no {what} transaction in this vault yet')
     txid = txm.parse_tx(bytes.fromhex(raw)).txid()
     if what == 'spend' and STATE['mode'] == 'segwit':
@@ -965,7 +1398,11 @@ def api_node_mine(b):
             raise ValueError('the funding is mined already' + (', and its spend too' if spent else ': go on to the spend'))
         if what == 'spend' and spent: raise ValueError('this spend is mined already')
         if what == 'spend' and not funded:
-            block, how = [read_text('funding'), raw], 'mined straight into a block with its funding, which was not mined yet (nonstandard)'
+            funding = read_text('funding')
+            if not funding:
+                raise ValueError(f'The funding output is unavailable on this regtest node. Restore {FILES["funding"]} '
+                                 'if the funding transaction still needs to be mined.')
+            block, how = [funding, raw], 'mined straight into a block with its funding, which was not mined yet (nonstandard)'
         NODE.call('generateblock', NODE.addr, block)
     conf, height = NODE.call('getrawtransaction', txid, True, NODE.call('getbestblockhash')).get('confirmations'), NODE.call('getblockcount')
     if what == 'spend': write_file('mined', f'{txid} {height}')
@@ -982,16 +1419,26 @@ def node_state():
 
 
 def state():
+    with one_look(): return _state()
+
+
+def _state():
     mode, level = STATE['mode'], STATE['level']
     job = dict(kind=JOB['kind'], running=JOB['running'], code=JOB['code'], log=JOB['log'][-400:],     # first: the files
                seconds=round((JOB['ended'] or time.time()) - JOB['started'], 1) if JOB['started'] else None)  # below are newer
     home = STATE['home']
     name = os.path.relpath(STATE['folder'], home) if STATE['folder'].startswith(home) else STATE['folder']
+    problem = vault_problem()                      # a damaged vault shows no address to pay
+    got = None if problem else vault_checked()
+    if got and got['fault']: problem, got = problem_of(got), None             # changed between the two looks
+    spent = bool(read_text('spend') or (got and got['spent_by']))                # nor does a vault that has its spend
     return dict(settings=dict(STATE), levels=LEVELS, default_level=DEFAULT_LEVEL, files={k: os.path.exists(path(k)) for k in FILES},
-                vaults=vaults(), vault=name,
-                folder_kind=folder_kind(), address=read_text('address'), deposit=published_deposit(),
+                vaults=vaults(), vault=name, problem=problem,
+                folder_kind=folder_kind(), lock_kind=got.get('lock_kind') if got else None, address=got['address'] if got and not got['fault'] and not spent else '',
+                deposit='' if problem or spent else published_deposit(),
                 outpoint=read_text('outpoint'), unsigned=read_text('unsigned'), funding=read_text('funding'),
-                spend=read_text('spend'), funding_mined=funding_mined(), spend_mined=spend_mined(),
+                spend='' if problem else vault_spend(), funding_mined=False if problem else funding_mined(),
+                spend_mined=None if problem else spend_mined(),
                 machine=rates_of('auto', mode)[1], push_pages=PUSH_PAGES,
                 vbytes=dict(funding=funding_vbytes(level) if mode == 'legacy' else None, spend=spend_vbytes(mode, level)),
                 solver=build_name() or 'none built' + (': Python on every core' if mode == 'legacy' else ''),
@@ -1086,7 +1533,7 @@ def vault_txids():
     out = dict(funding=None, spend=None)
     if STATE['network'] != 'main': return out
     for k in out:
-        raw = read_text(k)
+        raw = vault_spend() if k == 'spend' else read_text(k)
         try: out[k] = txm.parse_tx(bytes.fromhex(raw)).txid() if raw else None
         except (ValueError, IndexError): pass
     return out
@@ -1098,6 +1545,7 @@ ROUTES = {'/api/settings': api_settings, '/api/new': api_new, '/api/deposit': ap
           '/api/measure': api_measure, '/api/vault': api_vault, '/api/node': api_node, '/api/node/pay': api_node_pay,
           '/api/node/mine': api_node_mine, '/api/explorer': api_explorer, '/api/funding_status': api_funding_status,
           '/api/spend_status': api_spend_status}
+VAULT_FREE = (api_settings, api_vault, api_explorer, api_node, api_measure, api_spend_size)   # not steps of the open vault
 
 
 def check_selection(body):
@@ -1112,6 +1560,7 @@ def dispatch(fn, body):
         check_selection(body)
         if JOB['running'] and fn not in (api_settings, api_funding_status, api_fetch, api_spend_size, api_explorer):
             return 'another step is still running'
+        if fn not in VAULT_FREE: sound_vault()                  # a damaged vault: said, and nothing run or written in it
         return fn(body)
 
 
@@ -1151,7 +1600,10 @@ class Handler(BaseHTTPRequestHandler):
             with open(EXPLAINER_PAGE, 'rb') as f: return self._send(200, f.read(), 'text/html', csp=EXPLAINER_CSP)
         if u.path == '/api/state':
             if not secrets.compare_digest(self.headers.get('X-Token', ''), TOKEN): return self._send(403, {'error': 'token'})
-            with VAULT_LOCK: snapshot = state()
+            try:
+                with VAULT_LOCK: snapshot = state()
+            except Exception as e:                                        # noqa: BLE001  said on the page, never a silence
+                return self._send(500, {'error': f'{type(e).__name__}: {e}'})
             return self._send(200, snapshot)
         self._send(404, {'error': 'not found'})
 
@@ -1166,7 +1618,7 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(got, str): return self._send(409, {'error': got})
             self._send(200, dict(ok=True, **(got or {})))
         except Confirm as e:                                              # to ask first: sent again with e.key once agreed
-            self._send(409, {'error': str(e), 'confirm': e.key})
+            self._send(409, {'error': str(e), 'confirm': e.key, 'value': e.value})
         except FieldError as e:
             self._send(400, {'error': str(e), 'field': e.field})
         except (ValueError, json.JSONDecodeError) as e:
@@ -1211,6 +1663,12 @@ a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offs
 h1 { display: flex; align-items: center; gap: 10px; }
 .logo { width: 30px; height: 30px; flex: none; }
 .top p.caution { color: var(--ink); font-size: 14px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--tint); display: inline-block; max-width: none; }
+.top > div { flex: 1 1 auto; }
+.titlerow { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; }
+.by { flex: none; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-size: 12px; white-space: nowrap; }
+.by span { color: var(--muted); letter-spacing: .02em; }
+.by svg { height: 30px; width: auto; display: block; }
+.by:hover span { color: var(--ink); }
 .status { font: 13px/1.4 var(--mono); color: var(--muted); text-align: right; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
 .card > h2 + * { margin-top: 12px; }
@@ -1300,6 +1758,8 @@ tr.on td { background: var(--sel); font-weight: 500; } tr.on td.pick { backgroun
 .vrow .vs { font-variant-numeric: tabular-nums; font-size: 14px; text-align: right; color: var(--muted); }
 .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; background: var(--bg); }
 .chip.funded { border-color: var(--accent); color: var(--ink); } .chip.spent { border-color: var(--ok); color: var(--ok); background: var(--ok-bg); }
+.chip.damaged { border-color: var(--bad); color: var(--bad); }
+body.damaged .work, body.damaged .panel { display: none !important; }
 .chip.new { border-style: dashed; } .chip.spend { border-color: var(--accent); color: var(--ink); }
 .fielderr { display: block; margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: var(--bad-bg); border: 1px solid var(--bad);
   color: var(--ink); font-size: 13px; line-height: 1.4; }
@@ -1352,7 +1812,7 @@ details[open] > summary { margin-bottom: 10px; }
 #err { position: sticky; top: 8px; z-index: 5; padding: 10px 14px; border-radius: 8px; background: var(--bad-bg); color: var(--ink);
   border: 1px solid var(--bad); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 #err button { min-height: 32px; padding: 4px 10px; }
-@media (max-width: 600px) { main { padding-top: 20px; } .card { padding: 16px; } .tablewrap { margin: 14px -16px 0; padding: 0 16px; }
+@media (max-width: 600px) { main { padding-top: 20px; } .by { flex-direction: column; align-items: flex-end; gap: 2px; } .by svg { height: 24px; } .card { padding: 16px; } .tablewrap { margin: 14px -16px 0; padding: 0 16px; }
   .status { text-align: left; } th, td { padding: 7px 6px; } .steptab { flex-direction: column; align-items: flex-start; gap: 6px; } }
 .viewbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
 body:not(.explore) #ex_reload { display: none; }
@@ -1375,7 +1835,7 @@ body:not(.learn) #learn { display: none; }
 <div id="err" class="hidden" role="alert"><span id="err_text"></span><button class="quiet" onclick="hideErr()">Dismiss</button></div>
 
 <header class="top">
-  <div><h1><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path fill="#f7931a" d="M63.04 39.741c-4.274 17.143-21.638 27.575-38.783 23.301C7.12 58.768-3.313 41.404.962 24.262 5.234 7.117 22.597-3.317 39.737.957c17.144 4.274 27.576 21.64 23.302 38.784z"/><path fill="#fff" d="M46.11 27.441c.636-4.258-2.606-6.547-7.039-8.074l1.438-5.768-3.512-.875-1.4 5.616c-.922-.23-1.87-.447-2.812-.662l1.41-5.653-3.509-.875-1.439 5.766c-.764-.174-1.514-.346-2.242-.527l.004-.018-4.842-1.209-.934 3.75s2.605.597 2.55.634c1.422.355 1.68 1.296 1.636 2.042l-1.638 6.571c.098.025.225.061.365.117l-.37-.092-2.297 9.205c-.174.432-.615 1.08-1.609.834.035.051-2.552-.637-2.552-.637l-1.743 4.019 4.57 1.139c.85.213 1.683.436 2.502.646l-1.453 5.835 3.507.875 1.44-5.772c.957.26 1.887.5 2.797.726L27.504 50.8l3.511.875 1.453-5.823c5.987 1.133 10.49.676 12.384-4.739 1.527-4.36-.076-6.875-3.226-8.515 2.294-.529 4.022-2.038 4.483-5.155zM38.087 38.69c-1.086 4.36-8.426 2.003-10.807 1.412l1.928-7.729c2.38.594 10.011 1.77 8.88 6.317zm1.085-11.312c-.99 3.966-7.1 1.951-9.083 1.457l1.748-7.01c1.983.494 8.367 1.416 7.335 5.553z"/></svg>Practical Quantum Safe Bitcoin</h1>
+  <div><div class="titlerow"><h1><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path fill="#f7931a" d="M63.04 39.741c-4.274 17.143-21.638 27.575-38.783 23.301C7.12 58.768-3.313 41.404.962 24.262 5.234 7.117 22.597-3.317 39.737.957c17.144 4.274 27.576 21.64 23.302 38.784z"/><path fill="#fff" d="M46.11 27.441c.636-4.258-2.606-6.547-7.039-8.074l1.438-5.768-3.512-.875-1.4 5.616c-.922-.23-1.87-.447-2.812-.662l1.41-5.653-3.509-.875-1.439 5.766c-.764-.174-1.514-.346-2.242-.527l.004-.018-4.842-1.209-.934 3.75s2.605.597 2.55.634c1.422.355 1.68 1.296 1.636 2.042l-1.638 6.571c.098.025.225.061.365.117l-.37-.092-2.297 9.205c-.174.432-.615 1.08-1.609.834.035.051-2.552-.637-2.552-.637l-1.743 4.019 4.57 1.139c.85.213 1.683.436 2.502.646l-1.453 5.835 3.507.875 1.44-5.772c.957.26 1.887.5 2.797.726L27.504 50.8l3.511.875 1.453-5.823c5.987 1.133 10.49.676 12.384-4.739 1.527-4.36-.076-6.875-3.226-8.515 2.294-.529 4.022-2.038 4.483-5.155zM38.087 38.69c-1.086 4.36-8.426 2.003-10.807 1.412l1.928-7.729c2.38.594 10.011 1.77 8.88 6.317zm1.085-11.312c-.99 3.966-7.1 1.951-9.083 1.457l1.748-7.01c1.983.494 8.367 1.416 7.335 5.553z"/></svg>Practical Quantum Safe Bitcoin</h1><a class="by" href="https://espressosys.com" target="_blank" rel="noopener" aria-label="Built by Espresso Systems"><span>Built by</span><svg viewBox="44 52 1112 364" fill="currentColor" aria-hidden="true"><path d="M543.5,60.6v17.2h-63.4v41.4h60.6v17.2h-60.6v43h63.4v17.2h-82.2v-136H543.5z"/><path d="M565.6,190.2c-6.7-5.6-10.4-13.1-10.9-22.6h18.4c0.5,4.7,2.5,8.4,5.9,11.2c3.4,2.8,7.5,4.2,12.3,4.2c4.9,0,8.7-1.1,11.4-3.2c2.7-2.1,4-4.7,4-7.8c0-3.9-1.6-6.8-4.8-8.7c-3.2-1.9-8.2-3.9-15-5.9c-6.3-1.9-11.4-3.8-15.5-5.7c-4.1-1.9-7.5-4.8-10.4-8.5c-2.9-3.7-4.3-8.7-4.3-14.8c0-4.7,1.3-9.1,3.8-13.3c2.5-4.2,6.2-7.6,11.1-10.2c4.9-2.6,10.7-3.9,17.5-3.9c9.6,0,17.5,2.6,23.6,7.8c6.1,5.2,9.7,12.5,10.6,21.8h-18.4c-0.7-4.4-2.4-7.8-5.1-10.3c-2.7-2.5-6.3-3.7-10.7-3.7c-4,0-7.3,1.1-10,3.2c-2.7,2.1-4,5-4,8.6c0,3.7,1.6,6.5,4.7,8.4c3.1,1.9,8.1,3.9,14.9,6c6.3,1.7,11.5,3.6,15.6,5.5c4.1,1.9,7.6,4.8,10.5,8.6c2.9,3.8,4.3,8.8,4.3,15.1c0,5.1-1.5,9.6-4.4,13.7c-2.9,4.1-7,7.2-12.1,9.5c-5.1,2.3-10.9,3.4-17.3,3.4C580.9,198.6,572.3,195.8,565.6,190.2z"/><path d="M712.6,106.8c6.9,3.9,12.4,9.5,16.5,16.9c4.1,7.4,6.2,16.1,6.2,26.1s-2.1,18.7-6.2,26.1c-4.1,7.4-9.6,13-16.5,16.9c-6.9,3.9-14.3,5.8-22.3,5.8c-6.7,0-12.8-1.3-18.3-3.9c-5.5-2.6-10-6.4-13.3-11.3v52.4h-18.4V103h16.2l1.6,14.2c3.3-5.2,7.8-9.2,13.5-12c5.7-2.8,11.9-4.2,18.7-4.2C698.3,101,705.7,103,712.6,106.8zM702.4,178c4.5-2.5,8-6.2,10.6-11.1c2.6-4.9,3.9-10.6,3.9-17.1c0-6.5-1.3-12.2-3.9-17.1c-2.6-4.9-6.1-8.6-10.6-11.1c-4.5-2.5-9.4-3.8-14.7-3.8c-5.2,0-10.1,1.3-14.6,3.9c-4.5,2.6-8.2,6.3-10.9,11.2c-2.7,4.9-4.1,10.5-4.1,16.9c0,6.4,1.4,12,4.1,16.9c2.7,4.9,6.4,8.6,10.9,11.2c4.5,2.6,9.4,3.9,14.6,3.9C693,181.8,697.9,180.6,702.4,178z"/><path d="M748.4,137.4c0-11.3,3.2-20.2,9.6-26.7c6.4-6.5,14.8-9.7,25.2-9.7c3.3,0,6.7,0.5,10.2,1.4v16.8c-1.2-0.1-3.6-0.2-7.2-0.2c-6.3,0-11.1,1.7-14.4,5.2c-3.3,3.5-5,9.3-5,17.6v54.8h-18.4V137.4z"/><path d="M889.2,157h-72.6c1.3,7.6,4.6,13.6,9.7,18.1c5.1,4.5,11.3,6.7,18.5,6.7c11.6,0,19.5-4.4,23.6-13.2h18.8c-2.8,9.1-8,16.3-15.7,21.8c-7.7,5.5-16.6,8.2-26.7,8.2c-8.9,0-17-2.1-24.2-6.2c-7.2-4.1-12.8-9.9-16.9-17.3c-4.1-7.4-6.1-15.8-6.1-25.3c0-9.5,2-17.9,6-25.3s9.6-13.2,16.8-17.3c7.2-4.1,15.3-6.2,24.4-6.2c8.1,0,15.6,2.1,22.5,6.4c6.9,4.3,12.3,10.1,16.3,17.6c4,7.5,6,15.7,6,24.8C889.6,152.8,889.4,155.2,889.2,157zM826.5,124.3c-5,4.3-8.2,10.2-9.7,17.5h53.8c-0.7-6.5-3.4-12.2-8.2-16.9c-4.8-4.7-10.7-7.1-17.6-7.1C837.6,117.8,831.5,120,826.5,124.3z"/><path d="M908.7,190.2c-6.7-5.6-10.4-13.1-10.9-22.6h18.4c0.5,4.7,2.5,8.4,5.9,11.2c3.4,2.8,7.5,4.2,12.3,4.2c4.9,0,8.7-1.1,11.4-3.2c2.7-2.1,4-4.7,4-7.8c0-3.9-1.6-6.8-4.8-8.7c-3.2-1.9-8.2-3.9-15-5.9c-6.3-1.9-11.4-3.8-15.5-5.7c-4.1-1.9-7.5-4.8-10.4-8.5c-2.9-3.7-4.3-8.7-4.3-14.8c0-4.7,1.3-9.1,3.8-13.3c2.5-4.2,6.2-7.6,11.1-10.2c4.9-2.6,10.7-3.9,17.5-3.9c9.6,0,17.5,2.6,23.6,7.8c6.1,5.2,9.7,12.5,10.6,21.8H948c-0.7-4.4-2.4-7.8-5.1-10.3c-2.7-2.5-6.3-3.7-10.7-3.7c-4,0-7.3,1.1-10,3.2c-2.7,2.1-4,5-4,8.6c0,3.7,1.6,6.5,4.7,8.4c3.1,1.9,8.1,3.9,14.9,6c6.3,1.7,11.5,3.6,15.6,5.5c4.1,1.9,7.6,4.8,10.5,8.6c2.9,3.8,4.3,8.8,4.3,15.1c0,5.1-1.5,9.6-4.4,13.7c-2.9,4.1-7,7.2-12.1,9.5c-5.1,2.3-10.9,3.4-17.3,3.4C924,198.6,915.4,195.8,908.7,190.2z"/><path d="M988.3,190.2c-6.7-5.6-10.4-13.1-10.9-22.6h18.4c0.5,4.7,2.5,8.4,5.9,11.2c3.4,2.8,7.5,4.2,12.3,4.2c4.9,0,8.7-1.1,11.4-3.2c2.7-2.1,4-4.7,4-7.8c0-3.9-1.6-6.8-4.8-8.7c-3.2-1.9-8.2-3.9-15-5.9c-6.3-1.9-11.4-3.8-15.5-5.7c-4.1-1.9-7.5-4.8-10.4-8.5c-2.9-3.7-4.3-8.7-4.3-14.8c0-4.7,1.3-9.1,3.8-13.3c2.5-4.2,6.2-7.6,11.1-10.2c4.9-2.6,10.7-3.9,17.5-3.9c9.6,0,17.5,2.6,23.6,7.8c6.1,5.2,9.7,12.5,10.6,21.8h-18.4c-0.7-4.4-2.4-7.8-5.1-10.3c-2.7-2.5-6.3-3.7-10.7-3.7c-4,0-7.3,1.1-10,3.2c-2.7,2.1-4,5-4,8.6c0,3.7,1.6,6.5,4.7,8.4c3.1,1.9,8.1,3.9,14.9,6c6.3,1.7,11.5,3.6,15.6,5.5c4.1,1.9,7.6,4.8,10.5,8.6c2.9,3.8,4.3,8.8,4.3,15.1c0,5.1-1.5,9.6-4.4,13.7c-2.9,4.1-7,7.2-12.1,9.5c-5.1,2.3-10.9,3.4-17.3,3.4C1003.6,198.6,995,195.8,988.3,190.2z"/><path d="M1078.7,192.1c-7.4-4.3-13.2-10.2-17.4-17.6s-6.3-15.6-6.3-24.7c0-9.1,2.1-17.3,6.3-24.7s10-13.3,17.4-17.6c7.4-4.3,15.6-6.5,24.7-6.5c9.1,0,17.3,2.2,24.7,6.5c7.4,4.3,13.2,10.2,17.4,17.6s6.3,15.6,6.3,24.7c0,9.1-2.1,17.3-6.3,24.7s-10,13.3-17.4,17.6c-7.4,4.3-15.6,6.5-24.7,6.5C1094.4,198.6,1086.1,196.5,1078.7,192.1zM1118.8,177.7c4.5-2.7,8.1-6.5,10.7-11.4c2.6-4.9,3.9-10.4,3.9-16.5c0-6.1-1.3-11.6-3.9-16.5c-2.6-4.9-6.2-8.7-10.7-11.4c-4.5-2.7-9.7-4.1-15.4-4.1c-5.7,0-10.9,1.4-15.4,4.1c-4.5,2.7-8.1,6.5-10.7,11.4c-2.6,4.9-3.9,10.4-3.9,16.5c0,6.1,1.3,11.6,3.9,16.5c2.6,4.9,6.2,8.7,10.7,11.4c4.5,2.7,9.7,4.1,15.4,4.1C1109.2,181.8,1114.3,180.5,1118.8,177.7z"/><path d="M477.9,368.4c-7.5-4.1-13.1-9.5-17-16.2c-3.9-6.7-5.9-13.7-6.2-21h19.4c0.9,8.5,4.1,15,9.5,19.5c5.4,4.5,12.4,6.7,21.1,6.7c8.3,0,14.8-1.8,19.6-5.5c4.8-3.7,7.2-8.5,7.2-14.5c0-4.4-1.4-8.1-4.2-11.1s-6.3-5.4-10.5-7.3c-4.2-1.9-10-4.1-17.3-6.6c-9.3-3.2-16.8-6.2-22.4-8.9c-5.6-2.7-10.4-6.6-14.4-11.7c-4-5.1-6-11.5-6-19.4c0-7.5,1.9-14.1,5.8-19.8c3.9-5.7,9.2-10.2,16.1-13.3c6.9-3.1,14.6-4.7,23.3-4.7c9.6,0,17.9,2.1,24.8,6.2c6.9,4.1,12.2,9.5,15.9,16.1c3.7,6.6,5.7,13.6,6.1,21.1h-19.4c-0.5-7.9-3.3-14.2-8.3-19c-5-4.8-11.4-7.2-19.1-7.2c-8,0-14.4,1.9-19.1,5.8c-4.7,3.9-7.1,8.8-7.1,14.8c0,4.3,1.4,7.8,4.1,10.7c2.7,2.9,6.1,5.2,10.1,6.9c4,1.7,9.6,3.8,16.8,6.2c9.3,3.1,16.9,6,22.7,8.8c5.8,2.8,10.8,6.8,14.9,12.1c4.1,5.3,6.2,12,6.2,20.3c0,7.2-1.9,13.6-5.8,19.3c-3.9,5.7-9.3,10.1-16.2,13.2c-6.9,3.1-14.9,4.7-23.8,4.7C494.3,374.6,485.4,372.6,477.9,368.4z"/><path d="M626.9,279h19.6l-52,132.8h-19.8l16.4-40.4L555.3,279h20.4l21.8,59.2c1.7,4.7,2.9,9.1,3.6,13.4h0.4c0.7-4.3,1.9-8.7,3.6-13.4L626.9,279z"/><path d="M659.5,366.2c-6.7-5.6-10.4-13.1-10.9-22.6H667c0.5,4.7,2.5,8.4,5.9,11.2c3.4,2.8,7.5,4.2,12.3,4.2c4.9,0,8.7-1.1,11.4-3.2c2.7-2.1,4-4.7,4-7.8c0-3.9-1.6-6.8-4.8-8.7c-3.2-1.9-8.2-3.9-15-5.9c-6.3-1.9-11.4-3.8-15.5-5.7c-4.1-1.9-7.5-4.8-10.4-8.5c-2.9-3.7-4.3-8.7-4.3-14.8c0-4.7,1.3-9.1,3.8-13.3c2.5-4.2,6.2-7.6,11.1-10.2c4.9-2.6,10.7-3.9,17.5-3.9c9.6,0,17.5,2.6,23.6,7.8c6.1,5.2,9.7,12.5,10.6,21.8h-18.4c-0.7-4.4-2.4-7.8-5.1-10.3c-2.7-2.5-6.3-3.7-10.7-3.7c-4,0-7.3,1.1-10,3.2c-2.7,2.1-4,5-4,8.6c0,3.7,1.6,6.5,4.7,8.4c3.1,1.9,8.1,3.9,14.9,6c6.3,1.7,11.5,3.6,15.6,5.5c4.1,1.9,7.6,4.8,10.5,8.6c2.9,3.8,4.3,8.8,4.3,15.1c0,5.1-1.5,9.6-4.4,13.7c-2.9,4.1-7,7.2-12.1,9.5c-5.1,2.3-10.9,3.4-17.3,3.4C674.8,374.6,666.2,371.8,659.5,366.2z"/><path d="M778.9,294.6h-27.2v45.6c0,6.4,1.5,10.8,4.5,13.3c3,2.5,7.8,3.7,14.3,3.7l7-0.2v15.4c-3.9,0.9-7.9,1.4-12,1.4c-9.3,0-17-2.8-23.1-8.4c-6.1-5.6-9.1-13.3-9.1-23l-0.2-94.8h18.6V279h27.2V294.6z"/><path d="M874.4,333h-72.6c1.3,7.6,4.6,13.6,9.7,18.1c5.1,4.5,11.3,6.7,18.5,6.7c11.6,0,19.5-4.4,23.6-13.2h18.8c-2.8,9.1-8,16.3-15.7,21.8c-7.7,5.5-16.6,8.2-26.7,8.2c-8.9,0-17-2.1-24.2-6.2c-7.2-4.1-12.8-9.9-16.9-17.3c-4.1-7.4-6.1-15.8-6.1-25.3c0-9.5,2-17.9,6-25.3c4-7.4,9.6-13.2,16.8-17.3c7.2-4.1,15.3-6.2,24.4-6.2c8.1,0,15.6,2.1,22.5,6.4c6.9,4.3,12.3,10.1,16.3,17.6c4,7.5,6,15.7,6,24.8C874.8,328.8,874.7,331.2,874.4,333zM811.7,300.3c-5,4.3-8.2,10.2-9.7,17.5h53.8c-0.7-6.5-3.4-12.2-8.2-16.9c-4.8-4.7-10.7-7.1-17.6-7.1C822.8,293.8,816.7,296,811.7,300.3z"/><path d="M887.6,317.2c0-7.7,1.6-14.7,4.7-20.8c3.1-6.1,7.6-10.9,13.4-14.3c5.8-3.4,12.6-5.1,20.3-5.1c5.7,0,10.8,1,15.1,3.1c4.3,2.1,7.8,4.4,10.4,7.1c2.6,2.7,4.2,4.9,4.7,6.8h0.4c0.5-1.9,2.1-4.1,4.7-6.8c2.6-2.7,6.1-5,10.4-7.1c4.3-2.1,9.4-3.1,15.1-3.1c7.7,0,14.5,1.7,20.3,5.1s10.3,8.2,13.4,14.3c3.1,6.1,4.7,13.1,4.7,20.8v55.4h-18.4v-54c0-7.7-1.7-13.7-5.2-18c-3.5-4.3-8.6-6.4-15.4-6.4c-6.8,0-11.9,2.2-15.4,6.5c-3.5,4.3-5.2,10.4-5.2,18.3v53.8h-18.4V319c0-7.9-1.7-14-5.2-18.3c-3.5-4.3-8.6-6.5-15.4-6.5s-11.9,2.1-15.4,6.4c-3.5,4.3-5.2,10.3-5.2,18v54h-18.4V317.2z"/><path d="M1049.8,366.2c-6.7-5.6-10.4-13.1-10.9-22.6h18.4c0.5,4.7,2.5,8.4,5.9,11.2c3.4,2.8,7.5,4.2,12.3,4.2c4.9,0,8.7-1.1,11.4-3.2c2.7-2.1,4-4.7,4-7.8c0-3.9-1.6-6.8-4.8-8.7c-3.2-1.9-8.2-3.9-15-5.9c-6.3-1.9-11.4-3.8-15.5-5.7c-4.1-1.9-7.5-4.8-10.4-8.5c-2.9-3.7-4.3-8.7-4.3-14.8c0-4.7,1.3-9.1,3.8-13.3c2.5-4.2,6.2-7.6,11.1-10.2c4.9-2.6,10.7-3.9,17.5-3.9c9.6,0,17.5,2.6,23.6,7.8c6.1,5.2,9.7,12.5,10.6,21.8h-18.4c-0.7-4.4-2.4-7.8-5.1-10.3c-2.7-2.5-6.3-3.7-10.7-3.7c-4,0-7.3,1.1-10,3.2c-2.7,2.1-4,5-4,8.6c0,3.7,1.6,6.5,4.7,8.4c3.1,1.9,8.1,3.9,14.9,6c6.3,1.7,11.5,3.6,15.6,5.5c4.1,1.9,7.6,4.8,10.5,8.6c2.9,3.8,4.3,8.8,4.3,15.1c0,5.1-1.5,9.6-4.4,13.7c-2.9,4.1-7,7.2-12.1,9.5c-5.1,2.3-10.9,3.4-17.3,3.4C1065.1,374.6,1056.5,371.8,1049.8,366.2z"/><path d="M251.4,157.2c3.8,0,7.4,0.4,11,1V65.1h-22v93.1C243.9,157.5,247.6,157.2,251.4,157.2z"/><path d="M218.4,167.2l-89.8-92.1l-18.4,18.4l92.1,89.8C206.7,176.9,212.1,171.5,218.4,167.2z"/><path d="M202.2,183.6L73.1,127.2l-10.7,25.9l131.1,51.4C195.1,196.9,198.1,189.8,202.2,183.6z"/><path d="M308.7,202.3l51.9-22.7l-6.1-14.8l-52.7,20.7C304.9,190.6,307.2,196.3,308.7,202.3z"/><path d="M283.3,166.6l28.9-71l-18.5-7.7l-29.8,70.6C270.9,160,277.4,162.8,283.3,166.6z"/><path d="M299.4,182l44.8-46l-12.7-12.7l-46,44.8C290.9,171.9,295.6,176.6,299.4,182z"/><path d="M239.6,158.4l-42-103.2l-22.2,9.2L218.8,167C225,162.9,232,159.9,239.6,158.4z"/><path d="M251.4,275.2c-3.8,0-7.4-0.4-11-1v93.3h22v-93.3C258.8,274.8,255.1,275.2,251.4,275.2z"/><path d="M263.9,273.8l29.9,70.8l18.5-7.7l-28.9-71.2C277.4,269.6,270.9,272.3,263.9,273.8z"/><path d="M285.5,264.3l46.1,44.9l12.7-12.7l-44.9-46.1C295.6,255.7,290.9,260.4,285.5,264.3z"/><path d="M193.5,227.9L62.3,279.3L73,305.2l129.2-56.4C198.1,242.5,195.1,235.5,193.5,227.9z"/><path d="M218.8,265.4l-43.4,102.9l22.2,9.2L239.6,274C232,272.5,225,269.5,218.8,265.4z"/><path d="M202.4,249.1L110.1,339l18.4,18.4l89.9-92.3C212.1,260.9,206.7,255.4,202.4,249.1z"/><path d="M363.7,223.2L48.2,231.1L48.2,201.1L363.7,209.2Z"/></svg></a></div>
     <p>Spend Bitcoin from your own hardware, quantum safe!</p>
     <p class="caution">Note: This software is experimental and should not be used for large transfers. Secrets are stored in plaintext in this demo.</p></div>
 </header>
@@ -1426,6 +1886,7 @@ body:not(.learn) #learn { display: none; }
 
 <section class="card" aria-labelledby="h_lock">
   <div class="vhead"><h2 id="h_lock"><span id="vname"></span></h2><span class="vpath" id="vpath"></span></div>
+  <p class="warn hidden" id="problem" role="alert"></p>
   <fieldset class="modes" id="modeset"><legend>Mode</legend>
     <label class="mode"><input type="radio" name="mode" value="segwit" onchange="modeChanged()">
       <b>SegWit PQSB</b><span>Sent to the mempool. Any wallet pays it and any node relays the spend. 64 to 95 bits.</span></label>
@@ -1456,6 +1917,8 @@ body:not(.learn) #learn { display: none; }
     <label>Hardware, for the time to sign<select id="hardware" onchange="save()"></select></label>
     <p class="estline wide" id="est_short" aria-live="polite"></p>
     <p class="note wide hidden" id="lowlvl">Levels under 80 bits suit a first try. For real value, choose 80 bits or more.</p>
+    <p class="note wide hidden" id="earlier">This vault holds SegWit PQSB's earlier lock, with pins. It is funded and spent as before,
+      and the times shown are that lock's. A new vault gets the lock with tags, which takes fewer tries to sign.</p>
   </div>
 </section>
 
@@ -1478,6 +1941,7 @@ body:not(.learn) #learn { display: none; }
 <section class="panel" id="st2" role="tabpanel" aria-labelledby="tb2">
   <div class="body">
     <h2 class="paneltitle">Fund PQSB vault</h2>
+    <p class="warn hidden" id="used" role="alert">This vault's lock has its spend already, and a vault is spent once: do not pay it again. Its spend is in step 3. Start a new vault for another payment.</p>
     <div class="nodepay hidden" id="nodepay">
       <p>Fund it from the regtest node's wallet: one click pays the vault, mines the payment and records it as the vault's
         funding.</p>
@@ -1628,7 +2092,7 @@ async function call(url, body) {
   if (body !== undefined && !S) throw new Error('Wait for the vault to finish loading.');
   const r = await fetch(url, {method: body === undefined ? 'GET' : 'POST', headers: {'X-Token': T, 'Content-Type': 'application/json'},
                               body: body === undefined ? undefined : JSON.stringify({expected_folder: S?.settings.folder, ...body})});
-  const j = await r.json(); if (!r.ok) { const e = new Error(j.error || r.status); e.field = j.field; e.confirm = j.confirm; throw e; } return j;
+  const j = await r.json(); if (!r.ok) { const e = new Error(j.error || r.status); e.field = j.field; e.confirm = j.confirm; e.value = j.value === undefined ? true : j.value; throw e; } return j;
 }
 // fields: which box of the page each of the call's fields is, so that what to fix shows at that box
 async function post(url, body, fields) {
@@ -1636,7 +2100,8 @@ async function post(url, body, fields) {
   try { const j = await call(url, body || {}); hideErr(); clearFieldErrs(); refresh(); if (JOBS.includes(url)) toOutput(); return j; }
   catch (e) {
     // something to agree to first (a fee that looks like a slip, a funding not known to be mined): asked, then sent again
-    if (e.confirm && !(body || {})[e.confirm]) { if (window.confirm(e.message)) return post(url, Object.assign({}, body, {[e.confirm]: true}), fields); return; }
+    // The answer carries what was asked about (e.value): if that changed meanwhile, the builder asks again.
+    if (e.confirm && (body || {})[e.confirm] !== e.value) { if (window.confirm(e.message)) return post(url, Object.assign({}, body, {[e.confirm]: e.value}), fields); return; }
     const id = fields && fields[e.field]; if (id) fieldErr(id, e.message); else showErr(e.message); refresh(true);
   }
 }
@@ -1683,10 +2148,11 @@ document.addEventListener('click', e => { if (!e.target.closest('.fwrap')) menu(
 function openVault(name) { if (S && name && name !== S.vault) post('/api/vault', {name}); }
 const vname = x => x.name === '.' ? '(vaults folder)' : x.name;
 const vdesc = x => x.fresh ? 'New: choose its settings below, then set up its secrets' :
-  `${MODE_NAME[x.mode]} PQSB · ${x.level} bits · ${x.network === 'main' ? 'mainnet' : 'regtest'}`;
+  !x.mode ? 'Its record cannot be read' : `${MODE_NAME[x.mode]} PQSB · ${x.level} bits${x.network ? ' · ' + (x.network === 'main' ? 'mainnet' : 'regtest') : ''}${x.lock === 'pins' || x.lock === 'plain' ? ' · earlier lock' : ''}`;
 function vaultList(s) {
   const keep = shown(), cur = s.vault, all = s.vaults;
-  const vis = all.filter(x => x.name === cur || keep.includes(x.status)).sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+  const kept = x => x.status === 'damaged' || keep.includes(x.status);       // a damaged vault is never filtered away
+  const vis = all.filter(x => x.name === cur || kept(x)).sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
   if (!all.some(x => x.name === cur)) vis.unshift({name: cur, fresh: true});
   const mine = vis.find(x => x.name === cur);
   const top = [mine, ...vis.filter(x => x !== mine)].slice(0, 3), rest = vis.filter(x => !top.includes(x));
@@ -1698,7 +2164,7 @@ function vaultList(s) {
   el('vsel').innerHTML = `<option value="">${rest.length} more vault${rest.length === 1 ? '' : 's'}: choose one to open it</option>` +
     rest.map(x => `<option value="${esc(x.name)}">${esc(vname(x) + ' · ' + vdesc(x) + (x.sats != null ? ' · ' + Number(x.sats).toLocaleString() + ' sats' : '') + ' · ' + x.status)}</option>`).join('');
   el('vsel').value = '';
-  const hidden = all.filter(x => x.name !== cur && !keep.includes(x.status)).length;
+  const hidden = all.filter(x => x.name !== cur && !kept(x)).length;
   const total = all.length + (all.some(x => x.name === cur) ? 0 : 1);          // with the new vault, not yet in the folder
   el('vcount').textContent = !all.length ? 'No vaults yet: this is your first.' :
     hidden ? `Showing ${total - hidden} of ${total} vaults` : `${total} vault${total === 1 ? '' : 's'}`;
@@ -1835,9 +2301,13 @@ function toOutput() {
   const o = el('outcard'), r = o.getBoundingClientRect();
   if (r.top < 0 || r.top > innerHeight - 120) o.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
 }
-let first = true; const drawn = {};
+let first = true, stateFailed = false; const drawn = {};
 async function refresh(force) {
-  let s; try { s = await call('/api/state'); } catch (e) { return; }
+  let s; try { s = await call('/api/state'); } catch (e) {
+    if (!(e instanceof TypeError)) { stateFailed = true; showErr(`The builder could not read this vault's folder (${e.message}). Check its files, or restart the builder.`); }
+    return;                               // a TypeError: the builder is not answering, as when it was closed
+  }
+  if (stateFailed) { stateFailed = false; hideErr(); }     // answered again: that message is over
   S = s; const st = s.settings, seg = st.mode === 'segwit';
   const vk = JSON.stringify([s.vaults, s.vault]), switched = drawn.vault !== undefined && drawn.vault !== s.vault;
   if (vk !== drawn.vk) { vaultList(s); drawn.vk = vk; }
@@ -1858,10 +2328,12 @@ async function refresh(force) {
   if (document.activeElement !== el('hardware')) el('hardware').value = st.hardware;
   el('slip').classList.toggle('hidden', seg);
   el('vname').textContent = s.vault === '.' ? '(vaults folder)' : s.vault; el('vpath').textContent = st.folder;
-  const fixed = !!s.folder_kind;
+  el('problem').textContent = s.problem || ''; el('problem').classList.toggle('hidden', !s.problem);
+  document.body.classList.toggle('damaged', !!s.problem);       // no steps, and no address to pay, for a damaged vault
+  const fixed = !!s.folder_kind || !!s.problem;
   el('modeset').disabled = fixed; el('level').disabled = fixed;
   document.querySelectorAll('input[name=network]').forEach(r => r.disabled = fixed);
-  el('fixed').classList.toggle('hidden', !fixed);
+  el('fixed').classList.toggle('hidden', !fixed || !!s.problem);
   el('fixed').textContent = fixed ? 'Mode, network and level are fixed for this vault. They can be changed by starting a new vault.' : '';
   const reg = st.network === 'regtest';
   el('reg_box').classList.toggle('hidden', !reg);
@@ -1870,7 +2342,7 @@ async function refresh(force) {
   el('node_text').textContent = up ? `Regtest node running: block ${node.height ?? '?'}, wallet ${node.balance != null ? Number(node.balance).toLocaleString(undefined, {maximumFractionDigits: 8}) : '?'} BTC of play coins.`
                                    : 'Regtest node: not running. Start it for a wallet of play coins that pays and mines for you.';
   el('b_node').classList.toggle('hidden', up); el('b_node_stop').classList.toggle('hidden', !up);
-  el('nodepay').classList.toggle('hidden', !(up && s.files.lock && !s.funding));
+  el('nodepay').classList.toggle('hidden', !(up && s.files.lock && !s.funding && !s.problem));
   document.querySelectorAll('.nodeonly').forEach(x => x.classList.toggle('hidden', !up));
   if (up && node.address && toSeen !== s.vault) { toSeen = s.vault; if (!v('to') && !s.spend) { el('to').value = node.address; sized(); } }
   toNote();
@@ -1878,6 +2350,7 @@ async function refresh(force) {
   document.querySelectorAll('.mainonly').forEach(x => x.classList.toggle('hidden', reg));   // regtest funds from its node only
   el('machine').textContent = s.machine ? `This machine: ${s.machine}.` : '';
   el('lowlvl').classList.toggle('hidden', !(st.network === 'main' && st.mode === 'segwit' && Number(st.level) < 80));
+  el('earlier').classList.toggle('hidden', !(st.mode === 'segwit' && (s.lock_kind === 'pins' || s.lock_kind === 'plain')));
   const col = s.table.columns.find(c => c.key === st.hardware), hwn = !col ? 'the chosen hardware' : col.key === 'auto' ? 'this machine' : col.label;
   el('est_short').innerHTML = s.estimate.when
     ? `<b>${s.estimate.seconds < 1 ? 'Under a second' : 'About ' + esc(s.estimate.when)}</b> to sign at ${esc(st.level)} bits on ${esc(hwn)}, on average.`
@@ -1892,7 +2365,7 @@ async function refresh(force) {
   step(2, funded, made && !funded, funded ? 'Funded' : made ? 'Next' : 'After setup');
   step(3, !!mined, funded && !mined, mined ? (mined.height ? `Mined in block ${Number(mined.height).toLocaleString()}` : 'Mined')
     : spent ? 'Built: not mined yet' : funded ? 'Next' : 'After the funding');
-  const nowStep = !made ? 1 : !funded ? 2 : 3;
+  const nowStep = !made ? 1 : !funded && !spent ? 2 : 3;   // a vault with its spend is at the spend, funding file or none
   if (nowStep !== lastNow) {              // a new step opens itself, but the funding's result stays in view: step 2 says what
     if (!(lastNow === 2 && nowStep === 3 && active === 2 && !switched)) active = nowStep;      // happened, and its button goes on
     lastNow = nowStep;
@@ -1906,8 +2379,9 @@ async function refresh(force) {
   el('outpoint').textContent = op ? `Vault funded: ${Number(op[1]).toLocaleString()} sats, in ${op[0]}. ` +
     (up ? 'The payment is mined on the regtest node, so the vault is ready to spend.' : 'Wait for it to be mined before you broadcast the spend.') : '';
   el('outpoint').classList.toggle('hidden', !op);
-  el('sw_first').classList.toggle('hidden', !!s.address); el('sw_manual').classList.toggle('hidden', funded); el('sw_next').classList.toggle('hidden', !funded || spent);
-  el('lg_manual').classList.toggle('hidden', funded || reg);
+  el('sw_first').classList.toggle('hidden', !!s.address || spent); el('sw_manual').classList.toggle('hidden', funded || spent);
+  el('used').classList.toggle('hidden', !spent || funded); el('sw_next').classList.toggle('hidden', !funded || spent);
+  el('lg_manual').classList.toggle('hidden', funded || reg || spent);
   const fv = s.vbytes.funding, sv = s.vbytes.spend, n = x => x.toLocaleString();
   el('lg_two').textContent = !seg && fv ? `After your payment, Legacy PQSB takes two transactions, both sent to a miner: the funding ` +
     `transaction, about ${n(fv)} vB, and the spend, about ${n(sv)} vB. At 2 sat/vB their fees are about ${n(2 * fv)} and ${n(2 * sv)} sats, ` +
@@ -1925,7 +2399,7 @@ async function refresh(force) {
   fundWait(s); el('fund_check_note').classList.toggle('hidden', !(st.network === 'main' && funded && !spent));
   const minedHere = FUNDCHK.vault === s.vault && FUNDCHK.state === 'mined';
   el('deposit').textContent = s.deposit; el('dep_box').classList.toggle('hidden', !s.deposit);
-  el('b_dep').classList.toggle('hidden', !!s.deposit); el('b_dep').disabled = !made;
+  el('b_dep').classList.toggle('hidden', !!s.deposit || spent); el('b_dep').disabled = !made;
   for (const k of ['unsigned', 'funding', 'spend']) { el(k).textContent = s[k]; el(k + '_box').classList.toggle('hidden', !s[k]); }
   el('b_spend').disabled = !funded || spent;
   el('fund_first').classList.toggle('hidden', seg || !funded || spent || (up && s.funding_mined) || minedHere);
@@ -2008,6 +2482,7 @@ def self_test(legacy_level='124', segwit_level='64'):
     """Both modes through the page's own calls, on a throwaway regtest node: SegWit PQSB funded from the lock's address,
     Legacy PQSB from the deposit address; each spend found, checked and mined, and a second spend refused; then this
     machine's rates measured for each mode."""
+    import shutil
     import urllib.error
     global SETTINGS
     if not os.environ.get('BITCOIN_BIN'): sys.exit('--self-test needs BITCOIN_BIN')
@@ -2047,10 +2522,10 @@ def self_test(legacy_level='124', segwit_level='64'):
     check_('a request for another host name is refused', host_refused)
 
     folder = tempfile.mkdtemp(prefix='pqsb-app-', dir=vroot)
-    settings(folder, 'segwit', '80', 'm3-gpu')
+    settings(folder, 'segwit', '80', 'm3')
     _, s = req('/api/state')
-    check_('the estimate: SegWit level 80 on the M3 GPU, from the measured rate', '80' in s['estimate']['text']
-           and abs(s['estimate']['seconds'] - lock_of('segwit', '80').owner_tries() / estimates.P2WSH_M3) < 1, s['estimate']['text'])
+    check_('the estimate: SegWit level 80 on the M3, from the measured rate', '80' in s['estimate']['text']
+           and abs(s['estimate']['seconds'] - lock_of('segwit', '80').owner_tries() / estimates.P2WSH_M3_HYBRID) < 1, s['estimate']['text'])
     check_('the table: every SegWit level and every machine', len(s['table']['rows']) == len(LEVELS['segwit'])
            and len(s['table']['columns']) == 1 + len(estimates.HARDWARE))
     check_('a level of the other mode is refused', settings(folder, 'segwit', '124')[0] == 400)
@@ -2134,9 +2609,21 @@ def self_test(legacy_level='124', segwit_level='64'):
                 code, _ = req('/api/node/mine', {'what': 'funding'})
                 check_('legacy: the funding mined by the node', code == 200)
             req('/api/spend', dict(to=NODE.call('getnewaddress'), fee_rate=2)); s = wait()
+            signed = s['spend']
+            if mode == 'legacy':
+                restored = tempfile.mkdtemp(prefix='legacy-restored-', dir=vroot)
+                for key in ('lock', 'kind'):
+                    shutil.copy2(path(key, folder), path(key, restored))
+                folder = restored
+                code, _ = req('/api/vault', {'name': os.path.basename(restored)})
+                _, s = req('/api/state')
+                check_('Legacy restore recovers the signed spend without FUND.hex or LOCK.spend.hex',
+                       code == 200 and s['settings']['folder'] == restored and not s['files']['funding']
+                       and not s['files']['spend'] and bool(signed) and s['spend'] == signed)
             code, d = req('/api/node/mine', {'what': 'spend'})
-            conf = NODE.call('getrawtransaction', d.get('txid', ''), True, NODE.call('getbestblockhash'))['confirmations'] if code == 200 else 0
-            check_(f'{mode}: the spend sent and mined by the node', code == 200 and conf == 1, d.get('txid'))
+            mined = NODE.call('getrawtransaction', d['txid'], True, NODE.call('getbestblockhash')) if code == 200 else {}
+            check_(f'{mode}: the node mined the original signed bytes', mined.get('confirmations') == 1
+                   and mined.get('hex') == signed, d)
             _, s = req('/api/state'); v = next((x for x in s['vaults'] if x['path'] == folder), None)
             check_(f'{mode}: the vault is spent, with the spend\'s block', bool(v) and v['status'] == 'spent' and bool(s['spend_mined'])
                    and s['spend_mined']['height'] == d.get('height'), s['spend_mined'])

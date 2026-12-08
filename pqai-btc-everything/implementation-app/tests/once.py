@@ -93,6 +93,25 @@ with open(duplicate, 'w') as stream: stream.write(f.serialize().hex())
 r = q('legacy', 'spend', L, '--funding', duplicate, '--to', A1, '--fee', 3000, '--python')
 test('two matching funding outputs are refused before the signing record or spend is written',
      r.returncode != 0 and 'more than once' in r.stderr and not json.load(open(L)).get('spent_by') and not os.path.exists(H))
+test('and the refusal names them, their amounts and --output',
+     'output 0 with 100,000 sats, output 1 with 22,000 sats' in r.stderr and '--output N (the largest is output 0)' in r.stderr, last(r))
+r = q('legacy', 'spend', L, '--funding', duplicate, '--to', A1, '--fee', 3000, '--python', '--output', 2)
+test('--output of an output that does not pay the lock: refused, nothing written',
+     r.returncode != 0 and 'not an output' in r.stderr and not json.load(open(L)).get('spent_by') and not os.path.exists(H), last(r))
+r = q('legacy', 'spend', L, '--funding', F, '--to', A1, '--fee', 3000, '--python', '--output', 1)
+test('nor for a funding of one output, --output of another', r.returncode != 0 and 'not an output' in r.stderr and not os.path.exists(H), last(r))
+d2 = tempfile.mkdtemp(prefix='once-', dir=TMP); L2 = os.path.join(d2, 'LOCK.json'); H2 = os.path.join(d2, 'LOCK.spend.hex'); F2 = os.path.join(d2, 'FUND.hex')
+r = q('legacy', 'new', L2, '--level', '124', '--D', '59', '--network', 'regtest'); assert r.returncode == 0, r.stderr
+f2 = txm.Tx(2, 0); f2.inputs.append(txm.Input('11' * 32, 0)); script2 = legacy_four.from_json(json.load(open(L2))).script
+f2.outputs += [(100_000, script2), (22_000, script2)]; open(F2, 'w').write(f2.serialize().hex() + '\n')
+r = q('legacy', 'spend', L2, '--funding', F2, '--to', A1, '--fee', 3000, '--python', '--output', 1)
+t2 = txm.parse_tx(bytes.fromhex(open(H2).read().strip())) if os.path.exists(H2) else None
+test('with --output 1 that output is spent, and the other is said to stay locked',
+     r.returncode == 0 and t2 and (t2.inputs[0].txid, t2.inputs[0].vout) == (f2.txid(), 1) and t2.outputs[0][0] == 19_000
+     and 'output 0 with 100,000 sats stays locked for good' in r.stderr, last(r))
+r = q('legacy', 'spend', L2, '--funding', F2, '--to', A2, '--fee', 3000, '--python', '--output', 0)
+test('and the other output is then refused: the lock has its spend', r.returncode != 0 and 'already has a spend' in r.stderr
+     and txm.parse_tx(bytes.fromhex(open(H2).read().strip())).txid() == t2.txid(), last(r))
 r = q('legacy', 'spend', L, '--funding', F, '--to', A1, '--fee', -5, '--python'); test('a fee below 0: refused', r.returncode != 0 and not os.path.exists(H), last(r))
 r = q('legacy', 'spend', L, '--funding', F, '--to', A1, '--fee', 3000, '--python'); raw = open(H).read() if os.path.exists(H) else ''
 test('a spend is written and recorded', r.returncode == 0 and json.load(open(L)).get('spent_by') == txm.parse_tx(bytes.fromhex(raw.strip())).txid(), last(r))
@@ -158,9 +177,38 @@ r = q('legacy', 'new', A.path('lock'), '--level', '124', '--D', '59', '--network
 A.write_file('kind', 'legacy 124 regtest'); A.api_deposit({})
 script = legacy_four.from_json(json.load(open(A.path('lock')))).script
 two = txm.Tx(2, 0); two.inputs.append(txm.Input('11' * 32, 0)); two.outputs += [(30_000, script), (70_000, script)]
-try: A.api_funding({'hex': two.serialize().hex()}); got = 'taken'
+try: A.api_funding({'hex': two.serialize().hex()}); got = 'taken', ''
+except A.Confirm as e: got = e.key, str(e)
+test('a funding transaction that pays the lock twice is asked about first: one output is spent, the other given up',
+     got[0] == 'one_output_ok' and 'output 0 with 30,000 sats, output 1 with 70,000 sats' in got[1]
+     and 'output 1, the largest' in got[1] and 'give up the other 30,000 sats' in got[1] and not A.read_text('funding'), got[1][:60])
+A.api_funding({'hex': two.serialize().hex(), 'one_output_ok': f'{two.txid()}:1'})
+test('once agreed it is kept, and the spend takes the largest output', A.read_text('funding') == two.serialize().hex()
+     and A.legacy_lock_out(A.read_text('funding')) == (two.txid(), 1))
+ran.clear(); got = asked({'to': A1, 'fee_rate': 2, 'unmined_ok': True})
+test('and the spend command is given that output', got is None and len(ran) == 1 and ran[0][1][-2:] == ['--outpoint', f'{two.txid()}:1'], str(got or ran[0][1][-4:]))
+os.remove(A.path('funding')); ran.clear()
+legacy_folder = folder; folder = os.path.join(home, 'vault-03'); os.makedirs(folder)                 # the same question for SegWit
+A.STATE.update(folder=folder, mode='segwit', level='64')
+lock3 = p2wsh_pins.PinLock.level(64); addr2 = txm.p2wsh_address('regtest', lock3.script)
+with open(A.path('lock'), 'w') as stream: json.dump(p2wsh_pins.to_json(lock3, 'regtest'), stream)
+A.write_file('kind', 'segwit 64 regtest'); A.write_file('address', addr2)
+twice = txm.Tx(2, 0); twice.inputs.append(txm.Input('33' * 32, 0)); twice.outputs += [(5_000, b'\x51'), (40_000, txm.script_of_address(addr2, 'regtest')), (90_000, txm.script_of_address(addr2, 'regtest'))]
+try: A.api_lock_paid({'hex': twice.serialize().hex()}); got = 'taken', '', None
+except A.Confirm as e: got = e.key, str(e), e.value
+test('SegWit: a payment that pays the address twice is asked about first, nothing kept',
+     got[0] == 'one_output_ok' and 'give up the other 40,000 sats' in got[1] and not A.read_text('funding') and not A.read_text('outpoint'), got[1][:60])
+try: A.api_lock_paid({'hex': twice.serialize().hex(), 'one_output_ok': True}); bare = 'taken'
+except A.Confirm: bare = 'asked again'
+test('a yes that does not name the output is no answer', bare == 'asked again' and not A.read_text('funding'))
+got = A.api_lock_paid({'hex': twice.serialize().hex(), 'one_output_ok': got[2]})
+test('once agreed, the largest output is the vault\'s coin', got == {'outpoint': f'{twice.txid()}:2', 'sats': 90_000}
+     and A.read_text('outpoint') == f'{twice.txid()}:2 90000')
+folder = legacy_folder; A.STATE.update(folder=folder, mode='legacy', level='124')
+dep2 = txm.Tx(2, 0); dep2.inputs.append(txm.Input('44' * 32, 0)); dep2.outputs += [(60_000, txm.script_of_address(A.read_text('deposit'), 'regtest'))] * 2
+try: A.api_deposit_paid({'hex': dep2.serialize().hex(), 'fee_rate': 2, 'one_output_ok': f'{dep2.txid()}:0'}); got = 'run'
 except A.FieldError as e: got = str(e)
-test('a funding transaction that pays the lock twice is refused: the spend takes one output', 'more than once' in got and not A.read_text('funding'), got[:60])
+test('the deposit address paid twice is refused as before: that is an ordinary key, and nothing is given up', 'more than once' in got and not ran, got[:60])
 pay = txm.Tx(2, 0); pay.inputs.append(txm.Input('22' * 32, 0)); pay.outputs.append((50_000_000, txm.script_of_address(A.read_text('deposit'), 'regtest')))
 ran.clear()
 try: A.api_deposit_paid({'hex': pay.serialize().hex(), 'fee_rate': 200}); got = 'run'

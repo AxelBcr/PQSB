@@ -60,3 +60,5 @@ import Introspection.Compose.GammaKey
 import Introspection.Compose.RealEcdsaSegwit
 import Introspection.Compose.RealEcdsaLegacy
 import Introspection.Compose.FavillaAlpha
+import Introspection.Malleable.HashChain
+import Introspection.Malleable.HashChainExample

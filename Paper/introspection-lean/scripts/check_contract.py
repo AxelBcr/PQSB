@@ -26,7 +26,7 @@ SRC = ROOT / "Introspection"
 TEX = ROOT.parent / "introspection-pqsb.tex"
 ALLOW = ROOT / "scripts" / "contract_allow.txt"
 PQSB_LEAN = ROOT.parent.parent / "pqsb-lean"  # the authors' other project, cited as pqsb-lean/...
-BASE = "bf36c86"  # the authors' commit; their files keep their own style
+BASE = "3580b12"  # the authors' main as last merged; their files keep their own style
 
 DECL = re.compile(
     r"^(?:@\[[^\]]*\]\s*)*(?P<priv>private\s+)?(?:(?:protected|noncomputable)\s+)*"
