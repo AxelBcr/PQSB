@@ -17,8 +17,8 @@ import Introspection.Compose.AlphaLegacy
 
     The independence used. The digests of a spend form a table indexed by (separators, deleted
     dummies, hash type). Slot `i` reads only its block: slot 0 the digests of `Scr` and `V`,
-    slot `i ≥ 1` the digest of `Y_i` and those of `V ∖ J_X` for `|X| = t_i`. The blocks are
-    pairwise disjoint exactly when the `t_i` are pairwise distinct (and positive); then (a) the
+    slot `i ≥ 1` the digest of `Y_i` and those of `V ∖ J_X` for `|X| = t_i`. When the `t_i` are
+    positive and pairwise distinct the blocks are pairwise disjoint; then (a) the
     success of slots `0..i-1` and the entries they take do not read block `i`, and block `i`
     succeeds with probability at least `θ_i` whatever entries `T` (with `|T| = G_i`) were taken
     (`legacy_succ_ge`, from `card_and_local_ge`), and (b) the simulator can write each block from

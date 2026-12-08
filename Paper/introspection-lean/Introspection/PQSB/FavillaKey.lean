@@ -85,10 +85,11 @@ import Introspection.PQSB.Numeric
     channels (`pqv_stage`, timing, faults). That the KEY's code is this model (read by hand
     from `pqv.c`). The lock script: `PQSB/FavillaKeyLock.lean` composes this model with the
     opening that an accepting execution of the KEY's lock holds at its first pinned position
-    (`Script.segwit_opening`), in `favilla_key_lock_at_rest`; the pool rule for the other
-    positions is not in Lean. One vault at a time: the bound holds for each vault, given all
-    the others; the union over the vaults of the same words, with the seed term paid once, is
-    `PQSB/FavillaKeyMulti.lean`. One opening is enough: the bounds hold for `t = 1`. -/
+    (`Script.segwit_opening`), in `favilla_key_lock_at_rest`; the pool rule at every position
+    is `Script.segwit_pool`, which that bound does not need. One vault at a time: the bound
+    holds for each vault, given all the others; the union over the vaults of the same words,
+    with the seed term paid once, is `PQSB/FavillaKeyMulti.lean`. One opening is enough: the
+    bounds hold for `t = 1`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey

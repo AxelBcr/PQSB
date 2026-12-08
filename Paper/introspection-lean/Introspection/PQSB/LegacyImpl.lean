@@ -31,8 +31,9 @@ import Introspection.PQSB.LegacyImplCross
     for every layout with `L.Ok`. The model of Script is `ScriptBasic.lean`'s, a superset of
     Core's consensus rules checked by reading Core's source (not proved); the theorem takes the
     signature checks to obey `CoreSig` (BIP 66 and `CPubKey`), where `legacy_opening` takes any.
-    `ScriptBasic.lean` gives the checks only the position `pc` of the opcode, as their script
-    context; `FindAndDelete` and the transaction digests are not modelled here.
+    `ScriptBasic.lean` gives the checks only the position `pc` of the opcode, their signatures
+    and their keys; `FindAndDelete` and the transaction digests enter in flight, in
+    `PQSB.legacyChecks` (`Compose/AlphaLegacyBasic.lean`).
 
     Proof. `legacyRest_eq` puts the lock in closed form; `prefix_run` (slot 0) and `start_inv`
     give the stack at the start of slot 1 (`Legacy.SlotInv`); `slot_run` takes it from slot

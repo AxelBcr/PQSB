@@ -41,11 +41,11 @@ import Introspection.PQSB.FavillaKeyMulti
 
     Departures from `g0/src/pqv.c`, those of `PQSB/FavillaKeyMulti.lean` and
     `PQSB/FavillaKeyLock.lean` (one derivation for all the vaults, the vaults fixed before the
-    game, one opening, the pool rule for the other positions is not in Lean, the co-signature
-    key `pub` is any bytes). In addition: the lock of vault `a` has its own `lims a` and `c a`,
-    as the levels 80 and 88 have different lengths; the vaults share the model otherwise. The
-    KEY of this file returns all the vaults or none; the one that returns each vault on its
-    own is in `PQSB/FavillaKeyMultiPerVault.lean`, which uses
+    game, one opening (the pool rule at every position, `Script.segwit_pool`, is not needed),
+    the co-signature key `pub` is any bytes). In addition: the lock of vault `a` has its own
+    `lims a` and `c a`, as the levels 80 and 88 have different lengths; the vaults share the
+    model otherwise. The KEY of this file returns all the vaults or none; the one that returns
+    each vault on its own is in `PQSB/FavillaKeyMultiPerVault.lean`, which uses
     `favilla_key_multi_lock_made_le` (the bound for all commitments pairwise distinct).
 
     Not modelled, in addition: spends of the vaults. -/

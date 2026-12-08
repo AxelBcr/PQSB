@@ -53,14 +53,14 @@ import Introspection.Malleable.CommitRevealChainRerun
       `2^-256` (`ρ^2 ≤ 2^-294`) and `(Q + 1)·2^-178`, in total at most
       `(Q + 1)·128·2^-159 = (Q + 1)·2^-152`.
 
-    Not modelled. Queries are classical only; a quantum forger is not covered. The
+    Setting. Queries are classical only; quantum forgers are a separate project. The
     hash functions are random oracles, told apart by their tags; SHA1 is broken for
     collisions. The model gives SHA1 and RIPEMD160 only the preimage hardness of a
     random oracle and says nothing about attacks on the real functions. At rest only
     preimages of honestly drawn commitments matter. The
-    fixed `r` of the openings is the constant of `predicate.py` (`rFix`), not
-    recomputed from the curve. `Q` counts the adversary's own queries, not those of
-    the verification of its output, which the bound counts apart (`t·L`).
+    fixed `r` of the openings is the constant of `predicate.py` (`rFix`), `xcoord(G/2)` of
+    the SEC 2 parameters, not recomputed from the curve. `Q` counts the adversary's own
+    queries, not those of the verification of its output, which the bound counts apart (`t·L`).
 
     Selection argument. That an accepting spend contains a valid opening is the
     selection argument of the paper. One opening is enough, since the bound holds for
@@ -70,8 +70,10 @@ import Introspection.Malleable.CommitRevealChainRerun
     clamp keeps the selection among the scalar commitments of vector 0). The bounds against
     the lock scripts are `segwit_lock_at_rest` and `legacy_lock_at_rest`
     (`ScriptAtRest.lean`). The Script model (`ScriptBasic.lean`) was reviewed against
-    Bitcoin Core's source and accepts a superset of what Core accepts; this is not proved.
-    Not in Lean: the pool rule for every position, and the lock without pins (`c = 0`).
+    Bitcoin Core's source and accepts a superset of what Core accepts; this is read from the
+    source, not proved. The pool rule at every position, with or without pins (`c = 0`), is
+    `Script.segwit_pool` (`ScriptPool.lean`, `segwit_lock_at_rest_any` in
+    `LockAtRestPool.lean`).
 
     Cross-kind openings. `legacy_at_rest` is about `Chain.Valid`: every opening is a value
     that walks forward along the chain of its entry to its own commitment. The PQSB-legacy
@@ -89,11 +91,13 @@ import Introspection.Malleable.CommitRevealChainRerun
     point that is the secret of a candidate that the builder refused (`AliasHidT`), below
     `2^-178` (a loose bound: it sums over all `E` entries, though only the scalar entries
     have SHA1 chain points). It is not the game against the lock script, which is
-    `legacy_lock_at_rest`. Not in Lean: the reverse pair (a list opening checked against a
-    scalar commitment; it is not expressible in the current alias interface) and the reach
-    claim (that a scalar check reaches only list commitments, dummies, the floor and scalar
-    commitments: Lemma impl of the paper, for repetitions 1 to 3). The bound against the
-    lock needs neither, since `Script.legacy_opening` reads its opening at repetition 0.
+    `legacy_lock_at_rest`. The reverse pair (a list opening checked against a scalar
+    commitment) is not expressible in the alias interface; it cannot occur in the lock, and
+    a scalar check reaches only list commitments, dummies, the floor and scalar commitments:
+    Lemma impl of the paper for every repetition, `Script.legacy_impl` (`LegacyImpl.lean`,
+    with `legacy_bridge` and `legacy_lock_at_rest_impl` in `LockAtRestImpl.lean`). The bound
+    against the lock needs neither, since `Script.legacy_opening` reads its opening at
+    repetition 0.
 
     The uncapped builders. The real builders have no cap on the redraws (or reruns).
     `AtRestReal.lean` proves the same bounds for them (`legacy_at_rest_real`,

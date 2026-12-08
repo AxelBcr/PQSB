@@ -24,7 +24,9 @@ import Introspection.Compose.SegwitBridge
       the openings), and `ext := segwitExtAll` reads it back. No hypothesis on `ext`, `fill` or
       the payloads of the simulator is left.
 
-    Hypotheses still open: `hα` and `hΓ` (PQSB-segwit), `hα` (the Favilla KEY). -/
+    Hypotheses left here: `hα` and `hΓ` (PQSB-segwit), `hα` (the Favilla KEY). For PQSB-segwit
+    `Compose/AlphaSegwit.lean` discharges both (`segwit_lock_in_flight_ecdsa`); `hα` of the
+    Favilla KEY stays a hypothesis. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.FavKey

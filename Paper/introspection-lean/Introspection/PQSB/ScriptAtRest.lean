@@ -36,9 +36,10 @@ import Introspection.PQSB.AtRest
     whose two links are HASH160.
 
     Not modelled: what `ScriptBasic.lean` leaves out (Core's stack, operation and size limits,
-    the DER rule, all of which only make the real script fail more often); the selection
-    argument for the other positions of PQSB-segwit and the other repetitions of PQSB-legacy,
-    which the one opening does not need. -/
+    the DER rule, all of which only make the real script fail more often). The one opening is
+    all that these bounds need; the selection argument for every position of PQSB-segwit is
+    `Script.segwit_pool` (`ScriptPool.lean`) and for every repetition of PQSB-legacy
+    `Script.legacy_impl` (`LegacyImpl.lean`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal

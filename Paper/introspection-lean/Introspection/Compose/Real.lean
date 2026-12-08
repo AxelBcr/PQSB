@@ -76,8 +76,8 @@ import Introspection.PQSB.LockAtRestImpl
     loop); the list loop of `legacy_four.py` has a budget of draws for the whole list, against
     one loop per list secret here, and the suprema agree (`Chain/RealFuel.lean`); the cell
     shuffles of PQSB-legacy are drawn before all the secrets (`aux`). The signer is that of the
-    paper's Appendix F, as in `Compose/Segwit.lean`: the measured spends use a public nonce
-    schedule and are not covered. -/
+    paper's Appendix F, as in `Compose/Segwit.lean`, which also says where the deployed
+    signers stand. -/
 namespace Introspection.Malleable.Chain.Unbounded
 open OracleComp OracleSpec
 open scoped ENNReal

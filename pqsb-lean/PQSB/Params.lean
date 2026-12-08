@@ -20,8 +20,10 @@ public import Mathlib.Tactic.IntervalCases
 
 set_option exponentiation.threshold 600
 
--- Primality of the secp256k1 group order is a hypothesis of the model, like the other curve
--- facts. It is assumed through `[Fact secpQ.Prime]` and is not proved here.
+-- Primality of the secp256k1 group order is a hypothesis of this library, like the other curve
+-- facts, taken through `[Fact secpQ.Prime]`. `introspection-lean` proves it
+-- (`Introspection/PQSB/Secp256k1Prime.lean`, `secp256k1_order_prime`); this library keeps the
+-- hypothesis because it cannot import `introspection-lean`, which imports it.
 set_option linter.concreteInstances false
 
 namespace PQSB

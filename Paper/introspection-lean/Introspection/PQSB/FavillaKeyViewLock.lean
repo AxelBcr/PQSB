@@ -28,8 +28,8 @@ import Introspection.PQSB.FavillaKeyCmp
 
     Not covered: what `PQSB/FavillaKeyTiming.lean`, `PQSB/FavillaKeyCmp.lean` and
     `PQSB/FavillaKeyLock.lean` do not cover (side channels other than the counters and the
-    comparison of the tries, the pool rule beyond the first pinned position, and the other limits
-    of `PQSB/FavillaKey.lean`). -/
+    comparison of the tries, and the other limits of `PQSB/FavillaKey.lean`). One opening is
+    all that the bound needs; the pool rule at every position is `Script.segwit_pool`. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.Fav Introspection.Malleable.Chain.FavKey

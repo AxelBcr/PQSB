@@ -22,8 +22,8 @@ import Introspection.Compose.Sim
     `Legacy.implExt` reads back, the items that the extraction does not read from `gate`.
 
     Where distinct sizes enter. Slot `i` reads only its block of digests: its pivot and the
-    places `(1, X, 1)` with `|X| = t_i` (slot 0: `(0, ∅, 1)` and `(1, ∅, 1)`). The four blocks are
-    pairwise disjoint exactly when `t_1, t_2, t_3` are pairwise distinct (and positive). The
+    places `(1, X, 1)` with `|X| = t_i` (slot 0: `(0, ∅, 1)` and `(1, ∅, 1)`). When `t_1, t_2,
+    t_3` are positive and pairwise distinct, the four blocks are pairwise disjoint. The
     number of successful values of block `i` is then the same for every outcome of slots `0` to
     `i - 1` (it depends on `T` only through `|T| = G_i`), so the success probability is at least
     `∏ θ_i` (`legTheta`), and the simulator below can write the blocks independently.

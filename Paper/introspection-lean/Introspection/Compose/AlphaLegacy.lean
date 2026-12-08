@@ -16,10 +16,11 @@ import Introspection.Compose.AlphaLegacyKey
     builder keeps a commitment that reads as strict DER), `K · 2^-160` the alias fixed points
     `SHA1(C_e) = C_e`. The signer is not restricted to such keys.
 
-    Still a hypothesis: `hΓ`. Proposition 3 gives `Γ = Γ_0 Γ_1 Γ_2 Γ_3` only for slots with
-    independent challenges, which fails when two of `t_1, t_2, t_3` are equal (the 124-bit
-    layout has `t = (4, 4, 4)`, tex 1137 and 2318); that the slot factors multiply is not in
-    `pqsb-lean` (design note `stage2-alpha`, open decision 1). With the 124-bit lengths
+    Left as a hypothesis here: `hΓ`. Proposition 3 gives `Γ = Γ_0 Γ_1 Γ_2 Γ_3` for slots with
+    independent challenges. `Compose/Gamma.lean` proves it when `t_1, t_2, t_3` are pairwise
+    distinct (`legacy_simulatable_distinct`, `legacy_lock_in_flight_ecdsa_distinct`); for equal
+    sizes (the 124-bit layout has `t = (4, 4, 4)`) it stays a hypothesis, since two slots of
+    equal size share the digest column of `V ∖ J_X`. With the 124-bit lengths
     `(56, 56, 56, 56)`, `α ≤ 2^-123.999` (`legacy_alpha_124`, `AlphaLegacyCount.lean`). -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain

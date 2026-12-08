@@ -57,3 +57,5 @@ import Introspection.Compose.AlphaSegwit
 import Introspection.Compose.AlphaLegacy
 import Introspection.Compose.Gamma
 import Introspection.Compose.GammaKey
+import Introspection.Compose.RealEcdsaSegwit
+import Introspection.Compose.RealEcdsaLegacy

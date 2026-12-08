@@ -5,8 +5,8 @@ import Introspection.Compose.AlphaLegacyCount
 
     `legacy140`: `legacy_four.LEVELS[140]`, lengths `(56, 56, 55, 55)`, subset sizes `(3, 4, 5)`,
     vectors of `(28, 29, 30, 28)` scalars, `K = 230` list entries; `m = (1, C(230, 3), C(227, 4),
-    C(223, 5))`. The exact `Γ` is about `1.1288` (per slot `1 + 2^-96`, `1.0131`, `1.0028`,
-    `1.1111`; the paper's `Γ ≈ 1.13`); `legacy_gamma_140` states `Γ ≤ 13/10`.
+    C(223, 5))`. Computed outside Lean, `Γ` is about `1.1288` (per slot `1 + 2^-96`, `1.0131`,
+    `1.0028`, `1.1111`; the paper's `Γ ≈ 1.13`); `legacy_gamma_140` proves `Γ ≤ 13/10`.
 
     Proof of `legacy_gamma_140`. With `M = 2^256`, `X = M^m - (q - a)^m` and
     `Y = M^m - (M - N a)^m`, the factor of a slot is `N X / Y` (the powers `M^m` cancel) and

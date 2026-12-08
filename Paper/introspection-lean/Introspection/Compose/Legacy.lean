@@ -18,19 +18,23 @@ import Introspection.Compose.Valid
     `Γ·(Qh + Qs + 1)·2^-150 + (Qh + 1)·2^-150 + (Qc·T + T(T-1)/2)/|R| + (Qc + 1)·α + δ`,
     where `δ` is the probability that the builder returns a key without `KeyOk`.
 
-    Hypotheses still to be discharged:
-    * `hbridge : LegacyBridge L EnvOk KeyOk J t ext`: Lemma impl for every repetition (the
-      Lemma impl development: `EnvOk := Script.Impl.CoreSig`, strict DER signatures and Core's
-      key encodings; `KeyOk p := ∀ e, isStrictDer (p e).val = false`; layouts with `L.Ok` and
-      dummies `J` not 20 bytes long; `ext g := implExt (empty :: g)`, `t = 4 + L.tsum`). The
-      reverse pair is excluded under these hypotheses, so the alias stays `legacyAlias`;
+    Hypotheses of this theorem, and where they are discharged:
+    * `hbridge : LegacyBridge L EnvOk KeyOk J t ext`: Lemma impl for every repetition
+      (`legacy_bridge`, `PQSB/LockAtRestImpl.lean`: `EnvOk := Script.Impl.CoreSig`, strict DER
+      signatures and Core's key encodings; `KeyOk p := ∀ e, isStrictDer (p e).val = false`;
+      layouts with `L.Ok` and dummies `J` not 20 bytes long; `ext g := implExt (empty :: g)`,
+      `t = 4 + L.tsum`). The reverse pair is excluded under these hypotheses, so the alias
+      stays `legacyAlias`;
     * `δ`: with the cap, a key whose draws of a secret were all refused keeps its last draw,
       whose commitment may read as strict DER (at most about `2^-175`, `exhausted_le`); the
       real builder (no cap) never returns such a key;
     * `hα : ForgerBound α`: the puzzle half of the four slots (`pqsb-lean`,
-      `legacy_target_124` and the counting of Section `sec:legacy-alpha`);
+      `legacy_target_124` and the counting of Section `sec:legacy-alpha`;
+      `legacy_lock_in_flight_ecdsa`, `Compose/AlphaLegacy.lean`);
     * `hΓ : Simulatable sim Γ`: Proposition sim for slot 0 and the three subset slots, and the
-      product of their factors (`Γ ≈ 5.1` at 124 bits; the product is not in `pqsb-lean`).
+      product of their factors (`legacy_lock_in_flight_ecdsa_distinct`, `Compose/Gamma.lean`,
+      when `t_1, t_2, t_3` are pairwise distinct; for equal sizes, as in the 124-bit layout,
+      it stays a hypothesis).
 
     The signer is that of the paper's Appendix F, as in `Compose/Segwit.lean`. -/
 namespace Introspection.PQSB

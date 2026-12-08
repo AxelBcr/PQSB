@@ -18,7 +18,9 @@ public import PQSB.PinsResources
 
 set_option exponentiation.threshold 600
 
--- Primality of the secp256k1 group order is a hypothesis of the model, as in `Params.lean`.
+-- Primality of the secp256k1 group order is a hypothesis of this library, as in `Params.lean`;
+-- `introspection-lean` proves it (`Introspection/PQSB/Secp256k1Prime.lean`,
+-- `secp256k1_order_prime`), and this library cannot import `introspection-lean`.
 set_option linter.concreteInstances false
 
 namespace PQSB

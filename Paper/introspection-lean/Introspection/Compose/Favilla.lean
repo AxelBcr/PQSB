@@ -35,10 +35,12 @@ import Introspection.Compose.Sim
 
     Not covered. A phone that chooses its request (a compromised phone): the KEY opens any
     selection that passes at the transaction of the request, so the selection is no longer the
-    output of a search at a fresh challenge, and Theorem 2 does not apply. The deployed request
-    carries its nonce in the locktime and the sequence number, which the phone enumerates in a
-    fixed order, and has no `OP_RETURN` output (`standard_spk` refuses it): the signer of this
-    theorem needs a fresh uniform nonce for every round. -/
+    output of a search at a fresh challenge, and Theorem 2 does not apply. The signer is the
+    model of the paper's Appendix F. The deployed signers (the solver, `legacy_four.py`,
+    `pqv.c`) choose `nLockTime` and `nSequence` in a fixed public order, which is outside
+    Theorem 2's Appendix F nonce model, so Remark `rem:predictable` is unproved for them; a
+    signer that puts a fresh 32-byte `OP_RETURN` nonce in each round is an instance of
+    Appendix F. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
   Introspection.Malleable.Chain.FavKey

@@ -19,19 +19,23 @@ import Introspection.Compose.Valid
     probability at most
     `Γ·(Qh + Qs + 1)·2^-152 + (Qh + 1)·2^-152 + (Qc·T + T(T-1)/2)/|R| + (Qc + 1)·α`.
 
-    Hypotheses still to be discharged, each a statement of its own:
+    Hypotheses of this theorem, each a statement of its own, and where they are discharged:
     * `hbridge : SegwitBridge EnvOk E h c ext`: the pool rule for every position, with the
-      tags of the pins (the pool-rule development, `Script.segwit_impl`, with `EnvOk env :=
-      Script.KeyLen env.sigOk`, Core's key rule; `Script.segwit_opening` is its first position);
+      tags of the pins (`segwit_bridge`, from `Script.segwit_impl`, with `EnvOk env :=
+      Script.KeyLen env.sigOk`, Core's key rule; `Compose/SegwitFlight.lean`);
     * `hα : ForgerBound α`: the puzzle half (Lemma relaxed and the counting of the pool rule,
-      proved in `pqsb-lean` on indices, `relaxed_alpha_pinned`, `segwit_forgery_88`);
-    * `hΓ : Simulatable sim Γ`: Proposition sim (`pqsb-lean`, `SimOne.realProb_eq_simProb`,
-      `Γ = 1` for one challenge per nonce), with `Qs` queries of the simulator.
+      proved in `pqsb-lean` on indices, `relaxed_alpha_pinned`, `segwit_forgery_88`;
+      `segwit_lock_in_flight_ecdsa`, `Compose/AlphaSegwit.lean`);
+    * `hΓ : Simulatable sim Γ`: Proposition sim (`pqsb-lean`, `SimOne.realProb_eq_simProb`),
+      with `Qs` queries of the simulator (`Γ = 2^(h+1)`, `Qs = 0` with Core's 256-bit
+      digests: `segwit_simulatable`, `Compose/AlphaSim.lean`).
 
-    The signer. The theorem covers the signer of the paper's Appendix F: a fresh uniform nonce
-    for every round (a 32-byte `OP_RETURN` output, `|R| = 2^256`), at most `T` rounds. It does
-    not cover the measured spends, whose solver tries the locktimes and sequence numbers in a
-    fixed order: their nonces are predictable, and the bound has no instance for them. -/
+    The signer is the model of the paper's Appendix F: a fresh uniform nonce for every round
+    (a 32-byte `OP_RETURN` output, `|R| = 2^256`), at most `T` rounds. The deployed signers
+    (the solver, `legacy_four.py`, `pqv.c`) choose `nLockTime` and `nSequence` in a fixed
+    public order, which is outside Theorem 2's Appendix F nonce model, so Remark
+    `rem:predictable` is unproved for them; a signer that puts a fresh 32-byte `OP_RETURN`
+    nonce in each round is an instance of Appendix F. -/
 namespace Introspection.PQSB
 open OracleComp OracleSpec Introspection.Malleable Introspection.Malleable.Chain
 open scoped ENNReal
