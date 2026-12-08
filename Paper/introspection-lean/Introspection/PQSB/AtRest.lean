@@ -33,11 +33,10 @@ import Introspection.Malleable.CommitRevealChainRerun
     levels of the app are covered:
     PQSB-legacy has 356 entries (levels 92 to 124), 349 or 350 (132; the paper has two
     132-bit rows) and 345 (140), and 237 and 164 in the paper's two smaller 124-bit rows.
-    PQSB-segwit has
-    79 or 88 (builder levels), 90 (old files without pins), 110 (the paper's 91-bit lock), and
-    113 or 82 for the lock with tags. The old no-pin layouts have 121 commitments, more than the
-    hypothesis `E ≤ 110` allows; `segwit_at_rest_wide` covers them, and the 113 of the lock
-    with tags (`tags_lock_at_rest`, `TagsAtRest.lean`).
+    PQSB-segwit has 79, 88 or 99 (levels of the lock with pins), 90 (old files without pins),
+    110 (the paper's 91-bit lock), and 113 or 82 for the lock with tags. The old no-pin layouts
+    have 121 commitments, more than the hypothesis `E ≤ 110` allows; `segwit_at_rest_wide`
+    covers them, and the 113 of the lock with tags (`tags_lock_at_rest`, `TagsAtRest.lean`).
 
     Proof. `Redraw.advantage_redraw_capA_le_paper` at the cap `T = 7` and
     `RerunMul.advantage_rerun_le_mul_paper` at `T = 1`, with the facts of `Layout.lean`,
