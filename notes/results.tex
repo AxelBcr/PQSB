@@ -94,7 +94,7 @@ Favilla KEY & 80, 88 & $(Q+1)2^{-152}$ plus $Q\kappa$ & $2^{-80.093}$, $2^{-88.0
 \end{table}
 
 \begin{itemize}
-\item One hypothesis remains on the whole branch: $\Gamma$ of PQSB-legacy for equal subset sizes, the layouts of 92 to 132 bits (Section~\ref{sec:hyp}).
+\item One simulation bound remains open on the whole branch: $\Gamma$ of PQSB-legacy for equal subset sizes, the layouts of 92 to 132 bits (Section~\ref{sec:hyp}); their in-flight rows are conditional on it. The setting (Section~\ref{sec:rests}) is assumed by every result.
 \item The Favilla KEY never runs its derivation again: its sampler stops after 66 tries per scalar and the KEY refuses a vault it cannot make, so there is no cap to remove. Its bounds are given that it returns the vault (probability at least $1-2^{-82}$); its own note, \texttt{favilla-key.pdf}, gives its results in full.
 \end{itemize}
 
@@ -135,7 +135,7 @@ Favilla KEY & 80, 88 & $(Q+1)2^{-152}$ plus $Q\kappa$ & $2^{-80.093}$, $2^{-88.0
 \node[font=\small\bfseries, anchor=north] at (\xb,-5.85) {PQSB-segwit};
 \node[font=\small\bfseries, anchor=north] at (\xc,-5.85) {Favilla KEY};
 \end{tikzpicture}
-\caption{The three tracks of the branch. Every arrow is a step proved in Lean; R numbers are rows of Appendix~\ref{app:results}. In flight, the authors' Theorem~2 is composed with each lock, with $\alpha$ and $\Gamma$ from \texttt{pqsb-lean}; for the KEY the in-flight theorem takes a 32-byte seed and root (seed term $2^{-255}$ in place of $2^{-511}$). Orange: the node with the one open hypothesis (92 to 132 bits; 140 bits is proved).}
+\caption{The three tracks of the branch. Every arrow is a step proved in Lean; R numbers are rows of Appendix~\ref{app:results}. In flight, the authors' Theorem~2 is composed with each lock, with $\alpha$ and $\Gamma$ from \texttt{pqsb-lean}; for the KEY the in-flight theorem takes a 32-byte seed and root (seed term $2^{-255}$ in place of $2^{-511}$). Orange: the node with the open simulation bound (92 to 132 bits; 140 bits is proved).}
 \label{fig:map}
 \end{figure}
 
@@ -149,7 +149,7 @@ Each track starts from Proposition~1 for hash chains, in the form its builder ne
 %==================================================================================================================
 \section{At rest}
 
-\lead{Every lock is at about 150 bits per query at rest: the bound is $(Q+1)2^{-150}$ or $(Q+1)2^{-152}$.}
+\lead{The three randomly generated locks are at about 150 bits per query at rest: the bound is $(Q+1)2^{-150}$ or $(Q+1)2^{-152}$. The Favilla KEY also has a term $Q\kappa$ for guessing its recovery secret.}
 
 \begin{table}[H]
 \centering
@@ -221,7 +221,7 @@ The signer of the in-flight theorems is the model of the paper's Appendix~F.
 \end{itemize}
 
 %==================================================================================================================
-\section{The remaining hypothesis}\label{sec:hyp}
+\section{The open simulation bound}\label{sec:hyp}
 
 \lead{$\Gamma$ of PQSB-legacy is proved when the subset sizes are pairwise distinct, and not proved otherwise; the layouts of 92 to 132 bits use $(4,4,4)$.}
 
@@ -267,7 +267,7 @@ Bound & a win with distinct secrets and distinct chain outputs: $(Q+1)\,E\,(2/|V
 
 Our statement and the printed Proposition~1 (\paper{416}{line 416}):
 \begin{itemize}
-\item \textbf{Event.} The printed statement assumes pairwise distinct commitments and link outputs. Lean bounds the joint probability $\Pr[\text{win}\wedge D]$, with $D$ that event; it is not $\Pr[\text{win}\mid D]$. For the builders, which draw again or refuse a key with equal commitments, R2 and R3 turn it into a bound on the keys they keep.
+\item \textbf{Event.} The printed statement assumes pairwise distinct secrets, commitments and intermediate link outputs. Lean takes distinct secrets as a hypothesis on their law (\texttt{hinjx}), does not assume distinct link outputs, and bounds the joint probability $\Pr[\text{win}\wedge D]$, where $D$ is the event that the commitments are pairwise distinct; it is not $\Pr[\text{win}\mid D]$. For the builders, which draw again or refuse a key with equal commitments, R2 and R3 turn it into a bound on the keys they keep.
 \item \textbf{Variants.} The printed variants are the openings in $\tau$ and those that follow from them by hashing forward. Lean excuses only openings that follow along the same chain (\lean{Malleable.Chain.Follows}); every other valid opening is a win (\lean{Malleable.wins}). Fewer outcomes are excused, so on this point the statement is stronger than the printed one, not weaker.
 \item \textbf{Model.} Typed oracles and widths, and $E$ counts chains (Table~\ref{tab:chains}): a typed version of Proposition~1, not the printed statement word for word.
 \end{itemize}
@@ -394,7 +394,7 @@ S8 & The Favilla KEY. & \texttt{pqv.c} and \texttt{pqv.h} of favilla-key at \tex
 \addlinespace
 T1 & \href{\lb/scripts/script_bytes.py}{\texttt{scripts/script\_bytes.py}} checks the bytes of Lean's three locks against the Python builders and five mainnet lock scripts, runs an honest stack of each level through Lean's interpreter and two tampered witnesses for each level with tags: 84 cases. & \\
 T2 & \href{\lb/scripts/pqv_conformance.py}{\texttt{scripts/pqv\_conformance.py}} compares \texttt{pqv\_derive} with the Lean model on test vaults. & the note \texttt{favilla-key.pdf} \\
-T3 & \href{https://github.com/AxelBcr/PQSB/blob/f5a08feebde8a0e2035ded35887a071032846881/Paper/introspection-lean/scripts/builder_conformance.py}{\texttt{scripts/builder\_conformance.py}} runs the three builders unedited at every level with seeded random sources, and Lean decides key by key the cells, openings, sampler support, strict-DER and repeat redraws, commitments, tags and refusals; random, fixed and rigged cases (568), 806{,}893 comparisons, all equal. & its log, \texttt{builder\_conformance.log} \\
+T3 & \href{https://github.com/AxelBcr/PQSB/blob/f5a08feebde8a0e2035ded35887a071032846881/Paper/introspection-lean/scripts/builder_conformance.py}{\texttt{scripts/builder\_conformance.py}} runs the three builders unedited at every level with seeded random sources, and Lean decides key by key the cells, openings, sampler support, strict-DER and repeat redraws, commitments, tags and refusals; random, fixed and rigged cases (568), 806{,}893 comparisons, all equal. The run was on the Lean files of 961072b; the script and its log were committed in f5a08fe, which changes no Lean file. & its log, \texttt{builder\_conformance.log} \\
 \addlinespace
 G1 & Classical adversaries. Quantum adversaries are a separate project; the paper's quantum figures are quoted beside the classical ones. & \\
 G2 & SHA256, RIPEMD160, SHA1, HMAC-SHA512 and PBKDF2 as random oracles, except where a row states a PRF assumption (the Favilla KEY's item values). This is the paper's own model for Proposition~1 and Theorem~2. For PBKDF2 and the KEY's root step the PRF property does not apply: it is about a secret uniform key, and they have a low-entropy password and a public key. & \\
