@@ -59,7 +59,7 @@ cells = [
      (P, "$2^{10}$"), (P, "88 bits")],
     [(P, "rerun"), (P, "no cap"), (P, "Lemma\nimpl"), (P, "$2^{-152}$"), (P, "$2^{-(b-0.001)}$"),
      (P, "$2^{9}$ or $2^{10}$"), (P, "10 levels")],
-    [(P, "seed +\nleak"), (N, "no loop"), (P, "pins\nlayout"), (P, "$2^{-152}$\n$+\\,Q\\kappa$"),
+    [(P, "seed +\nleak"), (N, "no rerun"), (P, "pins\nlayout"), (P, "$2^{-152}$\n$+\\,Q\\kappa$"),
      (P, "$2^{-80.093}$\n$2^{-88.093}$"), (P, "$1$"), (P, "80, 88,\nwith stop")],
 ]
 assert len(cells) == ROWS and all(len(r) == len(cols) for r in cells)

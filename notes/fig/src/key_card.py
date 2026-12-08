@@ -34,7 +34,7 @@ def main():
             color="#333333")
 
     cv.marker(0.12, 0.17, "setting", size=5.5)
-    cv.text(0.21, 0.17, "setting: classical forgers, random-oracle model; model of pqv.c 09174b0 "
+    cv.text(0.21, 0.17, "classical forgers, random-oracle model; derivation of pqv.c 09174b0 "
             "checked by conformance", fs=8.0)
     cv.finish("key/card", max_w=6.0)
 
