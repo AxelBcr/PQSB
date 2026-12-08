@@ -277,7 +277,7 @@ On top of our proof the branch adds the builders as they run, the three lock scr
 %==================================================================================================================
 \section{What it rests on}\label{sec:rests}
 
-\lead{Besides Lean, the results rest on facts read from the source, two tests and the setting. Appendix~\ref{app:rests} gives the lines.}
+\lead{Besides Lean, the results rest on facts read from the source, three tests and the setting. Appendix~\ref{app:rests} gives the lines.}
 
 \subsection{Read from the source}
 
@@ -292,6 +292,7 @@ On top of our proof the branch adds the builders as they run, the three lock scr
 \begin{itemize}
 \item \texttt{script\_bytes.py}: the bytes of Lean's three locks against the Python builders and five mainnet lock scripts, 84 cases (T1).
 \item \texttt{pqv\_conformance.py}: \texttt{pqv\_derive} against the Lean model of the KEY (T2).
+\item \texttt{builder\_conformance.py}: the keys of \texttt{legacy\_four.py}, \texttt{p2wsh\_pins.py} and \texttt{p2wsh\_tags.py} against the Lean builders of the at-rest theorems, every level, 568 cases, 806{,}893 comparisons, all equal (T3).
 \end{itemize}
 
 \subsection{The setting}
@@ -393,6 +394,7 @@ S8 & The Favilla KEY. & \texttt{pqv.c} and \texttt{pqv.h} of favilla-key at \tex
 \addlinespace
 T1 & \href{\lb/scripts/script_bytes.py}{\texttt{scripts/script\_bytes.py}} checks the bytes of Lean's three locks against the Python builders and five mainnet lock scripts, runs an honest stack of each level through Lean's interpreter and two tampered witnesses for each level with tags: 84 cases. & \\
 T2 & \href{\lb/scripts/pqv_conformance.py}{\texttt{scripts/pqv\_conformance.py}} compares \texttt{pqv\_derive} with the Lean model on test vaults. & the note \texttt{favilla-key.pdf} \\
+T3 & \href{https://github.com/AxelBcr/PQSB/blob/f5a08feebde8a0e2035ded35887a071032846881/Paper/introspection-lean/scripts/builder_conformance.py}{\texttt{scripts/builder\_conformance.py}} runs the three builders unedited at every level with seeded random sources, and Lean decides key by key the cells, openings, sampler support, strict-DER and repeat redraws, commitments, tags and refusals; random, fixed and rigged cases (568), 806{,}893 comparisons, all equal. & its log, \texttt{builder\_conformance.log} \\
 \addlinespace
 G1 & Classical adversaries. Quantum adversaries are a separate project; the paper's quantum figures are quoted beside the classical ones. & \\
 G2 & SHA256, RIPEMD160, SHA1, HMAC-SHA512 and PBKDF2 as random oracles, except where a row states a PRF assumption (the Favilla KEY's item values). This is the paper's own model for Proposition~1 and Theorem~2. For PBKDF2 and the KEY's root step the PRF property does not apply: it is about a secret uniform key, and they have a low-entropy password and a public key. & \\
