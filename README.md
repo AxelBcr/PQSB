@@ -12,13 +12,15 @@ formalization of its mathematical results. The paper builds two instances of pra
   that level was mined on mainnet in block 978,560.
 * **A tradeoff between signing time and forgery resistance.** Raising Legacy PQSB's forgery target to about 132 bits
   requires about 2^35.2 signing trials: about 9 s expected on one RTX 5090, where three spends on the build before
-  took 8 to 20 s, and about 12 minutes on the M3's GPU. Legacy PQSB comes at seven levels, from 92 to 140 bits, and SegWit PQSB at
-  six, from 64 to 95.
+  took 8 to 20 s, and about 12 minutes on the M3's GPU. SegWit PQSB makes the same trade: at 88 bits it requires
+  about 2^35.5 trials, about 9 s on one RTX 5090 and about 6 minutes on the M3. Legacy PQSB comes at seven levels,
+  from 92 to 140 bits, and SegWit PQSB at ten, from 64 to 95.
 * **SegWit compatibility with mempool propagation.** SegWit PQSB fits the standard P2WSH relay limits, so any node
-  relays its spends. At an 80-bit classical forgery target it requires
-  about 2^31.8 signing trials: about a second on one RTX 5090, where ten regtest spends took 0.09 to 2.21 s, and about
-  72 s on the M3's GPU, where two spends took 75 and 78 s. A spend at 91 bits was mined on mainnet in block 978653, and one at 88 bits was mined on mainnet in block 978,542;
-  One at 80 bits in block 978,456.
+  relays its spends. At an 80-bit classical forgery target it requires about 2^27.5 signing trials: about 0.03 s
+  expected on one RTX 5090, at 5.4 billion tries a second, and about 1.3 s on a MacBook M3 running its GPU and CPU
+  cores together (`--hybrid`, 141 million tries a second), where three regtest spends took 1 to 2 s. Spends of the
+  earlier SegWit locks were mined on mainnet: one at 91 bits in block 978,653, one at 88 bits in block 978,542 and
+  one at 80 bits in block 978,456.
 
 The level tables below give each setting's figures, and [`BENCHMARKS.md`](pqai-btc-everything/BENCHMARKS.md) what was
 measured and what is estimated. Computation costs are separate from Bitcoin transaction fees.
