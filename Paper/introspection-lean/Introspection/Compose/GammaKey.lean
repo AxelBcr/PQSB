@@ -72,39 +72,6 @@ private theorem entry_mem (i : Fin 4) (j : Fin (L.N i)) (h : L.off i + j < L.S) 
 
 end entries
 
-/-! ### The scalars of two entries -/
-
-/-- The honest acceptance set of a scalar `lo + c width + o` of a cell has the size
-    `legA D = 4 (L_{D-28} - L_{D-29})`. -/
-private theorem exact_card {Lw n c o D : ℕ} (hc : c < n) (ho : o < freeWidth Lw n)
-    (hL : _root_.PQSB.Lmax (D - 28) ≤ Lw) :
-    (accExact D ((scalar Lw n c o : ℕ) : ZMod qS)).card = legA D := by
-  have hQ : curveOrder = qS := rfl
-  have h1 := scalar_facts hc ho
-  exact _root_.PQSB.card_accSet_sdiff (by omega) (_root_.PQSB.Lmax_mono (by omega)) _
-    (window_self_disjoint (by omega) (by omega))
-
-/-- The honest acceptance sets of the scalars of two distinct cells of one width are disjoint. -/
-private theorem exact_disjoint {Lw n n' c c' o o' D : ℕ} (hnn : n' = n) (hcc : c ≠ c')
-    (hc : c < n) (hc' : c' < n') (ho : o < freeWidth Lw n) (ho' : o' < freeWidth Lw n')
-    (hL : _root_.PQSB.Lmax (D - 28) ≤ Lw) :
-    Disjoint (accExact D ((scalar Lw n c o : ℕ) : ZMod qS))
-      (accExact D ((scalar Lw n' c' o' : ℕ) : ZMod qS)) := by
-  rw [hnn] at hc' ho' ⊢
-  have hQ : curveOrder = qS := rfl
-  have h1 := scalar_facts hc ho
-  have h2 := scalar_facts hc' ho'
-  have hdis : Disjoint (_root_.PQSB.accSet qS (_root_.PQSB.Lmax (D - 28))
-      ((scalar Lw n c o : ℕ) : ZMod qS))
-      (_root_.PQSB.accSet qS (_root_.PQSB.Lmax (D - 28)) ((scalar Lw n c' o' : ℕ) : ZMod qS)) := by
-    rcases Nat.lt_or_gt_of_ne hcc with hlt | hlt
-    · have := scalar_sep (o' := o') hlt ho
-      exact (accSet_disjoint (by omega) (by omega)).symm
-    · have := scalar_sep (o' := o) hlt ho'
-      exact accSet_disjoint (by omega) (by omega)
-  exact Finset.disjoint_of_subset_left Finset.sdiff_subset
-    (Finset.disjoint_of_subset_right Finset.sdiff_subset hdis)
-
 /-! ### The keys of the builder -/
 
 /-- A key of the builder: its secrets are `legacyF a e (r e)` for one draw `a` of `aux`. -/
@@ -182,14 +149,14 @@ theorem legacySignOk_of_support {A : Type} (L : Script.Legacy) (N Lw : ℕ) (n :
   refine ⟨by rw [hs]; rfl, ?_, fun j' hne => ?_⟩
   · unfold legSets legScalar
     rw [hs, Option.getD_some]
-    exact exact_card (cell a _).2 ho (hL i)
+    exact scalar_accExact_card (cell a _).2 ho (hL i)
   · have h' := entry_lt L i j'
     obtain ⟨o', ho', hs'⟩ := hsc i j' h'
     unfold legSets legScalar
     rw [hs, hs', Option.getD_some, Option.getD_some]
     have hmem := entry_mem L i j h
     have hmem' := entry_mem L i j' h'
-    refine exact_disjoint ((hn i _ hmem').trans (hn i _ hmem).symm) ?_ (cell a _).2
+    refine scalar_accExact_disjoint ((hn i _ hmem').trans (hn i _ hmem).symm) ?_ (cell a _).2
       (cell a _).2 ho ho' (hL i)
     intro hc
     have h2 := Fin.mk.inj (hcell a ha i hmem hmem' hc)

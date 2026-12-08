@@ -126,6 +126,37 @@ theorem window_self_disjoint {L s : ℕ} (hL : L < s) (hq : 2 * s + 2 * L < qS) 
   exact shift_disjoint (-(2 * (s : ℤ))) (by push_cast; ring) (Or.inl (by omega))
     ⟨by omega, by omega⟩
 
+/-- The honest acceptance set of a scalar `lo + c width + o` of a cell has the size
+    `legA D = 4 (L_{D-28} - L_{D-29})`. -/
+theorem scalar_accExact_card {Lw n c o D : ℕ} (hc : c < n) (ho : o < freeWidth Lw n)
+    (hL : _root_.PQSB.Lmax (D - 28) ≤ Lw) :
+    (accExact D ((scalar Lw n c o : ℕ) : ZMod qS)).card = legA D := by
+  have hQ : curveOrder = qS := rfl
+  have h1 := scalar_facts hc ho
+  exact _root_.PQSB.card_accSet_sdiff (by omega) (_root_.PQSB.Lmax_mono (by omega)) _
+    (window_self_disjoint (by omega) (by omega))
+
+/-- The honest acceptance sets of the scalars of two distinct cells of one width are disjoint. -/
+theorem scalar_accExact_disjoint {Lw n n' c c' o o' D : ℕ} (hnn : n' = n) (hcc : c ≠ c')
+    (hc : c < n) (hc' : c' < n') (ho : o < freeWidth Lw n) (ho' : o' < freeWidth Lw n')
+    (hL : _root_.PQSB.Lmax (D - 28) ≤ Lw) :
+    Disjoint (accExact D ((scalar Lw n c o : ℕ) : ZMod qS))
+      (accExact D ((scalar Lw n' c' o' : ℕ) : ZMod qS)) := by
+  rw [hnn] at hc' ho' ⊢
+  have hQ : curveOrder = qS := rfl
+  have h1 := scalar_facts hc ho
+  have h2 := scalar_facts hc' ho'
+  have hdis : Disjoint (_root_.PQSB.accSet qS (_root_.PQSB.Lmax (D - 28))
+      ((scalar Lw n c o : ℕ) : ZMod qS))
+      (_root_.PQSB.accSet qS (_root_.PQSB.Lmax (D - 28)) ((scalar Lw n c' o' : ℕ) : ZMod qS)) := by
+    rcases Nat.lt_or_gt_of_ne hcc with hlt | hlt
+    · have := scalar_sep (o' := o') hlt ho
+      exact (accSet_disjoint (by omega) (by omega)).symm
+    · have := scalar_sep (o' := o) hlt ho'
+      exact accSet_disjoint (by omega) (by omega)
+  exact Finset.disjoint_of_subset_left Finset.sdiff_subset
+    (Finset.disjoint_of_subset_right Finset.sdiff_subset hdis)
+
 /-! ### PQSB-segwit -/
 
 /-- A key of the builder: 20-byte commitments, and secrets `segwitF a e (r e)`. -/
@@ -162,27 +193,11 @@ theorem segwitKeyOk_of_support {E : ℕ} (Lw : ℕ) [NeZero (freeWidth Lw E)]
   have hscal : ∀ e, segwitScalar k.1 e = ((scalar Lw E (a e) (r e) : ℕ) : ZMod qS) := fun e => by
     rw [segwitScalar, hopen e, Option.getD_some]
   refine ⟨hlen, fun e => by rw [hopen e]; rfl, fun ℓ => ⟨fun e => ?_, fun e e' hne => ?_⟩⟩
-  · have h1 := hf e
-    have h2 := hL ℓ
-    rw [hscal e]
-    exact _root_.PQSB.card_accSet_sdiff (by omega) (_root_.PQSB.Lmax_mono (by omega)) _
-      (window_self_disjoint (by omega) (by omega))
-  · have h1 := hf e
-    have h2 := hf e'
-    have h3 := hL ℓ
-    have hdis : Disjoint (_root_.PQSB.accSet qS (_root_.PQSB.Lmax (D ℓ - 28))
-        ((scalar Lw E (a e) (r e) : ℕ) : ZMod qS))
-        (_root_.PQSB.accSet qS (_root_.PQSB.Lmax (D ℓ - 28))
-        ((scalar Lw E (a e') (r e') : ℕ) : ZMod qS)) := by
-      rcases Nat.lt_or_gt_of_ne (fun hc : (a e : ℕ) = a e' => hne (a.injective (Fin.ext hc)))
-        with hlt | hlt
-      · have := scalar_sep (o' := r e') hlt (r e).2
-        exact (accSet_disjoint (by omega) (by omega)).symm
-      · have := scalar_sep (o' := r e) hlt (r e').2
-        exact accSet_disjoint (by omega) (by omega)
-    rw [hscal e, hscal e']
-    exact Finset.disjoint_of_subset_left Finset.sdiff_subset
-      (Finset.disjoint_of_subset_right Finset.sdiff_subset hdis)
+  · rw [hscal e]
+    exact scalar_accExact_card (a e).2 (r e).2 (hL ℓ)
+  · rw [hscal e, hscal e']
+    exact scalar_accExact_disjoint rfl (fun hc : (a e : ℕ) = a e' => hne (a.injective (Fin.ext hc)))
+      (a e).2 (a e').2 (r e).2 (r e').2 (hL ℓ)
 
 /-! ### PQSB-legacy -/
 
