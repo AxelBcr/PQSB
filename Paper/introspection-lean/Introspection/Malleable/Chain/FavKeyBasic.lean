@@ -48,7 +48,9 @@ import Introspection.Malleable.Chain.DeriveBasic
     * `FavKeySample`: when the decoding is `Symmetric` (a permutation of the tries exchanges any
       two decoded values), an event of the vault that implies `ok` has, under `idealGen vaultOf`,
       at most its probability under `offGen` (`ideal_le`): given that every entry has a value,
-      the values are independent and uniform (`sample_le`).
+      the values are independent and uniform (`sample_le`); the same given a view of the tries
+      that permuting them does not change is in the same file (`sampleView_le`,
+      `idealView_le`), of which these are the cases for the trivial view.
     * `FavKeyFail`: an entry has no value with probability at most the fraction of rejected
       tries to the power `C + 1`, so some entry has none with at most `E` times that
       (`fail_le`); `ok` fails with at most that plus the failure of `okc` (`notOk_le`). -/

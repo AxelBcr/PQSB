@@ -4,7 +4,8 @@ import Introspection.PQSB.FavillaKeyObs
     also learns, for every scalar, how many tries the sampler ran and where the comparison of
     each try with `spread` stopped. This removes the comparison part of the side-channel limit of
     `PQSB/FavillaKey.lean`; the counters alone are `PQSB/FavillaKeyTiming.lean`, whose statements
-    this file extends (the shared machinery is in `PQSB/FavillaKeyView.lean`).
+    this file extends (the shared machinery is in `Chain/FavKeySample.lean` and
+    `PQSB/FavillaKeyView.lean`).
 
     The channel. The acceptance test of the sampler of `pqv_derive` (`g0/src/pqv.c` of
     favilla-key, commit 09174b0, line 235) is `u_cmp(x, spread) < 0`, and `u_cmp` is

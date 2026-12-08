@@ -31,7 +31,8 @@ import Mathlib.Data.Nat.Size
     The numerics that this model shares with the first model of issue #7
     (`Legacy/FavillaFirst/AtRest.lean`) come first: answers as integers (`aval`, `favDerive`,
     `leakOf`), cells and blocks (`freePart`, `favBlock`, `card_image_favBlock_le`, `nIn_le`),
-    the bound for the secrets of uniform scalars in given blocks (`favillaMulti_block_le`, and
+    the bound for the secrets of uniform scalars in given blocks (`blockGen_le` for any cut of
+    the answers and any leak of a block, `favillaMulti_block_le` for the blocks `favBlock`, and
     `favilla_block_le` for `N = E`) and its numbers (`favilla_num`, `favilla_eps_le`,
     `favilla_num_coincide` with `collMulti`, `inv_two_pow_add`). -/
 namespace Introspection.PQSB
@@ -226,6 +227,45 @@ theorem hcoh_favilla {C : ℕ} : ∀ (e : Fin E) (k : ℕ) (b : Bytes) (e' : Fin
       b = b' ∧ dec segwitTag e k = dec segwitTag e' k' :=
   fun e k b e' k' b' h => enc_coh segwitTag e k b e' k' b' (Sum.inl_injective h)
 
+/-- Given the blocks `b` of any cut `blk` of the answers, the game against the secrets of uniform
+    scalars in the blocks, with the leak `lamb` of each block, is at most the bound of
+    `favilla_block_le`, with the guessing probability `epsBlock blk b`. -/
+theorem blockGen_le {E C t : ℕ} {Λb Λ₁ : Type} [DecidableEq Λb] (blk : Answer → Λb)
+    (lamb : Λb → Λ₁)
+    (allowed : (Fin t → Option (Sel E)) → Fin t → Sel E → Bool)
+    (adm : (Fin t → Sel E) → Bool) (ht : 0 < t)
+    (adv : Adversary (FavPoint Mn I E C) Answer ((Fin E → Bytes) × (Fin E → Λ₁)) (Sel E) Bytes t)
+    (Q : ℕ) (hQ : ∀ p, ∀ a ∈ support (adv p), a.Within Q)
+    (b : Fin E → Λb) (hb : ∃ s, blkV blk s = b) :
+    Pr{let w ← experiment (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (blockSecrets blk favDerive b) allowed adm ht) (fun p => adv (p, fun i => lamb (b i)))}[
+      wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+        (blockSecrets blk favDerive b) allowed adm ht) w.1 w.2.1 w.2.2 ∧
+        Function.Injective w.2.1.2] ≤
+      favC0 E Q + favC1 E Q * epsBlock blk b := by
+  have hε := guessBound_blockSecrets blk favDerive_injective b hb
+  have h20 : ∀ x ∈ support (blockSecrets blk favDerive b), ∀ e, (x e).val.length ≠ 20 := by
+    intro x hx e
+    obtain ⟨s, _, rfl⟩ := mem_support_blockSecrets blk hb hx
+    exact length_favDerive (s e)
+  refine (advantage_distinct_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
+    (blockSecrets blk favDerive b) allowed adm ht segwit_hL segwit_hlen hcoh_favilla
+    (2 ^ 96) (hinj_of segwit_shaped) (hfib _ _) (hdisj_of segwit_shaped _ h20)
+    (epsBlock blk b) hε (fun p => adv (p, fun i => lamb (b i))) Q
+    fun p a ha => hQ _ a ha).trans ?_
+  calc _ ≤ (Q : ℝ≥0∞) *
+          ((∑ e : Fin E, (segwitLen e - 1 + 2 ^ 96 * min (segwitLen e) 1) : ℕ) : ℝ≥0∞) /
+            Fintype.card Answer +
+        ((Q + 2 : ℕ) : ℝ≥0∞) * ((2 * 2 ^ 96 : ℕ) : ℝ≥0∞) / Fintype.card Answer +
+        ((Q + 1 : ℕ) : ℝ≥0∞) * ((E : ℝ≥0∞) * epsBlock blk b +
+          ((∑ e : Fin E, (segwitLen e - 1) : ℕ) : ℝ≥0∞) / Fintype.card Answer) +
+        (((E.choose 2 : ℕ) : ℝ≥0∞) * epsBlock blk b +
+          ((∑ e : Fin E, (segwitLen e - 1) : ℕ) : ℝ≥0∞) *
+            ((∑ e : Fin E, segwitLen e : ℕ) : ℝ≥0∞) / Fintype.card Answer) := by
+        gcongr
+        exact CommitReveal.not_injective_le _ _ hε
+    _ = _ := by unfold favC0 favC1; ring
+
 /-- Given the blocks `b`, the game is the game of `advantage_distinct_le` with the secrets of
     uniform scalars in the blocks, for `N` entries in the `E₀` cells (`favilla_block_le` is the
     case `N = E₀`). -/
@@ -243,31 +283,8 @@ theorem favillaMulti_block_le (Lw E₀ C : ℕ)
       wins (Chain.scheme segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
         (blockSecrets (favBlock (E := E₀) Lw) favDerive b) allowed adm ht) w.1 w.2.1 w.2.2 ∧
         Function.Injective w.2.1.2] ≤
-      favC0 N Q + favC1 N Q * epsBlock (favBlock (E := E₀) Lw) b := by
-  have hε := guessBound_blockSecrets (favBlock (E := E₀) Lw) favDerive_injective b hb
-  have h20 : ∀ x ∈ support (blockSecrets (favBlock (E := E₀) Lw) favDerive b), ∀ e,
-      (x e).val.length ≠ 20 := by
-    intro x hx e
-    obtain ⟨s, _, rfl⟩ := mem_support_blockSecrets (favBlock (E := E₀) Lw) hb hx
-    exact length_favDerive (s e)
-  refine (advantage_distinct_le segwitLen (chainPt (enc segwitTag)) (dec segwitTag)
-    (blockSecrets (favBlock (E := E₀) Lw) favDerive b) allowed adm ht segwit_hL segwit_hlen
-    hcoh_favilla
-    (2 ^ 96) (hinj_of segwit_shaped) (hfib _ _) (hdisj_of segwit_shaped _ h20)
-    (epsBlock (favBlock (E := E₀) Lw) b) hε (fun p => adv (p, fun i => (b i).1)) Q
-    fun p a ha => hQ _ a ha).trans ?_
-  calc _ ≤ (Q : ℝ≥0∞) *
-          ((∑ e : Fin N, (segwitLen e - 1 + 2 ^ 96 * min (segwitLen e) 1) : ℕ) : ℝ≥0∞) /
-            Fintype.card Answer +
-        ((Q + 2 : ℕ) : ℝ≥0∞) * ((2 * 2 ^ 96 : ℕ) : ℝ≥0∞) / Fintype.card Answer +
-        ((Q + 1 : ℕ) : ℝ≥0∞) * ((N : ℝ≥0∞) * epsBlock (favBlock (E := E₀) Lw) b +
-          ((∑ e : Fin N, (segwitLen e - 1) : ℕ) : ℝ≥0∞) / Fintype.card Answer) +
-        (((N.choose 2 : ℕ) : ℝ≥0∞) * epsBlock (favBlock (E := E₀) Lw) b +
-          ((∑ e : Fin N, (segwitLen e - 1) : ℕ) : ℝ≥0∞) *
-            ((∑ e : Fin N, segwitLen e : ℕ) : ℝ≥0∞) / Fintype.card Answer) := by
-        gcongr
-        exact CommitReveal.not_injective_le _ _ hε
-    _ = _ := by unfold favC0 favC1; ring
+      favC0 N Q + favC1 N Q * epsBlock (favBlock (E := E₀) Lw) b :=
+  blockGen_le (favBlock (E := E₀) Lw) Prod.fst allowed adm ht adv Q hQ b hb
 
 /-- Given the blocks `b`, the game is the game of `advantage_distinct_le` with the secrets of
     uniform scalars in the blocks. -/

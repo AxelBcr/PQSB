@@ -4,7 +4,8 @@ import Introspection.PQSB.FavillaKeyView
     also learns how many tries the sampler of each scalar ran. This removes the try-count part
     of the side-channel limit of `PQSB/FavillaKey.lean`; `PQSB/FavillaKeyCmp.lean` adds what
     the comparison of every try with `spread` shows. The machinery that both share (views of
-    the tries, the sampler lemmas, the KDF steps) is in `PQSB/FavillaKeyView.lean`.
+    the tries, the sampler lemmas, the KDF steps) is in `Chain/FavKeySample.lean` and
+    `PQSB/FavillaKeyView.lean`.
 
     The channel. The sampler of scalar `j` in `pqv_derive` (`g0/src/pqv.c` of favilla-key, commit
     09174b0, lines 228-237) draws the try `HMAC-SHA512(root, "scal" | index | level | j | ctr)`
