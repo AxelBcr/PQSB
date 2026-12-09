@@ -47,6 +47,18 @@ import Introspection
 #print axioms Introspection.Josh.pair_cost_isLeast
 #print axioms Introspection.Josh.pair_cost_gt
 #print axioms Introspection.Josh.pair_cost_cap
+#check @Introspection.Josh.nonce32_card
+#print axioms Introspection.Josh.nonce32_card
+#print axioms Introspection.Josh.nonce32_card_ennreal
+#print axioms Introspection.Josh.nonce_term_ge_one_of_small_room
+#check @Introspection.Script.Construction.unforgeable_nonce32
+#print axioms Introspection.Script.Construction.unforgeable_nonce32
+#print axioms Introspection.PQSB.tagsAimOk_never
+#check @Introspection.PQSB.tags_lock_in_flight_real_80_nonce32
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_80_nonce32
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_88_nonce32
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_80_nonce32
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_88_nonce32
 
 #print axioms Introspection.Malleable.CommitReveal.advantage_le
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_of_injective
