@@ -26,7 +26,20 @@ def _selftest():
     assert 80 / 2 == 40, "the framework itself runs"
 
 
-# ---- assertions go below (the loop adds them) ----
+# ---- assertions go below (the loop adds them), or in autoresearch/checks_<name>.py ----
+# A checks_<name>.py module uses `check` without importing it: it is injected before the module runs,
+# so parallel workers each own one module and never edit this file.
+def _load_modules():
+    import importlib.util
+    import pathlib
+    for path in sorted(pathlib.Path(__file__).resolve().parent.glob("checks_*.py")):
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        mod = importlib.util.module_from_spec(spec)
+        mod.check = check
+        spec.loader.exec_module(mod)
+
+
+_load_modules()
 
 
 def main():
