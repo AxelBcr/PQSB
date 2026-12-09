@@ -1,0 +1,106 @@
+Run of autoresearch/key113_conformance.py (2026-12-09): pqv_derive of favilla-key V2 (clone at 991c95c, g0/src/pqv.c sha256 49cf2ffb..., pqv.h 81ff394e...)
+against the Lean model vaultSeed64 (PQSB/FavillaKey64.lean) with 113 entries, L = 2^247 - 1, 66 tries, at the four tags levels (0xC0 = 64, 0xC8 = 72, 0xD0 = 80, 0xD8 = 88).
+Command: python autoresearch/key113_conformance.py FAVILLA_KEY_CLONE --seeds 6 --rng 2113 --levels 192 200 208 216   (WSL Ubuntu-24.04, gcc 13.3, Lean run through ar_sync.sh, 78 s)
+Per level: 6 random, 4 fixed, 6 rigged vaults; "same" means all vaults agree between the C code and the Lean model.
+
+random cases from --rng 2113
+
+level 192
+  fixed: seed 00..00, index 0                        ok  code made     Lean made     
+  fixed: seed ff..ff, index 2^32-1                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 0                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 1                   ok  code made     Lean made     
+  rigged: sampler edges, key valid at try 65         ok  code made     Lean made     
+  rigged: scalar 5 accepts none of its 66 tries      ok  code rc -7    Lean refused  
+  rigged: no valid co-signature key in 66 tries      ok  code rc -7    Lean refused  
+  rigged: commitments 3 and 7 equal                  ok  code rc -7    Lean refused  
+  rigged: perm values 0, key 1 at try 0              ok  code made     Lean made     
+  rigged: perm values 2^256 - 1                      ok  code made     Lean made     
+  6 random, 4 fixed, 6 rigged; code made 13, refused 3; 1700 scalars and 3782 messages compared
+  random seeds: 678 scalars, 670 accepted at try 0, 8 later (most 2 tries)
+  made        same
+  ckey ctr    same
+  ctr         same
+  cell        same
+  scalar      same
+  opening     same
+  commitment  same
+  s >> 204    same
+  hmac key    same
+  message     same
+  expected    same
+
+level 200
+  fixed: seed 00..00, index 0                        ok  code made     Lean made     
+  fixed: seed ff..ff, index 2^32-1                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 0                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 1                   ok  code made     Lean made     
+  rigged: sampler edges, key valid at try 65         ok  code made     Lean made     
+  rigged: scalar 5 accepts none of its 66 tries      ok  code rc -7    Lean refused  
+  rigged: no valid co-signature key in 66 tries      ok  code rc -7    Lean refused  
+  rigged: commitments 3 and 7 equal                  ok  code rc -7    Lean refused  
+  rigged: perm values 0, key 1 at try 0              ok  code made     Lean made     
+  rigged: perm values 2^256 - 1                      ok  code made     Lean made     
+  6 random, 4 fixed, 6 rigged; code made 13, refused 3; 1700 scalars and 3784 messages compared
+  random seeds: 678 scalars, 676 accepted at try 0, 2 later (most 2 tries)
+  made        same
+  ckey ctr    same
+  ctr         same
+  cell        same
+  scalar      same
+  opening     same
+  commitment  same
+  s >> 204    same
+  hmac key    same
+  message     same
+  expected    same
+
+level 208
+  fixed: seed 00..00, index 0                        ok  code made     Lean made     
+  fixed: seed ff..ff, index 2^32-1                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 0                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 1                   ok  code made     Lean made     
+  rigged: sampler edges, key valid at try 65         ok  code made     Lean made     
+  rigged: scalar 5 accepts none of its 66 tries      ok  code rc -7    Lean refused  
+  rigged: no valid co-signature key in 66 tries      ok  code rc -7    Lean refused  
+  rigged: commitments 3 and 7 equal                  ok  code rc -7    Lean refused  
+  rigged: perm values 0, key 1 at try 0              ok  code made     Lean made     
+  rigged: perm values 2^256 - 1                      ok  code made     Lean made     
+  6 random, 4 fixed, 6 rigged; code made 13, refused 3; 1700 scalars and 3789 messages compared
+  random seeds: 678 scalars, 672 accepted at try 0, 6 later (most 2 tries)
+  made        same
+  ckey ctr    same
+  ctr         same
+  cell        same
+  scalar      same
+  opening     same
+  commitment  same
+  s >> 204    same
+  hmac key    same
+  message     same
+  expected    same
+
+level 216
+  fixed: seed 00..00, index 0                        ok  code made     Lean made     
+  fixed: seed ff..ff, index 2^32-1                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 0                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 1                   ok  code made     Lean made     
+  rigged: sampler edges, key valid at try 65         ok  code made     Lean made     
+  rigged: scalar 5 accepts none of its 66 tries      ok  code rc -7    Lean refused  
+  rigged: no valid co-signature key in 66 tries      ok  code rc -7    Lean refused  
+  rigged: commitments 3 and 7 equal                  ok  code rc -7    Lean refused  
+  rigged: perm values 0, key 1 at try 0              ok  code made     Lean made     
+  rigged: perm values 2^256 - 1                      ok  code made     Lean made     
+  6 random, 4 fixed, 6 rigged; code made 13, refused 3; 1700 scalars and 3804 messages compared
+  random seeds: 678 scalars, 672 accepted at try 0, 6 later (most 2 tries)
+  made        same
+  ckey ctr    same
+  ctr         same
+  cell        same
+  scalar      same
+  opening     same
+  commitment  same
+  s >> 204    same
+  hmac key    same
+  message     same
+  expected    same

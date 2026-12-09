@@ -20,7 +20,7 @@
         }
       ],
       "proves": "REPLACES the claim, which is false once this branch is merged. Statement proved: for the KEY's scalars derived from the words at 113 commitments (cells cut for 113, L = 2^247 - 1, 66 tries, co-signature key), at rest, a forger that makes at most Q queries to the KEY's oracle, receives the 113 commitments, s >> 204 of every scalar and the values of all other items, and wins when Script.tagsLock (layout L422, lengths tagsD8 56 resp. 55, signature checks obeying Core's key rule) accepts its witness items, wins with probability at most (Q(kappa + 2^-255) + (Q+1) 2^-152)(1 + 2^-125) given that the KEY returns the vault (2^-511 in place of 2^-255 for the 64-byte seed and root of the code). The script check reads pqv.c of V2 (991c95c) and shows pqv_derive is the V1 function with N_ = L->n (113) in place of PQV_N.",
-      "caveat": "At rest only: the in-flight KEY theorems (favilla_key_lock_in_flight_*) are for pins and still have E <= 110, so a KEY-derived tags lock in flight is not covered. Random-oracle model (PBKDF2, both HMAC levels, SHA-256, RIPEMD-160), classical queries, one vault; the code is matched to the model by reading and a text diff, not by running a V2 KEY; the lock side is Script.tags_impl (a model of Core read from source)."
+      "caveat": "At rest only: the in-flight KEY theorems (favilla_key_lock_in_flight_*) are for pins and still have E <= 110, so a KEY-derived tags lock in flight is not covered. Random-oracle model (PBKDF2, both HMAC levels, SHA-256, RIPEMD-160), classical queries, one vault; the code is matched to the model by a text diff of V1 and V2 and by a one-off run of the V2 pqv_derive against the Lean model at 113 entries (autoresearch/key113_conformance.py, log autoresearch/key113_conformance.log: the four tags levels, 16 vaults each with 4 fixed seeds, random seeds and 6 rigged oracles, 1700 scalars and about 3800 hash messages per level, every column same; not a registered check, it needs WSL, gcc and Lean), not by running a V2 KEY on a device; the lock side is Script.tags_impl (a model of Core read from source)."
     },
     "A4.15": {
       "checks": [
@@ -146,7 +146,7 @@
     },
     {
       "id": "K113.5",
-      "text": "pqv_derive of V2 (pqv.c at 991c95c, the lock with tags) is the V1 function (09174b0) with N_ = L->n in place of PQV_N (113 for tags): same sampler, cells, refusals and co-signature key; pqv_coarse is the same function (s >> 204); and before the openings pqv_spend reads a scalar only through pqv_coarse, so the model of the KEY applies to V2 unchanged. V2 has not run on a KEY.",
+      "text": "pqv_derive of V2 (pqv.c at 991c95c, the lock with tags) is the V1 function (09174b0) with N_ = L->n in place of PQV_N (113 for tags): same sampler, cells, refusals and co-signature key; pqv_coarse is the same function (s >> 204); and before the openings pqv_spend reads a scalar only through pqv_coarse, so the model of the KEY applies to V2 unchanged. V2 has not run on a KEY device.",
       "checks": [
         {
           "type": "script",
@@ -166,7 +166,7 @@
         }
       ],
       "proves": "A text diff of pqv_derive (V1 vs V2) with the only changes the layout/n lines and PQV_N -> N_; pqv.h constants (PQV_N_TAGS 113, PQV_N_PINS 79, PQV_P 204); the C routine pqv_coarse ported to Python equals s >> 204 on 2000 random scalars; the pre-reveal part of pqv_spend (V1 and V2) has exactly one read of L->s, through pqv_coarse, and none of L->open, L->key, exact_test, ecdsa_sign.",
-      "caveat": "Reading of the text, not a run of the code, and not a proof that the C is the Lean model (that match is by hand, as in FavillaKey.lean)."
+      "caveat": "The script checks are readings of the text. The run of the C code against the model (autoresearch/key113_conformance.py, log autoresearch/key113_conformance.log) is a one-off test on 64 vaults (random, fixed and rigged), not a registered check and not a proof that the C is the Lean model; it covers pqv_derive, not the lock script bytes, the spend or the interpreter."
     },
     {
       "id": "K113.6",
@@ -238,8 +238,8 @@
     },
     {
       "claim": "H.5",
-      "problem": "'The V2 code is not checked' is weaker than the truth after this work: pqv_derive of V2 is the V1 function with N_ in place of PQV_N (text diff), its dry run reads scalars only through pqv_coarse, and its sampler gives 245 bits, rejection 0.0088, Pr[made] >= 1 - 2^-126 at 113. It has still not run on a KEY, and its lock script is not compared byte for byte here.",
-      "evidence": "autoresearch/checks_key113.py (key113.pqv_derive_same, key113.dry_run_reads_coarse_only, key113.sampler); favilla-key-main g0/src/pqv.c:278-340 against favilla-key g0/src/pqv.c at 09174b0"
+      "problem": "'The V2 code is not checked' is weaker than the truth after this work for pqv_derive: it is the V1 function with N_ in place of PQV_N (text diff), its dry run reads scalars only through pqv_coarse, its sampler gives 245 bits, rejection 0.0088, Pr[made] >= 1 - 2^-126 at 113, and the compiled V2 code agrees with the Lean KEY model vault by vault (64 vaults over the four tags levels: made, counters, cells, scalars, openings, commitments, s >> 204, HMAC keys and messages). It has still not run on a KEY device, and its lock script and spend are not compared with the Lean model here.",
+      "evidence": "autoresearch/key113_conformance.log (run of autoresearch/key113_conformance.py on favilla-key-main at 991c95c); autoresearch/checks_key113.py (key113.pqv_derive_same, key113.dry_run_reads_coarse_only, key113.sampler); favilla-key-main g0/src/pqv.c:278-340 against favilla-key g0/src/pqv.c at 09174b0"
     }
   ]
 }
