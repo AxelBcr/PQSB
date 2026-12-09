@@ -96,13 +96,28 @@
   },
   {
    "id": "H.5",
-   "claim": "'The V2 code is not checked'",
+   "claim": "Revised: for Josh's V2 (lock with tags) the KEY's derivation is checked (pqv_derive is V1's with 113 entries; independent Python derivation; byte-equal lock with the qsb2 builder); its spend was run on test layouts only.",
    "kind": "judgment",
    "evidence": "No tags / 113 / V2 in LEAN PQSB/FavillaKey*.lean or LROOT scripts/pqv_conformance.py (grep; the only hit is PQSB/FavillaKey.lean:81, about pins' tags); DOC:598 ('Nothing of V2 has run on a KEY'), DOC:605",
    "status_ledger": "CITED (true by absence)",
    "status": "CITED",
    "to_machine": "Obsolete once Part 3 target 5 is done",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "keyharness.v2_layout_equal"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.v2_derive_python"
+    },
+    {
+     "type": "script",
+     "id": "key113.pqv_derive_same"
+    }
+   ],
+   "original_claim": "'The V2 code is not checked'",
+   "revised": true
   },
   {
    "id": "A1.1",
@@ -159,13 +174,20 @@
   },
   {
    "id": "A1.4",
-   "claim": "The paper adds 'before the spend confirms' (the draft puts it in quotation marks)",
+   "claim": "Revised: the paper adds that 'the evaluations also have to finish before the spend is confirmed' (verbatim, tex:1342; the draft's 'before the spend confirms' was not verbatim).",
    "kind": "paper",
    "evidence": "PAPER:1342 reads 'For a spend in flight, the evaluations also have to finish before the spend is confirmed.' The quoted words are not verbatim",
    "status_ledger": "WRONG (quotation)",
    "status": "WRONG",
    "to_machine": "Edit the draft: 'before the spend is confirmed', or drop the quotation marks (S)",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "scripts.a1_4_quote"
+    }
+   ],
+   "original_claim": "The paper adds 'before the spend confirms' (the draft puts it in quotation marks)",
+   "revised": true
   },
   {
    "id": "A1.5",
@@ -383,13 +405,24 @@
   },
   {
    "id": "A3.6",
-   "claim": "nLockTime and nSequence fixed",
+   "claim": "Revised: nLockTime and nSequence are fixed by the honest searcher; the KEY itself only checks a range (sequence bit 31 set, locktime in 500000000 + [0, 2^29)), so 'fixed' is the searcher's duty, not a KEY rule.",
    "kind": "code",
    "evidence": "DOC:80 ('the phone's fixed no-lock values (audit V1)'); but PQV:541-542 only requires sequence bit 31 set and locktime in [PQV_LT_START, PQV_LT_START + PQV_LT_COUNT); constants are in pqv.h (not in the snapshot)",
    "status_ledger": "CITED (a duty of the honest searcher; the KEY enforces a range, not a value; constants UNCONFIRMED)",
    "status": "CITED",
    "to_machine": "Read pqv.h; harness: two different in-range values are both accepted (S)",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "keyharness.spend_timelock_range"
+    },
+    {
+     "type": "script",
+     "id": "scripts.a3_6_seq_locktime_range"
+    }
+   ],
+   "original_claim": "nLockTime and nSequence fixed",
+   "revised": true
   },
   {
    "id": "A3.7",
@@ -1427,7 +1460,9 @@
    "status_ledger": "CITED",
    "status": "CITED",
    "to_machine": "n/a",
-   "checks": []
+   "checks": [],
+   "scope": true,
+   "scope_reason": "modelling statement: what Theorem 2's signer is (Appendix F) and that a searched nLockTime/nSequence is outside it (paper Remark 3, tex:449-453, 2316); cited, no computation settles it"
   },
   {
    "id": "W.5",
@@ -1437,7 +1472,9 @@
    "status_ledger": "CITED",
    "status": "CITED",
    "to_machine": "n/a",
-   "checks": []
+   "checks": [],
+   "scope": true,
+   "scope_reason": "modelling statement: what Theorem 2's signer is (Appendix F) and that a searched nLockTime/nSequence is outside it (paper Remark 3, tex:449-453, 2316); cited, no computation settles it"
   },
   {
    "id": "W.6",
