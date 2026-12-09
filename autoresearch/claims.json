@@ -1,0 +1,892 @@
+{
+ "source": "world-cafe/josh-answers/ledger.md (ClaimsLedger, 2026-12-09) for drafts/issue-7/current/issue-7-reply-josh-2.body.md",
+ "statuses": {
+  "MACHINE": "a check run by autoresearch.sh passes (Lean #print axioms with standard axioms only, or a script assertion)",
+  "CITED": "a source says it, not machine-checked",
+  "HAND": "arithmetic by hand",
+  "OPEN": "nothing supports it yet",
+  "WRONG": "contradicted",
+  "SCOPE": "a scope statement or judgement that no check can prove"
+ },
+ "claims": [
+  {
+   "id": "H.1",
+   "claim": "Branch pqsb-proofs is at 0e007b9 and the link in the draft points to that commit",
+   "kind": "code",
+   "evidence": ".git/HEAD = refs/heads/pqsb-proofs; .git/refs/heads/pqsb-proofs = 0e007b90a50ae93861738d143006e2ca63fc77fe (packed-refs still shows 961072b, the loose ref wins); .git/refs/remotes/fork/pqsb-proofs = same (pushed as of the last fetch)",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "git rev-parse pqsb-proofs and git ls-remote fork pqsb-proofs equal the 40 hex digits of the link (S)",
+   "checks": []
+  },
+  {
+   "id": "H.2",
+   "claim": "The four Lean names exist at that commit and are in the axiom audit",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/TagsAtRest.lean:107; PQSB/TagsPool.lean:141; Compose/TagsLevels.lean:156 and :249; LROOT Audit.lean:336-337, 342-343, 378-379, 384-385. Axiom output at 0e007b9 not re-run (the 961072b audit was clean: in-flight-reviewer-brief.md, section 4)",
+   "status_ledger": "CITED (axioms UNCONFIRMED at 0e007b9)",
+   "status": "CITED",
+   "to_machine": "cd Paper/introspection-lean; lake build; lake env lean Audit.lean; assert only propext, Classical.choice, Quot.sound for these names and for Script.Construction.unforgeable, favilla_key_at_rest (S)",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_at_rest_real"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.Script.tags_impl"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_80"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_88"
+    }
+   ]
+  },
+  {
+   "id": "H.3",
+   "claim": "'Nothing below is new Lean work' and 'the paper as they stand'",
+   "kind": "judgment",
+   "evidence": "Only answer 6 contains new reasoning (pair-search cost), by hand, no Lean statement (A6.4, A6.5). Paper lines used exist in PAPER: 449-453, 1326-1327, 1341-1342, 2316",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "If Part 3 target 1 is done, say 'one small new lemma' (S)",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "H.4",
+   "claim": "'Our check of the KEY is of pqv.c at 09174b0 (V1, pins)'",
+   "kind": "code",
+   "evidence": "FK:64 and :70 (title, full SHA 09174b089810f6bce0c1d0eb74b81944f2f82753); LEAN Compose/FavillaAlpha.lean:6; PQSB/FavillaKeyCmp.lean:11; LROOT scripts/pqv_conformance.py:632; RS:287 and :393 (S8). Lock with pins = 79 commitments, 9 positions, 4 pins (FK PDF 3.1). DOC:522-535 names V1 = pins, V2 = tags",
+   "status_ledger": "CITED (model matched to the code by hand, FK:330; derivation conformance-run 8 Dec 2026, FK:340)",
+   "status": "CITED",
+   "to_machine": "Re-run pqv_conformance.py on a clone at 09174b0, and at 29e1a6f or 991c95c with level bytes 0x50 and 0x58 (S, needs WSL)",
+   "checks": []
+  },
+  {
+   "id": "H.5",
+   "claim": "'The V2 code is not checked'",
+   "kind": "judgment",
+   "evidence": "No tags / 113 / V2 in LEAN PQSB/FavillaKey*.lean or LROOT scripts/pqv_conformance.py (grep; the only hit is PQSB/FavillaKey.lean:81, about pins' tags); DOC:598 ('Nothing of V2 has run on a KEY'), DOC:605",
+   "status_ledger": "CITED (true by absence)",
+   "status": "CITED",
+   "to_machine": "Obsolete once Part 3 target 5 is done",
+   "checks": []
+  },
+  {
+   "id": "A1.1",
+   "claim": "Quantum, in flight: 'No proved figure'",
+   "kind": "judgment",
+   "evidence": "LEAN PQSB/AtRest.lean:59 ('Queries are classical only; quantum forgers are a separate project'); LROOT README.md:126; RS section G1; FK:227",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a (scope statement)",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A1.2",
+   "claim": "The paper's Grover rule: about 2^(beta/2) evaluations, one after another",
+   "kind": "paper",
+   "evidence": "PAPER:1342",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": []
+  },
+  {
+   "id": "A1.3",
+   "claim": "The rule gives about 2^40 at level 80 and 2^44 at level 88",
+   "kind": "arith",
+   "evidence": "PAPER:1342 prints 2^44 at beta = 88 (also 2^48 at 96, 2^62 at 124, 2^75 at rest); 2^40 is not printed, it is 80/2. Lean certifies alpha <= 2^-79.999 and 2^-87.999 for tags, 2^-80.093 and 2^-88.093 for pins, so 2^40.0 and 2^44.0 (tags), 2^40.05 and 2^44.05 (pins)",
+   "status_ledger": "HAND",
+   "status": "HAND",
+   "to_machine": "assert 80/2 == 40 and 88/2 == 44 in the Part 3 script (S)",
+   "checks": []
+  },
+  {
+   "id": "A1.4",
+   "claim": "The paper adds 'before the spend confirms' (the draft puts it in quotation marks)",
+   "kind": "paper",
+   "evidence": "PAPER:1342 reads 'For a spend in flight, the evaluations also have to finish before the spend is confirmed.' The quoted words are not verbatim",
+   "status_ledger": "WRONG (quotation)",
+   "status": "WRONG",
+   "to_machine": "Edit the draft: 'before the spend is confirmed', or drop the quotation marks (S)",
+   "checks": []
+  },
+  {
+   "id": "A1.5",
+   "claim": "A hacked phone that holds the openings has no such deadline",
+   "kind": "judgment",
+   "evidence": "DOC:177-182 (4.6: a hacked phone can keep the openings and not broadcast; 'the forger has no deadline'); DOC:89 (step 7: the KEY returns the openings to the phone)",
+   "status_ledger": "CITED (Josh's own doc)",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A2.1",
+   "claim": "The paper's at-rest floor is (Q+1)*E*2^-159",
+   "kind": "paper",
+   "evidence": "PAPER:1327. Lean form: Malleable/HashChain.lean:2344 (advantage_distinct_le: (Q+1)*E*(2*(card V)^-1 + eps)) with 2/2^160 = 2^-159 (Malleable/CommitRevealChain.lean:44-48: F/M = 2^-160); RS:171",
+   "status_ledger": "MACHINE",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.Malleable.HashChain.advantage_distinct_le"
+    }
+   ]
+  },
+  {
+   "id": "A2.2",
+   "claim": "E is below a thousand committed values and the floor is about 150 bits",
+   "kind": "paper",
+   "evidence": "PAPER:1326-1327 ('fewer than a thousand in our constructions'; 'about 150-bit security'); RS:171-172 (150.52 bits at E = 356, 152.18 at E = 113; counts 79 to 356). My recomputation: 159 - log2 E = 149.03 at E = 1000, 150.52 at 356, 152.18 at 113",
+   "status_ledger": "HAND",
+   "status": "HAND",
+   "to_machine": "assert in the Part 3 script (S)",
+   "checks": []
+  },
+  {
+   "id": "A2.3",
+   "claim": "The paper's 2^75 is the square root of that floor",
+   "kind": "arith",
+   "evidence": "PAPER:1327 and :1342 state 2^75 without a derivation; (159 - log2 E)/2 = 74.52 at E = 1000 and 75.18 at E = 400. 'Square root' is the draft's reading of 2^(150/2)",
+   "status_ledger": "HAND (consistent, not stated by the paper)",
+   "status": "HAND",
+   "to_machine": "n/a",
+   "checks": []
+  },
+  {
+   "id": "A2.4",
+   "claim": "With 79 or 113 commitments the same count gives about 2^76",
+   "kind": "arith",
+   "evidence": "(159 - log2 79)/2 = 76.35; (159 - log2 113)/2 = 76.09 (RS:171 prints 152.18 bits for 113). Lean's flat floor 2^-152 = 128*2^-159 gives 76.00 (PQSB/AtRest.lean:50-56). With links counted, E = 2N (PAPER:1093): 75.85 and 75.59, still about 2^76",
+   "status_ledger": "HAND",
+   "status": "HAND",
+   "to_machine": "assert in the Part 3 script (S)",
+   "checks": []
+  },
+  {
+   "id": "A2.5",
+   "claim": "With 12 words the seed is lower: about 2^64 iterations, each a whole PBKDF2",
+   "kind": "arith",
+   "evidence": "DOC:127-128 ('about 2^64 Grover steps (each a whole PBKDF2 and derivation)'); FK:216 (kappa = 2^-128); FK:227 ('my estimate, 2^(128/2)'); Lean models PBKDF2 as one oracle query (PQSB/FavillaKey.lean docstring)",
+   "status_ledger": "CITED + HAND (128/2)",
+   "status": "CITED",
+   "to_machine": "n/a (an estimate, nothing proved; the draft says so)",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A2.6",
+   "claim": "A quantum-ROM version is not planned for now; the branch covers classical forgers only",
+   "kind": "judgment",
+   "evidence": "LEAN PQSB/AtRest.lean:59; LROOT README.md:126; RS section G1; FK:227",
+   "status_ledger": "CITED (the plan is Axel's decision)",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A3.1",
+   "claim": "Yes: a fresh 32-byte OP_RETURN nonce per round is an instance of Appendix F",
+   "kind": "paper",
+   "evidence": "PAPER:2316; PAPER:441 (uniform 256-bit nonce in a zero-value OP_RETURN) and :1223; FK:319; RS:220; LEAN Compose/Favilla.lean:36-39; LROOT README.md:125. Appendix F = PAPER:2154-2166 (letters: A 1351, B 1474, C 1502, D 1911, E 2035, F 2154)",
+   "status_ledger": "CITED (the paper's own claim)",
+   "status": "CITED",
+   "to_machine": "Lean example: instantiate Script.Construction.unforgeable at R := Fin 32 -> Fin 256 (S); an instance for the real phone + KEY signer is L",
+   "checks": []
+  },
+  {
+   "id": "A3.2",
+   "claim": "The searcher (phone, or the computer it hands the search to) must be honest",
+   "kind": "judgment",
+   "evidence": "LEAN Compose/Favilla.lean:36 ('the phone follows the KEY's protocol'); Compose/FavillaAlpha.lean:38-40; DOC:215-270 (4.7, search on another computer)",
+   "status_ledger": "CITED (a hypothesis, not a theorem)",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A3.3",
+   "claim": "One signing request (the never-twice record)",
+   "kind": "lean",
+   "evidence": "LEAN Script/Basic.lean:96-100 (Move.request, one per game), :122-128 (wins); PQV:633-637 (record = SHA-256 of the whole request; a different request returns PQV_E_TWICE), :668 (record written before the openings leave); DOC:160-176",
+   "status_ledger": "CITED (Lean by definition, KEY by reading)",
+   "status": "CITED",
+   "to_machine": "Harness test on pqv.c: a second different request returns PQV_E_TWICE, the same request twice returns the same openings (M)",
+   "checks": []
+  },
+  {
+   "id": "A3.4",
+   "claim": "Each round's 32-byte nonce is drawn uniformly and independently, after the message is fixed",
+   "kind": "lean",
+   "evidence": "LEAN Script/Basic.lean:132-141 (experiment: oracles, key, forger's tree, then rhos <- $ᵗ (Fin T -> R)); PAPER:2158-2159 (Appendix F step 1: failed rounds are never observed); PAPER:441",
+   "status_ledger": "MACHINE (definition of the game)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.Script.Construction.unforgeable"
+    }
+   ]
+  },
+  {
+   "id": "A3.5",
+   "claim": "A counter known in advance does not qualify",
+   "kind": "paper",
+   "evidence": "PAPER:449-453 (Remark 3) and :2316 put nonces chosen by a locktime/sequence search outside the model; LEAN has only the uniform draw (Script/Basic.lean:140)",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a (negative claim, no theorem possible)",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A3.6",
+   "claim": "nLockTime and nSequence fixed",
+   "kind": "code",
+   "evidence": "DOC:80 ('the phone's fixed no-lock values (audit V1)'); but PQV:541-542 only requires sequence bit 31 set and locktime in [PQV_LT_START, PQV_LT_START + PQV_LT_COUNT); constants are in pqv.h (not in the snapshot)",
+   "status_ledger": "CITED (a duty of the honest searcher; the KEY enforces a range, not a value; constants UNCONFIRMED)",
+   "status": "CITED",
+   "to_machine": "Read pqv.h; harness: two different in-range values are both accepted (S)",
+   "checks": []
+  },
+  {
+   "id": "A3.7",
+   "claim": "Rounds are taken in order and the first that passes is returned",
+   "kind": "lean",
+   "evidence": "LEAN Script/Basic.lean:46-52 (rounds), :53-57 (sign); Script/Signer.lean:88-109 (sign_eq_some_iff: sign = some (rho, g) iff some round j has rhos j = rho, its search succeeds, every earlier round fails)",
+   "status_ledger": "MACHINE",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.Script.Construction.sign_eq_some_iff"
+    }
+   ]
+  },
+  {
+   "id": "A3.8",
+   "claim": "The nonce term is (Qc*T + T*(T-1)/2)/2^256",
+   "kind": "lean",
+   "evidence": "LEAN Script/Main.lean:104-112 (unforgeable: Gamma*Adv(B1) + Adv(B2) + ((Qc*T + T*(T-1)/2 : N) : ENNReal) / Fintype.card R + (Qc+1)*alpha; the N-division is exact because T(T-1) is even); same term in Compose/TagsLevels.lean:156-181; PAPER:2342 (cap form), :539 (the paper's expectation form with E[T_rho])",
+   "status_ledger": "MACHINE for the form (card R symbolic)",
+   "status": "MACHINE",
+   "to_machine": "example : Fintype.card (Fin 32 -> Fin 256) = 2^256 and the specialised corollary (S)",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.Script.Construction.unforgeable"
+    }
+   ]
+  },
+  {
+   "id": "A3.9",
+   "claim": "Qc = the forger's challenge queries; T = the most rounds the signer runs",
+   "kind": "lean",
+   "evidence": "LEAN Script/Basic.lean:105-111 (Tree.Within counts chal queries, repetitions included), :53-57 (sign has T rounds), Script/Main.lean:104-110 (hadv); FK:286-288 (Qc = digest queries, T <= 2^64)",
+   "status_ledger": "MACHINE (definitions)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.Script.Construction.unforgeable"
+    }
+   ]
+  },
+  {
+   "id": "A3.10",
+   "claim": "The KEY at 29e1a6f refuses the nonce output: at most two outputs",
+   "kind": "code",
+   "evidence": "PQV:525 (n_out < 1 or > 2 returns PQV_E_OUTPUTS); in no DIFF hunk, so the same at 09174b0",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Harness: 3 outputs return PQV_E_OUTPUTS (M)",
+   "checks": []
+  },
+  {
+   "id": "A3.11",
+   "claim": "...standard forms only",
+   "kind": "code",
+   "evidence": "PQV:506-512 (standard_spk: P2WPKH 22 bytes, P2WSH/P2TR 34, P2PKH 25, P2SH 23; no 0x6a form), :528 (script length > 34), :530 (refusal); FK:319 (same at 09174b0: lines 357-363 and 381, offset +149)",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Harness: script 6a20 + 32 bytes returns PQV_E_OUTPUTS (M)",
+   "checks": []
+  },
+  {
+   "id": "A3.12",
+   "claim": "...no value 0",
+   "kind": "code",
+   "evidence": "PQV:544 (value == 0 returns PQV_E_OUTPUTS); PAPER:441 says the paper's nonce output has value zero",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Harness (M)",
+   "checks": []
+  },
+  {
+   "id": "A4.1",
+   "claim": "Scope: keys drawn as p2wsh_tags.py draws them (builder run again until the commitments are distinct, L = 2^247 - 1)",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/TagsAtRest.lean:107-134 (segwitChain Lw aux with Unbounded.rerunFuel on Injective); Compose/TagsLevels.lean:3-9; QSB2 p2wsh_tags.py:247-262 (level, generate); LROOT scripts/builder_conformance.log:496-755 (tags: 10 levels, 200 cases, 260 keys, 181,264 comparisons, all equal; run on the Lean files of 961072b; RS section T3 says f5a08fe changed no Lean file)",
+   "status_ledger": "CITED (tested at 961072b; later commits UNCONFIRMED)",
+   "status": "CITED",
+   "to_machine": "Re-run scripts/builder_conformance.py --builders tags at 0e007b9 (S)",
+   "checks": []
+  },
+  {
+   "id": "A4.2",
+   "claim": "113 commitments",
+   "kind": "lean",
+   "evidence": "LEAN Compose/TagsLevels.lean:156 (E = 113); Compose/TagsNum.lean:47 (hm_tags_113: 2^200 <= freeWidth (2^247-1) 113, about 2^244.99); PQSB/TagsBasic.lean:343-345; DOC:549, DOC:522-535; PQV:283 and :297 (cells cut by L->n); the value of PQV_N_TAGS is in pqv.h (UNCONFIRMED)",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Derive a V2 vault with the 29e1a6f code and assert L.n == 113 == p2wsh_tags.LEVELS[80][1] (S)",
+   "checks": []
+  },
+  {
+   "id": "A4.3",
+   "claim": "Schedule AllBlCllllf, joins 422",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/TagsBasic.lean:331-333 (L422: [tag 0, look, look, tag 1, look, tag 2, look, look, look, look, free], joins [4,2,2]), :343-345 (h = 8, c = 3, L422.Ok decided); PQV:194-196 (TAG_SCHED, TAG_M = {3,2,2}, TAG_EV 11), :215 (tag_join: w0 - w1 + w2 for 3 copies, abs(w0 - w1) for 2); QSB2 p2wsh_tags.py:42-53; builder log:596 and :668. 11 events = 7 lookups 'l' + 1 free 'f' = 8 positions, 3 groups",
+   "status_ledger": "CITED (by reading; strings and join semantics agree)",
+   "status": "CITED",
+   "to_machine": "Compare the KEY's script bytes with p2wsh_tags.TagLock bytes at levels 80 and 88 (DOC:583 claims equal) (M)",
+   "checks": []
+  },
+  {
+   "id": "A4.4",
+   "claim": "Lengths 56 (level 80) and 55 (level 88), then 59",
+   "kind": "lean",
+   "evidence": "LEAN Compose/TagsNum.lean:26 (tagsD8 D1 = ![D1,59,...,59]); Compose/TagsLevels.lean:156 (tagsD8 56), :249 (tagsD8 55); PQV:78-92 (first = 56 at level 80, 55 at 88, others 59); QSB2 p2wsh_tags.py:46 and :50",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Same script as A4.3 (S)",
+   "checks": []
+  },
+  {
+   "id": "A4.5",
+   "claim": "Cap 1",
+   "kind": "lean",
+   "evidence": "LEAN: mu = 1 is an argument of tagsConRealA (Compose/TagsLevels.lean:156-181; docstring table :14-18), counted by tagPairCount (Compose/TagsBridge.lean:80-87), alpha = segwitAlpha 1 (Compose/TagsNum.lean:92); PQV:624-626 (left < 1 or left > PQV_CAP_TAGS refused); DOC:552, :572; the value of PQV_CAP_TAGS is UNCONFIRMED. In Lean 'cap' is the arrangement cap mu, not the builder's retry cap N",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Read pqv.h; test that a spend leaving 2 arrangements is refused (S/M)",
+   "checks": []
+  },
+  {
+   "id": "A4.6",
+   "claim": "At rest: PQSB.tags_lock_at_rest_real gives (Q+1)*2^-152",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/TagsAtRest.lean:107-134. Hypotheses: 4 <= E <= 126, hm : 2^200 <= freeWidth Lw E, any aux, any pub, L.Ok, lims.length = L.h, 0 < L.h, L.h + L.c <= E, forger Within Q. Conclusion: lockAdvantageReal ... <= (Q+1) * (2^152)^-1. At E = 113, L422: hm_tags_113, L422_ok (PQSB/TagsBasic.lean:345), 8 + 3 <= 113. It uses neither lengths nor cap",
+   "status_ledger": "MACHINE (generic; the E = 113 instance is not its own theorem)",
+   "status": "MACHINE",
+   "to_machine": "Add tags_lock_at_rest_real_113 := the theorem at E = 113, Lw = 2^247-1, L422 (S)",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_at_rest_real"
+    }
+   ]
+  },
+  {
+   "id": "A4.7",
+   "claim": "The selection argument is in Lean, in a model of Script read from Core's source (Script.tags_impl)",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/TagsPool.lean:141-193 (accepting run: 5h+c+1 witness items, tagRun takes distinct entries, HASH160 and RIPEMD160 openings match, gates pass, signature passes). Hypotheses: KeyLen env.sigOk, 20-byte commitments, L.Ok, lims.length = L.h, 0 < L.h, L.h + L.c <= n, n+5h+c+2 < 256^3. Model vs Core: PQSB/TagsPool.lean:6-37, LROOT README.md:124, RS S1 to S4",
+   "status_ledger": "MACHINE (theorem); CITED (model = Core, read from source)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.Script.tags_impl"
+    }
+   ]
+  },
+  {
+   "id": "A4.8",
+   "claim": "In flight: tags_lock_in_flight_real_80 and _88",
+   "kind": "lean",
+   "evidence": "LEAN Compose/TagsLevels.lean:156-181 and :249-274. Hypotheses: curve data (hr, hc), key, aux, gate, pub, aim with haim, T Qc Qh, adv with hadv. Bound (2^9+1)*((Qh+1)*2^-152) + (Qc*T + T*(T-1)/2)/card R + (Qc+1)*2^(-79999/1000), resp. 87999/1000. Instance arguments E = 113, L422, h = 8, c = 3, mu = 1, tagsD8 56, resp. tagsD8 55. Generic form Compose/TagsFlight.lean:97-128",
+   "status_ledger": "MACHINE",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_80"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_88"
+    }
+   ]
+  },
+  {
+   "id": "A4.9",
+   "claim": "alpha <= 2^-79.999 and 2^-87.999",
+   "kind": "lean",
+   "evidence": "LEAN Compose/TagsNum.lean:92 (tags_alpha_80), :96 (tags_alpha_88), :66 (segwitAlpha_le_of_cert, kernel certificate by decide +kernel). By hand: first term = 1 * (4(2^223-1)/N) * (4(2^247-1)/N)^7 = 2^-31 * 2^-49 = 2^-80, so the 0.001-bit slack is by design (Compose/TagsNum.lean:3-23). Third decimal UNCHECKED-ARITH (the kernel is the authority)",
+   "status_ledger": "MACHINE",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_alpha_80"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_alpha_88"
+    }
+   ]
+  },
+  {
+   "id": "A4.10",
+   "claim": "'for a signer whose tags the rule accepts'",
+   "kind": "lean",
+   "evidence": "Hypothesis haim : TagsAimOk Script.L422 8 aim (Compose/TagsBridge.lean:89-92); aim is a deterministic function of the order (LROOT README.md:125); the KEY enforces acceptance per request (PQV:624, tag_run)",
+   "status_ledger": "MACHINE (hypothesis visible in the statement)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_80"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_88"
+    }
+   ]
+  },
+  {
+   "id": "A4.11",
+   "claim": "solve_tags is such a signer",
+   "kind": "code",
+   "evidence": "RS:392 (S7, read from source: p2wsh_tags.py:161, :300, :204); LROOT README.md:124-125; LEAN Compose/TagsFlight.lean header ('it is not formalized'); Compose/TagsLevels.lean:24-27",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Property test on random orders: run the rule on solve_tags output (S); Lean solveTags + proof of TagsAimOk L422 8 solveTags (L)",
+   "checks": []
+  },
+  {
+   "id": "A4.12",
+   "claim": "The honest work does not enter alpha, only the T of the nonce term",
+   "kind": "lean",
+   "evidence": "alpha = segwitAlpha mu D, a function of (mu, D) only (Compose/AlphaBasic.lean:229-231); in Compose/TagsLevels.lean:156 and :249 T appears only in the nonce term, the (2^(h+1)+1) hash term is independent of T. Nuance: the layout's cap mu (here 1) trades honest tries against alpha by design; tries and 'part kept' are simulated, not proved (QSB2 p2wsh_tags.py:56-61; Compose/TagsLevels.lean:24-27)",
+   "status_ledger": "MACHINE (reading of the statements)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_80"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_in_flight_real_88"
+    }
+   ]
+  },
+  {
+   "id": "A4.13",
+   "claim": "'The script is covered, not only the entries (your 12.4)'",
+   "kind": "judgment",
+   "evidence": "DOC:603 ('entries as indices, not the script, the hashes or the interpreter'); tags_impl above",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A4.14",
+   "claim": "For KEY-derived secrets, nothing is written (for the lock with tags)",
+   "kind": "judgment",
+   "evidence": "No tags / 113 in LEAN PQSB/FavillaKey*.lean or scripts/pqv_conformance.py (grep); DOC:605 ('For 113 it has to be worked again')",
+   "status_ledger": "CITED (true by absence)",
+   "status": "CITED",
+   "to_machine": "Part 3 target 5",
+   "checks": []
+  },
+  {
+   "id": "A4.15",
+   "claim": "The KEY theorems stop at 110 commitments",
+   "kind": "lean",
+   "evidence": "hE : E <= 110 in LEAN PQSB/FavillaKey.lean:366 and :387, PQSB/FavillaKeyLock.lean:169, Legacy/FavillaFirst/AtRest.lean:198 and :282; literal 110 in PQSB/FavillaKeyBasic.lean:311-313, :325-334, :341-343, :361-370; favilla_key_at_rest is for Fin 79 (PQSB/FavillaKey.lean:474). The generic chain and tags theorems go to 126 (PQSB/AtRest.lean:156 and :301; PQSB/TagsAtRest.lean:107). 113 > 110",
+   "status_ledger": "MACHINE (hypotheses visible)",
+   "status": "MACHINE",
+   "to_machine": "Replace 110 by 126 in favilla_sums, favilla_num, favilla_eps_le, favilla_num_coincide, obs_num and the theorems that thread hE, then instantiate at 113 (M)",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_at_rest"
+    }
+   ]
+  },
+  {
+   "id": "A5.1",
+   "claim": "The hash-chain theorems take the hash width as a parameter",
+   "kind": "lean",
+   "evidence": "LEAN Malleable/HashChain.lean:2344 (advantage_distinct_le: (Q+1)*E*(2*(card V)^-1 + eps)), :2436, :2466; Malleable/CommitRevealChain.lean:169 and :193 (F, card Y); LROOT README.md:122; PAPER:2344-2346 (V of size 2^b)",
+   "status_ledger": "MACHINE",
+   "status": "MACHINE",
+   "to_machine": "Lean example at card V = 2^256 (S)",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.Malleable.Chain.advantage_distinct_le"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.Malleable.HashChain.advantage_distinct_le"
+    }
+   ]
+  },
+  {
+   "id": "A5.2",
+   "claim": "The lock theorems are stated for HASH160",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/Layout.lean:26-33 (first20, read), :159-160 (segwitTag: SHA256 then RIPEMD160); PQSB/ScriptBasic.lean:224 (hash160 = ripemd160 of sha256); hp : length 20 (PQSB/TagsPool.lean:141); Malleable/CommitRevealChain.lean:44-48 (F/M = 2^-160)",
+   "status_ledger": "MACHINE (visible in the definitions)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.Script.tags_impl"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_at_rest_real"
+    }
+   ]
+  },
+  {
+   "id": "A5.3",
+   "claim": "...and would need new instances",
+   "kind": "judgment",
+   "evidence": "Malleable/CommitRevealChain.lean:44-60 (hdisj needs no secret of 20 bytes and last links disjoint from the inner SHA256 links); PQSB/TagsPool.lean:25-37 (byte-length steps); whether they carry over to 32 bytes is UNCONFIRMED",
+   "status_ledger": "OPEN",
+   "status": "OPEN",
+   "to_machine": "A tag/instance for 32-byte last links, hdisj, then re-run L.Ok and tags_impl with 32-byte pushes (L)",
+   "checks": []
+  },
+  {
+   "id": "A5.4",
+   "claim": "By the same Grover rule the commitments would move to about 2^124",
+   "kind": "arith",
+   "evidence": "b = 256: floor (Q+1)*E*2^-255; (255 - log2 E)/2 = 124.09 (E = 113), 124.35 (E = 79), 123.59 (E = 226)",
+   "status_ledger": "HAND",
+   "status": "HAND",
+   "to_machine": "assert in the Part 3 script (S)",
+   "checks": []
+  },
+  {
+   "id": "A5.5",
+   "claim": "The bound then rests on the seed (2^64 with 12 words, 2^128 with 24)",
+   "kind": "arith",
+   "evidence": "DOC:127-129; Lean term Q*kappa (PQSB/FavillaKey.lean:366-384); 128/2 = 64, 256/2 = 128",
+   "status_ledger": "CITED + HAND",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": []
+  },
+  {
+   "id": "A5.6",
+   "claim": "...and on the unknown part of each scalar, 'not worked out'",
+   "kind": "judgment",
+   "evidence": "Lean's average guess term for all 79 scalars is <= 2^-190 (FK:193; PQSB/FavillaKeyBasic.lean:339-345 favilla_eps_le); true size about 79*2^-204 = 2^-197.7. If a wider hash removes the 2^-152 term, by the same rule that term alone points to about 2^95 to 2^99 quantum (UNCHECKED-ARITH, my estimate), below 2^124",
+   "status_ledger": "OPEN (disclosed by the draft)",
+   "status": "OPEN",
+   "to_machine": "n/a for the draft; consider adding 'probably lower than 2^124' (S)",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A5.7",
+   "claim": "'Sizes not checked' (Josh: about 2,930 and 4,040 bytes, limit 3,600)",
+   "kind": "arith",
+   "evidence": "DOC:526-527 (2,686 and 1,985 bytes at 20-byte commitments). By hand +12 bytes per commitment: 1,985 + 79*12 = 2,933 and 2,686 + 113*12 = 4,042, if only the pushes change; the 3,600-byte standardness limit is not in the repo (UNCONFIRMED)",
+   "status_ledger": "OPEN (disclosed, not asserted)",
+   "status": "OPEN",
+   "to_machine": "Rebuild with 32-byte pushes via QSB2 script_of and measure (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.1",
+   "claim": "A signer-drawn nonce does not fix the pair search while the searcher still chooses among the answers",
+   "kind": "judgment",
+   "evidence": "No Lean statement. Reason: with N passing answers to choose from, per-try success is multiplied by N whoever drew the nonces (A6.4)",
+   "status_ledger": "OPEN",
+   "status": "OPEN",
+   "to_machine": "Toy simulation of a picking signer, or a Lean 'picking signer' game with a lower bound (M/L)",
+   "checks": []
+  },
+  {
+   "id": "A6.2",
+   "claim": "In Theorem 2 the forger only names the message; a searcher that picks is outside every theorem we have",
+   "kind": "lean",
+   "evidence": "LEAN Script/Basic.lean:96-100 (Move.request m next), :122-128 (wins); Compose/Favilla.lean:36; Compose/FavillaAlpha.lean:38-40 ('a compromised phone ... stay'); grep for dishonest, malicious, searcher in LEAN: only FavillaAlpha.lean:40. Covered: a forger trying Qc candidate transactions against ONE released signature, (Qc+1)*alpha (Script/Main.lean:104; PAPER:2164 step 3)",
+   "status_ledger": "CITED (definition + absence by grep)",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A6.3",
+   "claim": "N passing transactions for the owner cost N/theta tries (1/theta = honest tries)",
+   "kind": "arith",
+   "evidence": "DOC:553-554 (tries 2^27.46 and 2^35.46 tags; 2^31.79 and 2^39.79 pins); QSB2 p2wsh_tags.py:344-349 and p2wsh_pins.py:214-227 (owner_tries). My recomputation from ff and p_exact (QSB2 predicate.py:74-80, :114-116) with kept = 19,644/60,000 = 0.3274 (p2wsh_tags.py:57-61) and 0.952 (p2wsh_pins.py KEPT): log2(1/theta) = 27.460 and 35.460 (tags 80, 88), 31.788 and 39.788 (pins). Inputs are simulated ('Simulated, not proved')",
+   "status_ledger": "HAND (matches Josh's table to 0.01 bit)",
+   "status": "HAND",
+   "to_machine": "assert math.log2(Lock.level(b).owner_tries()) against the table (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.4",
+   "claim": "On the other side Lean's alpha is the success per try, so success is at most N*alpha",
+   "kind": "lean",
+   "evidence": "alpha is ForgerBound for ONE released payload (Script/Basic.lean:152-158), discharged by segwitAlpha (Compose/AlphaBasic.lean:229) and segwit_alpha_80 and _88 for pins; the union bound over N payloads has no Lean statement",
+   "status_ledger": "HAND (OPEN as a Lean statement)",
+   "status": "HAND",
+   "to_machine": "Lemma ForgerBound.union (Part 3 target 1) (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.5",
+   "claim": "The pair search costs about N/theta + 1/(N*alpha), at best 2/sqrt(theta*alpha)",
+   "kind": "arith",
+   "evidence": "AM-GM: the minimum is at N* = sqrt(theta/alpha) and equals 2/sqrt(theta*alpha); verified",
+   "status_ledger": "HAND",
+   "status": "HAND",
+   "to_machine": "Lean pair_cost_ge over positive reals (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.6",
+   "claim": "2^54.7 and 2^62.7 for tags at 80 and 88",
+   "kind": "arith",
+   "evidence": "1 + (27.460 + 79.999)/2 = 54.730; 1 + (35.460 + 87.999)/2 = 62.730 (alpha from Compose/TagsNum.lean:92 and :96)",
+   "status_ledger": "HAND (recomputed)",
+   "status": "HAND",
+   "to_machine": "Part 3 target 1 script (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.7",
+   "claim": "2^56.9 and 2^64.9 for pins at 80 and 88",
+   "kind": "arith",
+   "evidence": "1 + (31.788 + 80.093)/2 = 56.941; 1 + (39.788 + 88.093)/2 = 64.941 (alpha from Compose/FavillaAlpha.lean:83 and Compose/AlphaNum.lean:72; by hand 120*2^-87 = 2^-80.0931)",
+   "status_ledger": "HAND (recomputed)",
+   "status": "HAND",
+   "to_machine": "Same (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.8",
+   "claim": "'Your 2^55 and 2^64 are the right size'",
+   "kind": "judgment",
+   "evidence": "DOC:298 (2^55 at 80, 2^64 at 88, for either lock); the draft's figures differ from them by at most 2.0 bits (tags 54.73 and 62.73, pins 56.94 and 64.94)",
+   "status_ledger": "HAND",
+   "status": "HAND",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A6.9",
+   "claim": "'This is the cost of that search, not a bound'",
+   "kind": "judgment",
+   "evidence": "The formula prices one strategy under the union bound; no theorem lower-bounds all pickers (A6.2)",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A6.10",
+   "claim": "A cap on N helps",
+   "kind": "arith",
+   "evidence": "log2 N* = (b - a)/2 with a = log2(1/theta), b = -log2(alpha): 26.27 (tags, b - a = 52.54), 24.15 (pins, 48.30). For N far below N*, the cost is about 1/(N*alpha), a loss of log2 N bits",
+   "status_ledger": "HAND",
+   "status": "HAND",
+   "to_machine": "assert in the Part 3 script (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.11",
+   "claim": "The KEY-side version (bind the payment first, open only inside a capped set of nonces) is not built; the capped-room loss is not proved",
+   "kind": "judgment",
+   "evidence": "DOC:336-341 ('Not built: it needs a second exchange with the KEY and firmware'); no Lean statement",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A6.12",
+   "claim": "The room as built is enforced by the phone only",
+   "kind": "code",
+   "evidence": "DOC:321-327 (room = nonces k below 6 times the expected tries; checkSearchAnswer in the vault page), DOC:338 ('nothing but the phone enforces the room'), DOC:344 (apps do not enforce it, issue 124); KEY: PQV:541-542 checks only a range; PQV_LT_* and PQV_SEQ_NO_RELATIVE UNCONFIRMED (pqv.h)",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "Read pqv.h; harness: an out-of-room nonce is accepted by the KEY (S)",
+   "checks": []
+  },
+  {
+   "id": "A6.13",
+   "claim": "The loss is about log2 of the passing answers the searcher can choose among, over every payment the owner approves",
+   "kind": "arith",
+   "evidence": "See A6.10. The 'every payment the owner approves' part is Josh's note that the phone can vary the payment to make more rooms (DOC:336-338)",
+   "status_ledger": "HAND (the multiplicity is a judgment)",
+   "status": "HAND",
+   "to_machine": "n/a ('Not proved' in the draft)",
+   "checks": [],
+   "scope": true
+  },
+  {
+   "id": "A6.14",
+   "claim": "'With about 6, 2^80/6, as you found'",
+   "kind": "arith",
+   "evidence": "DOC:322 (room = k below 6 times the expected tries, so the mean number of passes is 6), :328-330 ('about 6 ... 2^80 / 6 ... about 2.6 bits'), :332 (1 - e^-6, about 1 search in 400 ends with none); log2 6 = 2.585; 1/e^6 = 1/403; 'about 6' is a mean (3 to 4 measured at a 4-times room), not a maximum",
+   "status_ledger": "HAND (matches)",
+   "status": "HAND",
+   "to_machine": "n/a",
+   "checks": []
+  },
+  {
+   "id": "W.1",
+   "claim": "'Proved against classical forgers' holds at rest, in the random-oracle model, per vault",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/FavillaKey.lean:474-495 (favilla_key_at_rest <= (Q(kappa + 2^-255) + (Q+1)*2^-152)(1 + 2^-81)); docstring :9-20 (ROM; PBKDF2 and HMAC levels as oracles, 'not a PRF argument') and :81-88 ('One vault at a time'); FK:98-99, :346-347; the 64-byte-seed form favilla_key64_code_at_rest (RS:360); LROOT Audit.lean:96-98",
+   "status_ledger": "MACHINE",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_at_rest"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_code_at_rest"
+    }
+   ]
+  },
+  {
+   "id": "W.2",
+   "claim": "...for the lock with pins as pqv.c at 09174b0 builds it",
+   "kind": "code",
+   "evidence": "FK:330 (read by hand: PQV_N = 79, L = 2^247-1, tries, refusals, order, stop, record); FK:339-340 (script_bytes.py; pqv_conformance.py run on 8 Dec 2026, 21 vaults per level at 80 and 88); RS T2, S8",
+   "status_ledger": "CITED (derivation tested; lock and spend read by hand)",
+   "status": "CITED",
+   "to_machine": "Part 3 targets 3 and 9",
+   "checks": []
+  },
+  {
+   "id": "W.3",
+   "claim": "...given that the KEY returns the vault",
+   "kind": "lean",
+   "evidence": "LEAN PQSB/FavillaKey.lean:464 (favilla_key_made_key: Pr[made] >= 1 - 2^-82), :441 (key_num), :474 (advantageGivenMade); FK:99",
+   "status_ledger": "MACHINE",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_made_key"
+    }
+   ]
+  },
+  {
+   "id": "W.4",
+   "claim": "In flight it needs a signer of Appendix F",
+   "kind": "paper",
+   "evidence": "LEAN Compose/Favilla.lean:36-39; FK:101 and :315; PAPER:2316",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": []
+  },
+  {
+   "id": "W.5",
+   "claim": "...which a search over nLockTime and nSequence is not",
+   "kind": "paper",
+   "evidence": "PAPER:2316 (also :450, first sentence); FK:318; RS:219; LEAN Compose/Favilla.lean:37-39; LROOT README.md:125",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "n/a",
+   "checks": []
+  },
+  {
+   "id": "W.6",
+   "claim": "...a fresh uniform OP_RETURN nonce per round would be",
+   "kind": "paper",
+   "evidence": "Same sources as A3.1",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "As A3.1",
+   "checks": []
+  },
+  {
+   "id": "W.7",
+   "claim": "24 words: about 152 bits at rest instead of 128",
+   "kind": "arith",
+   "evidence": "FK:85-86 and :216-217 (128.00 for 12 words; 151.00, 151.87, 152.00 at Q = 1, 11, >= 2^20 for 24); C:/Users/axelb/Desktop/Project/PQSB/notes/fig/src/key_numbers.py:88-91 asserts these; bound LEAN PQSB/FavillaKey.lean:474",
+   "status_ledger": "MACHINE (script assertions + Lean bound)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": []
+  },
+  {
+   "id": "W.8",
+   "claim": "Josh's section 4.8 quotes our first version",
+   "kind": "lean",
+   "evidence": "DOC:360 (Q (2^-k + 2^-255) + (Q+1) 2^-152 + 2^-147) is favilla_at_rest (LEAN Legacy/FavillaFirst/AtRest.lean:44-47 and :282-290); that file is marked superseded (lines 11-17); the current statement has no 2^-147 term (PQSB/FavillaKey.lean:474-495)",
+   "status_ledger": "MACHINE (textual match of two existing statements)",
+   "status": "MACHINE",
+   "to_machine": "n/a",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_at_rest"
+    }
+   ]
+  },
+  {
+   "id": "W.9",
+   "claim": "The current statements are in 'that note' and 'the results sheet' (PDF links at e79a383)",
+   "kind": "paper",
+   "evidence": ".git/refs/heads/notes and .git/refs/remotes/fork/notes = e79a3830bc8cd83b8b55c3ff8b83abb3b003a009; notes/favilla-key.pdf in the working tree read (Table 1, sections 2.4, 3.3, 3.4 present), results.pdf exists; the PDFs at that commit were not byte-compared",
+   "status_ledger": "CITED",
+   "status": "CITED",
+   "to_machine": "git show e79a383:notes/favilla-key.pdf compared with the working-tree PDF, same for results.pdf (S)",
+   "checks": []
+  }
+ ],
+ "checks_doc": {
+  "lean": "{type: lean, name: <fully qualified>}: passes when #print axioms in JoshAudit.lean lists only propext, Classical.choice, Quot.sound",
+  "script": "{type: script, id: <assertion id>}: passes when josh_checks.py prints PASS <id>",
+  "scope": "scope: true excludes the claim from the denominator (scope statement or judgement no check can prove)"
+ }
+}
