@@ -7,6 +7,8 @@ import Introspection.Script.Queries
 import Introspection.Script.Signer
 import Introspection.Script.Toy
 import Introspection.Josh.Union
+import Introspection.Josh.UnionToy
+import Introspection.Josh.UnionLock
 import Introspection.Josh.PairCost
 import Introspection.Josh.Nonce32
 import Introspection.Josh.HashWidth

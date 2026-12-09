@@ -40,6 +40,23 @@ import Introspection
 #check @Introspection.Script.Construction.ForgerBound.union
 #print axioms Introspection.Script.Construction.ForgerBound.union
 #print axioms Introspection.Script.Construction.ForgerBound.union_tries
+#print axioms Introspection.Script.Construction.ForgerBound.union_picksWin
+#print axioms Introspection.Josh.UnionToy.forgerBound
+#print axioms Introspection.Josh.UnionToy.union_tight
+#print axioms Introspection.Josh.UnionToy.released
+#print axioms Introspection.Josh.UnionToy.union_le
+#check @Introspection.PQSB.tags_forgerBound_real_80
+#print axioms Introspection.PQSB.tags_forgerBound_real
+#print axioms Introspection.PQSB.tags_forgerBound_real_80
+#print axioms Introspection.PQSB.tags_forgerBound_real_88
+#print axioms Introspection.PQSB.segwit_forgerBound_real
+#print axioms Introspection.PQSB.segwit_forgerBound_real_80
+#print axioms Introspection.PQSB.segwit_forgerBound_real_88
+#check @Introspection.PQSB.tags_pick_real_80
+#print axioms Introspection.PQSB.tags_pick_real_80
+#print axioms Introspection.PQSB.tags_pick_real_88
+#print axioms Introspection.PQSB.segwit_pick_real_80
+#print axioms Introspection.PQSB.segwit_pick_real_88
 #check @Introspection.Josh.pair_cost_ge
 #print axioms Introspection.Josh.pair_cost_ge
 #print axioms Introspection.Josh.pair_cost_sub

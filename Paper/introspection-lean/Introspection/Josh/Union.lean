@@ -10,7 +10,8 @@ import Introspection.Script.Prob
     `gs 0, ..., gs (n - 1)`, each of them a payload that the search returns at some challenge,
     wins at `w` when a variant of any one of them passes:
 
-    * `ForgerBound.union`: that probability is at most `n * α`.
+    * `ForgerBound.union`: that probability is at most `n * α`. `Construction.PicksWin` names
+      the event and `ForgerBound.union_picksWin` is the same statement for it.
     * `ForgerBound.union_tries`: for `Q` independent uniform challenges, at most `Q * (n * α)`.
 
     The candidates `gs` are fixed before the challenges are drawn, as the released answers of the
@@ -57,6 +58,23 @@ theorem ForgerBound.union_tries [SampleableType W] {c : Construction X V K P N S
     (fun j => prEvent_uniformTable_cell_le j _ _ fun ws => by
       simpa only [Function.update_self] using hα.union H k gs hgs)
   simpa only [Fintype.card_fin] using h
+
+/-- The event of `ForgerBound.union`: at the challenge `w`, some payload `g` passes the puzzle
+    checks, has a valid base signature, and is a variant of the one released by some candidate
+    `gs i`. -/
+def PicksWin (c : Construction X V K P N S t W G) (H : X → V) (k : K) {n : ℕ} (gs : Fin n → G)
+    (w : W) : Prop :=
+  ∃ i, ∃ g, c.check (c.base.pk k) w g = true ∧
+    c.base.verify H (c.base.pk k) (c.baseOf g).1 (c.baseOf g).2 = true ∧
+    c.baseOf g ∈ c.base.mall H (c.base.pk k) (c.full (gs i))
+
+/-- `ForgerBound.union` for the event `PicksWin`: with the candidates fixed, a uniform challenge
+    makes a searcher that picks among them win with probability at most `n * α`. -/
+theorem ForgerBound.union_picksWin [SampleableType W] {c : Construction X V K P N S t W G}
+    {α : ℝ≥0∞} (hα : c.ForgerBound α) (H : X → V) (k : K) {n : ℕ} (gs : Fin n → G)
+    (hgs : ∀ i, ∃ w, c.search H k w = some (gs i)) :
+    Pr{let w ← $ᵗ W}[c.PicksWin H k gs w] ≤ n * α :=
+  hα.union H k gs hgs
 
 end Construction
 end Introspection.Script
