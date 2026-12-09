@@ -86,6 +86,9 @@ import Introspection
 #print axioms Introspection.PQSB.favilla_eps_le_192
 #print axioms Introspection.PQSB.favilla_eps_79
 #print axioms Introspection.PQSB.offGen_le_192
+#print axioms Introspection.PQSB.offGenMulti_le_of
+#print axioms Introspection.PQSB.leak_term_key79
+#print axioms Introspection.PQSB.offGen_le_key79
 
 #print axioms Introspection.Malleable.CommitReveal.advantage_le
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_of_injective
