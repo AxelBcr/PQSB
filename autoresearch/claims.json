@@ -73,12 +73,24 @@
     {
      "type": "script",
      "id": "scripts.pqv_main_is_29e1a6f"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.conformance_09174b0"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.conformance_991c95c"
     }
    ],
    "machine_notes": {
     "scripts": {
      "proves": "pqv.c (sha256 pinned) and pqv.h at 09174b0 define only the lock with pins: PQV_N 79, PQV_H 9, PQV_K 4, PQV_CUTOFF 120 = (9-4)! (pqv.h line 30, as Lean's docstring cites), no PQV_TAGS, no tag_run; these match the Lean KEY model (favilla_key_* at Fin 79, 9 positions, segwitAlpha 120 in FavillaAlpha.lean) and builder p2wsh_pins.LEVELS[80] (79, 9 positions, 4 pins); main 991c95c adds V2 (113, 8, G = 3, cap 1, level bit 0x80) matching p2wsh_tags.LEVELS; FavillaAlpha.lean:6 and FavillaKeyCmp.lean:11 name 09174b0.",
      "caveat": "It shows which code the Lean KEY model's constants belong to; it cannot show that a conformance run was made at 09174b0 (that is history, not content)."
+    },
+    "keyharness": {
+     "proves": "pqv_conformance.py (--seeds 11 --rng 20261208, levels 80 and 88, 21 vaults each) run on pqv.c of favilla-key at 09174b0 (sha256 7d46365d...) and on favilla-key-main at 991c95c (sha256 49cf2ffb...) prints exactly notes/pqv_conformance.log (no DIFFER, all eleven fields 'same', 1585 scalars compared per level) apart from the exit line.",
+     "caveat": "The check replays a recorded run (autoresearch/keyharness/conformance_*.json, keyed by the sha256 of pqv.c, pqv.h, the script and the six Lean model files) and re-runs it (about a minute each, under the global Lean lock) when any input changes or AR_KEYHARNESS_RERUN=1. At 991c95c the script does not build as committed (PQV_N was renamed PQV_N_PINS in pqv.h): the check replaces the token in memory. The Lean oleans of the WSL build tree were built from sources that differ from the worktree's by line endings only (checked with diff --strip-trailing-cr)."
     }
    }
   },
@@ -295,7 +307,18 @@
    "status_ledger": "CITED (Lean by definition, KEY by reading)",
    "status": "CITED",
    "to_machine": "Harness test on pqv.c: a second different request returns PQV_E_TWICE, the same request twice returns the same openings (M)",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "keyharness.spend_never_twice"
+    }
+   ],
+   "machine_notes": {
+    "keyharness": {
+     "proves": "pqv_spend of pqv.c at 991c95c, run by a C driver on a derived lock with tags (0x80) and one with pins (0x00): after a request is answered with reveal, a different request (another sequence/locktime, or the same transaction with one more satoshi of fee) returns PQV_E_TWICE at reveal and at check-only; the same request again returns byte-identical openings (FVPW, 44 items with tags, 50 with pins); the record is SHA-256 of the whole request; with a cleared record the other request is answered, so the record alone refuses.",
+     "caveat": "The Lean half (one request per game, Script/Basic.lean) is not covered. The record is the caller's variable: that the glue writes it to flash before the openings leave (pqv_glue.inc) is not run. Code at 991c95c, not 29e1a6f."
+    }
+   }
   },
   {
    "id": "A3.4",
@@ -404,12 +427,20 @@
     {
      "type": "script",
      "id": "scripts.pqv_main_is_29e1a6f"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.spend_three_outputs"
     }
    ],
    "machine_notes": {
     "scripts": {
      "proves": "pqv.c:525 (main 991c95c; :376 at 09174b0) is 'if (n_out < 1 || n_out > 2) return PQV_E_OUTPUTS' (line number and text pinned, sha256 of pqv.c pinned); the C condition evaluated for n_out = 3 is true (refused), for 1 and 2 false; pqv.c and pqv.h at main are identical to 29e1a6f (git object ids).",
      "caveat": "Static: the C condition is evaluated in Python, pqv.c is not compiled or run. A payment plus change already use two outputs, so the nonce is the refused third."
+    },
+    "keyharness": {
+     "proves": "On a level-80 lock with tags (0xD0) the KEY returns PQV_E_OUTPUTS for a request with 3 outputs (three standard ones, or two standard plus an OP_RETURN of value 0) and for 0 outputs, while the same request with 1 or 2 outputs passes the output gates (reaches PQV_E_UNDECIDED, the coarse test).",
+     "caveat": "Code at 991c95c; the claim names 29e1a6f (the ledger finds no diff hunk touching parse_req). The refusal is in parse_req, before any digest, so it does not depend on the level."
     }
    }
   },
@@ -429,12 +460,20 @@
     {
      "type": "script",
      "id": "scripts.pqv_main_is_29e1a6f"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.spend_nonstandard_spk"
     }
    ],
    "machine_notes": {
     "scripts": {
      "proves": "standard_spk (pqv.c:506-512 at main; :357-363 at 09174b0) has exactly four accepting forms (n = 22, 23, 25, 34) and no 0x6a byte; the accepting conditions, parsed from the C text and evaluated, accept P2WPKH, P2WSH, P2TR, P2PKH, P2SH and refuse 6a20 + 32 bytes; line :528 refuses length over 34 and :530 returns PQV_E_OUTPUTS for a non-standard form.",
      "caveat": "Static, as A3.10."
+    },
+    "keyharness": {
+     "proves": "The five forms P2WPKH, P2WSH, P2TR, P2PKH, P2SH in the second output pass the gates; the script 6a 20 <32 bytes> is refused with PQV_E_OUTPUTS at value 1 as well as at value 0 (so the standard-form gate, not the value gate, refuses it), refused even with an out-of-range locktime (the form gate fires before the timelock gate); six further non-standard scripts (6a14.., 6a00, version byte 0x52 or 0x01, 35 bytes, empty) are refused.",
+     "caveat": "Code at 991c95c. 'Standard' here means the KEY's standard_spk list, not Bitcoin Core's policy."
     }
    }
   },
@@ -454,12 +493,20 @@
     {
      "type": "script",
      "id": "scripts.pqv_main_is_29e1a6f"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.spend_value_zero"
     }
    ],
    "machine_notes": {
     "scripts": {
      "proves": "pqv.c:544 (main; :394 at 09174b0) returns PQV_E_OUTPUTS when value == 0 (C condition evaluated: refused at 0, not at 1 sat); tex:441 says the paper's nonce output is a zero-value OP_RETURN.",
      "caveat": "Static, as A3.10."
+    },
+    "keyharness": {
+     "proves": "A P2WPKH or P2WSH output of value 0 returns PQV_E_OUTPUTS (alone or beside a payment), the same output at value 1 passes; an OP_RETURN of value 0 returns PQV_E_OUTPUTS (its form refuses it first, see A3.11); with an out-of-range locktime a value-0 output returns PQV_E_TIMELOCK, so the value gate comes after the timelock gate.",
+     "caveat": "Code at 991c95c. The paper's nonce output has value 0 (PAPER:441): with this check the claim 'no value 0' and the 6a20 refusal each independently exclude it."
     }
    }
   },
@@ -481,7 +528,26 @@
    "status_ledger": "CITED",
    "status": "CITED",
    "to_machine": "Derive a V2 vault with the 29e1a6f code and assert L.n == 113 == p2wsh_tags.LEVELS[80][1] (S)",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "keyharness.v2_layout_equal"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.v2_cells"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.v2_derive_python"
+    }
+   ],
+   "machine_notes": {
+    "keyharness": {
+     "proves": "pqv_derive at levels 0xC0, 0xC8, 0xD0, 0xD8 (64, 72, 80, 88 with tags) for 4 seed/number pairs (16 vaults) gives n = 113 commitments, equal to qsb2/p2wsh_tags.LEVELS[bits][1] and phone.py's TNUM; the script built by p2wsh_tags.TagLock from the KEY's own scalars is byte for byte the KEY's; the 113 scalars sit in 113 distinct cells of width (hi - lo + 1) // 113 with offsets below spread (bit length 245, above 2^200); an independent Python derivation (HMAC-SHA512 draws, Fisher-Yates, rejection sampling) gives the same 113 scalars and co-signature key.",
+     "caveat": "Seeds and numbers are 4 fixed pairs, not all. The Lean statement hm_tags_113 is not what is checked here (spread >= 2^200 is re-computed, not read from Lean)."
+    }
+   }
   },
   {
    "id": "A4.3",
@@ -495,12 +561,20 @@
     {
      "type": "script",
      "id": "scripts.a4_3_layout_vs_lean"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.v2_layout_equal"
     }
    ],
    "machine_notes": {
     "scripts": {
      "proves": "Lean L422 (PQSB/TagsBasic.lean, parsed to the string AllBlCllllf with joins 422, h = 8, c = 3), the builder LEVELS at 64/72/80/88 (113 commitments, same schedule and joins) and pqv.c (TAG_SCHED = AllBlCllllf, TAG_M = {3,2,2}, TAG_EV = 11) agree; the builder's event list has 11 events and 8 positions.",
      "caveat": "Compares the layout description, not the script BYTES the KEY builds against TagLock.script (that needs the C harness)."
+    },
+    "keyharness": {
+     "proves": "The KEY's script (schedule AllBlCllllf, joins 4, 2, 2 = TAG_M {3, 2, 2}) is byte for byte p2wsh_tags.TagLock(..., 'AllBlCllllf', '422', 1) and phone.py's tag_script_of at 16 vaults (levels 64, 72, 80, 88), with equal script-code starts (codes) and program = SHA-256(script); the script differs under another schedule (level 79's AlBllCllllf/224) so the comparison is sensitive to the schedule.",
+     "caveat": "Compares the script, not the Lean TagsBasic definition of L422."
     }
    }
   },
@@ -516,11 +590,19 @@
     {
      "type": "script",
      "id": "scripts.a4_4_lengths"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.v2_layout_equal"
     }
    ],
    "machine_notes": {
     "scripts": {
      "proves": "Lean tagsD8 D1 = ![D1, 59, ...] with the level statements tags_alpha_80 / _88 stated at tagsD8 56 / tagsD8 55; builder LEVELS[80/88] lengths (56,59*7) / (55,59*7); pqv_layout (pqv.c:78-92: case 80: first = 56, case 88: first = 55, D[i] = 59 for the rest).",
+     "caveat": ""
+    },
+    "keyharness": {
+     "proves": "pqv_layout (read through pqv_derive's D) gives D = [56, 59 x 7] at 0xD0 and [55, 59 x 7] at 0xD8 (and 58 / 57 at 0xC0 / 0xC8), equal to p2wsh_tags.LEVELS; the OP_SIZE constants in the script bytes are those (script equality with TagLock built from LEVELS limits).",
      "caveat": ""
     }
    }
@@ -537,12 +619,24 @@
     {
      "type": "script",
      "id": "scripts.a4_5_cap"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.spend_cap_one"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.v2_layout_equal"
     }
    ],
    "machine_notes": {
     "scripts": {
      "proves": "pqv.h PQV_CAP_TAGS = 1 = builder LEVELS cap at 80 and 88; Lean's tags_alpha_80/88 are stated for segwitAlpha 1 (mu = 1); pqv.c:626 refuses a spend with left < 1 or left > PQV_CAP_TAGS (a spend leaving 2 arrangements: refused; 1: accepted).",
      "caveat": "Static, as A3.10; not a run of the KEY on a 2-arrangement spend."
+    },
+    "keyharness": {
+     "proves": "PQV_CAP_TAGS = 1 (read from the compiled pqv.h) and p2wsh_tags.LEVELS cap = 1; on one lock with tags, a request whose tags fit (tag_run holds) and that leaves 1 arrangement (phone.tag_arrangements) is accepted (rc 0), and one that leaves 2 arrangements returns PQV_E_PINS.",
+     "caveat": "Test level (0x80, every position 59 bytes) so that the coarse test is passable: the cap rule is level independent in pqv.c (spend line 626), but no level-80 spend was run. One left-2 request."
     }
    }
   },
@@ -1080,7 +1174,22 @@
    "status_ledger": "CITED (derivation tested; lock and spend read by hand)",
    "status": "CITED",
    "to_machine": "Part 3 targets 3 and 9",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "keyharness.conformance_09174b0"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.conformance_991c95c"
+    }
+   ],
+   "machine_notes": {
+    "keyharness": {
+     "proves": "For the lock with pins, pqv_derive at 09174b0 and at 991c95c equals the Lean model (FavillaKey64) vault by vault: counters, cells, scalars, openings, commitments, s >> 204, the HMAC keys and 17-byte messages, on 11 random, 4 fixed and 6 rigged cases per level, levels 80 and 88.",
+     "caveat": "Derivation only; the spend side (picks, pins, arrangements, record) is covered by the spend_* checks for 991c95c, not by the Lean model. The claim names 09174b0; the 991c95c run shows the same derivation on the code Josh publishes."
+    }
+   }
   },
   {
    "id": "W.3",
@@ -1245,6 +1354,52 @@
      "caveat": "The attack argument itself (tex:452) is the paper's, not a Lean theorem; the paper's own text calls the lock 'multi-position pin lock' while h = 8, 113 commitments is the tags layout."
     }
    }
+  },
+  {
+   "id": "Nkeyharness.1",
+   "claim": "The KEY's V2 derivation (levels with tags) matches its description: 113 secrets from HMAC-SHA512 draws, Fisher-Yates cell order, a 245-bit sampler that accepts a try with probability 0.991 (spread = 2^244.99), so 66 tries fail with probability 2^-450 (2^-89 at 79 entries).",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "script",
+     "id": "keyharness.v2_derive_python"
+    },
+    {
+     "type": "script",
+     "id": "keyharness.v2_cells"
+    }
+   ],
+   "machine_notes": {
+    "keyharness": {
+     "proves": "An independent Python derivation reproduces the KEY's 113 scalars and co-signature key at 16 vaults; the cells form a permutation of 0..112.",
+     "caveat": "The acceptance probability and 2^-450 are arithmetic on spread (computed by the worker), not asserted beyond spread.bit_length() == 245."
+    }
+   }
+  },
+  {
+   "id": "Nkeyharness.2",
+   "claim": "The KEY at 991c95c refuses any OP_RETURN output (6a 20 <32 bytes>) at every value, so the paper's OP_RETURN nonce cannot be spent through it as a second output.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "script",
+     "id": "keyharness.spend_nonstandard_spk"
+    }
+   ],
+   "machine_notes": {
+    "keyharness": {
+     "proves": "payment + 6a20.. at value 0 and at value 1, and 6a20.. first or second, each returns PQV_E_OUTPUTS.",
+     "caveat": "Code at 991c95c."
+    }
+   }
   }
  ],
  "checks_doc": {
@@ -1270,6 +1425,30 @@
    "problem": "Wording only: 'nLockTime and nSequence fixed' is a requirement on the honest searcher. The KEY at 29e1a6f/main enforces a range (sequence bit 31 set: 2^31 values; locktime in [500,000,000, 500,000,000 + 2^29)), not a value, so the draft should keep it as a condition on the searcher and not suggest the KEY checks it.",
    "evidence": "favilla-key-main g0/src/pqv.c:542 and pqv.h:92-94; check scripts.a3_6_seq_locktime_range",
    "source": "scripts"
+  },
+  {
+   "claim": "A3.6",
+   "problem": "The reply says nLockTime and nSequence are fixed. The KEY at 991c95c does not fix them: it accepts any sequence with bit 31 set and any locktime in 500000000 .. 500000000 + 2^29 - 1 (2^60 pairs; two different pairs both fully accepted). 'Fixed' is only a duty of the honest searcher, which the sentence already says; do not let it read as a KEY-side rule.",
+   "evidence": "favilla-key-main/g0/src/pqv.c:542 (the range test); autoresearch/checks_keyharness.py keyharness.spend_timelock_range",
+   "source": "keyharness"
+  },
+  {
+   "claim": "H.4",
+   "problem": "scripts/pqv_conformance.py as committed does not build against pqv.c at 991c95c: its C harness uses PQV_N, which pqv.h at 991c95c renamed (PQV_N_PINS 79, PQV_N_TAGS 113, PQV_N_MAX). Anyone re-running the check on the code Josh now publishes gets a compile error until the token is replaced. It runs unchanged at 09174b0.",
+   "evidence": "Paper/introspection-lean/scripts/pqv_conformance.py:125,137,166 versus favilla-key-main/g0/src/pqv.h (no PQV_N); favilla-key/g0/src/pqv.h:26 (PQV_N 79)",
+   "source": "keyharness"
+  },
+  {
+   "claim": "H.4",
+   "problem": "notes/pqv_conformance.log names no commit. The 09174b0 and 991c95c runs print the same text, so the log cannot tell which code it vouches for; the line count and the 'exit 0' line are the only anchors. Add the clone's commit and the sha256 of pqv.c to the log.",
+   "evidence": "notes/pqv_conformance.log:1 (first line is only 'random cases from --rng 20261208')",
+   "source": "keyharness"
+  },
+  {
+   "claim": "A3.10",
+   "problem": "The claim names 29e1a6f but the code run here is 991c95c (the clone at hand); parse_req is unchanged by the ledger's diff reading, not by a run at 29e1a6f.",
+   "evidence": "favilla-key-main/g0/src/pqv.c:525",
+   "source": "keyharness"
   }
  ]
 }
