@@ -1,0 +1,793 @@
+% favilla-split.tex: answers to Josh's comments of 8 and 9 December 2026 on EspressoSystems/PQSB issue 7.
+% Layout: v3 of favilla-key.tex. A line "% STATUS: <who>" marks a passage that still waits for that result.
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,left=2.4cm,right=2.4cm,top=2.3cm,bottom=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage{booktabs,tabularx,array,xltabular}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{tcolorbox}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=8pt]{caption}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{xstring}
+\usepackage{xspace}
+\usepackage[colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\definecolor{rulegray}{gray}{0.78}
+\definecolor{soft}{gray}{0.38}
+\definecolor{okgreen}{HTML}{009E73}
+
+% breathing space: loose lines, a gap between paragraphs, a rule under every section title
+\linespread{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlength{\emergencystretch}{2em}
+\setlist{itemsep=0.35em,topsep=0.35em,leftmargin=1.4em}
+\titleformat{\section}{\keep{12\baselineskip}\Large\bfseries}{\thesection}{0.7em}{}[{\vspace{0.35em}\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{2.4em}{1em}
+\titleformat{\subsection}{\keep{6\baselineskip}\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.5em}{0.5em}
+\renewcommand{\arraystretch}{1.3}
+
+% Page breaks as late as possible: \keep reserves space like needspace.sty but without its -100 penalty,
+% which pulled every break up to the next heading; the topskip stretch never shows under \raggedbottom.
+\makeatletter
+\newcommand{\keep}[1]{\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty\z@\vskip\z@\@plus-\dimen@
+  \vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
+\@secpenalty=\z@
+\makeatother
+\raggedbottom
+\setlength{\topskip}{11pt plus 0.4\textheight}
+
+\newcommand{\lead}[1]{{\color{soft}\itshape #1}\par}
+\newcommand{\answer}[1]{\par\smallskip\noindent{\bfseries #1}\par\smallskip}
+\newcommand{\tsm}{\small\renewcommand{\arraystretch}{1.2}}
+\newtcolorbox{result}{colback=okgreen!5,colframe=okgreen,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=10pt,right=10pt,top=7pt,bottom=7pt,before skip=1em,after skip=1em}
+
+\DeclareUrlCommand\lean{\urlstyle{tt}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+
+% status words: the word carries the meaning, the colour only helps the eye
+\definecolor{stlean}{HTML}{00785C}
+\definecolor{stscript}{HTML}{0060A0}
+\definecolor{stpaper}{gray}{0.35}
+\definecolor{sthand}{HTML}{9A5B00}
+\definecolor{stopen}{HTML}{B3410A}
+\newcommand{\sLean}{\leavevmode{\bfseries\color{stlean}Lean}\xspace}
+\newcommand{\sScript}{\leavevmode{\bfseries\color{stscript}script}\xspace}
+\newcommand{\sRun}{\leavevmode{\bfseries\color{stscript}run}\xspace}
+\newcommand{\sPaper}{\leavevmode{\bfseries\color{stpaper}paper}\xspace}
+\newcommand{\sHand}{\leavevmode{\bfseries\color{sthand}by hand}\xspace}
+\newcommand{\sOpen}{\leavevmode{\bfseries\color{stopen}not proved}\xspace}
+
+% STATUS: Main: set \proofsha to the pushed HEAD of autoresearch/josh-answers-2026-12-09 (one place)
+\newcommand{\proofsha}{5acb5920a0c19de0dd3802a5780a2e7540e40469}
+\newcommand{\proofshort}{\StrLeft{\proofsha}{7}}
+\newcommand{\notessha}{e79a3830bc8cd83b8b55c3ff8b83abb3b003a009}
+\newcommand{\repo}{https://github.com/AxelBcr/PQSB/blob/\proofsha}
+\newcommand{\lb}{\repo/Paper/introspection-lean}
+\newcommand{\lf}[1]{\href{\lb/Introspection/#1}{\nolinkurl{#1}}}
+\newcommand{\lfl}[2]{\href{\lb/Introspection/#1\#L#2}{\nolinkurl{#1}:#2}}
+\newcommand{\paper}[2]{\href{\repo/Paper/introspection-pqsb.tex\#L#1}{#2}}
+\newcommand{\arf}[1]{\href{\repo/autoresearch/#1}{\nolinkurl{autoresearch/#1}}}
+\newcommand{\nfk}{https://github.com/AxelBcr/PQSB/blob/\notessha/notes}
+\newcommand{\fkn}{https://github.com/Favilla-Pty-Ltd/favilla-key/blob/29e1a6f77081d3d8f04619d206d4bc3f097e8cab}
+\newcommand{\pn}[2]{\href{\fkn/g0/src/pqv.c\#L#1}{#2}}
+\newcommand{\jdoc}[1]{\href{\fkn/docs/PQSB_SPLIT.md}{#1}}
+\newcommand{\jc}[2]{\href{https://github.com/EspressoSystems/PQSB/issues/7\#issuecomment-#1}{#2}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries The Favilla split}\\[0.5em]
+{\large Answers to Josh's comments of 8 and 9 December}\\[1em]
+Axel Bouchaud-Roche\qquad December 2026\qquad Note for \href{https://github.com/EspressoSystems/PQSB/issues/7}{EspressoSystems/PQSB, issue 7}
+\end{center}
+
+\vspace{1.2em}
+
+Josh asked five questions on 8 December (\jc{7533211347}{comment}) about the split of the Favilla KEY, where the phone, or a computer it hands the search to, runs the search and the KEY keeps the secrets. On 9 December he asked a sixth (\jc{7540420212}{comment}), about a searcher that picks the nonce. This note answers all six: one sentence first, then a table or a box, then the conditions.
+
+Appendix~\ref{app:lean} lists the Lean names with file and line (the new ones are in \texttt{Introspection/Josh/}), Appendix~\ref{app:numbers} the recomputed numbers with the check behind each, and Section~\ref{sec:checked} every claim of this note with its status.
+
+%==================================================================================================================
+\section{Scope and names}\label{sec:scope}
+
+\lead{Who asked what, which lock is which, and what the status words mean.}
+
+\subsection{The questions}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}rL{4.4cm}Yr@{}}
+\toprule
+& Question & Answer in one line & Section \\
+\midrule
+1 & Quantum forger in flight, levels 80 and 88 & No proved figure. The paper's rule gives about $2^{40}$ evaluations at level 80 and $2^{44}$ at level 88: a count, not a time. & \ref{sec:quantum} \\
+2 & The paper's $2^{75}$; a quantum random-oracle version & Half the exponent of the paper's classical at-rest bound. No such version is planned for now. & \ref{sec:quantum} \\
+3 & A fresh 32-byte nonce per round, in an \texttt{OP\_RETURN} output & In the model, yes, if the searcher is honest (Lean, at 32 bytes). The KEY refuses that output today. & \ref{sec:nonce} \\
+4 & The lock with tags & Yes: the lock script at rest and in flight; at rest also a Lean model of the KEY's derivation at 113 commitments. The KEY in flight at 113 is not written. & \ref{sec:tags} \\
+5 & 32-byte commitments & Josh's sizes hold. By the rule of thumb the commitments alone would reach about $2^{124}$, but what the bound can show is capped near $2^{96}$ by the leak term (not an attack; not proved). The lock proofs need a new disjointness argument. & \ref{sec:wide} \\
+6 & A searcher that picks (9 December) & A signer-drawn nonce does not fix it: per try, a pick among $N$ answers is bounded by $N\alpha$ (Lean), and a toy attains it. Josh's count (a two-sided match) and the plan priced here land within two bits; neither is a bound. & \ref{sec:picker} \\
+\bottomrule
+\end{tabularx}
+\caption{Josh's questions, with the answers in one line each. The conditions are in the sections.}
+\label{tab:questions}
+\end{table}
+
+\subsection{The two locks and the code}
+
+The paper's current PQSB-segwit lock is the \emph{lock with tags}; its Section~7 calls it the ``113-commitment multi-position pin lock''. The \emph{locks with pins} are the prior version of PQSB-segwit (Appendix~G of the paper). Josh's V1 and V2 are these two (Table~\ref{tab:locks}). His document (section~12) gives V2 as what a new vault gets, and keeps V1 for vaults made from 6 to 8 December.
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}llYcl@{}}
+\toprule
+& Name in the paper and in Lean & Layout & Commitments & Level bytes \\
+\midrule
+V1 & lock with pins & 9 positions, 4 pins, at most 120 arrangements & 79 & \texttt{0x50}, \texttt{0x58} \\
+V2 & lock with tags & 8 positions, 3 groups of tags, at most 1 arrangement & 113 & \texttt{0xD0}, \texttt{0xD8} \\
+\bottomrule
+\end{tabularx}
+\caption{The two locks of the KEY. The level bytes are those of levels 80 and 88.}
+\label{tab:locks}
+\end{table}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{3.3cm}Y@{}}
+\toprule
+What & Where, and the commit \\
+\midrule
+Lean proofs, checks & branch \texttt{autoresearch/\allowbreak josh-answers-2026-12-09} of \href{https://github.com/AxelBcr/PQSB}{\texttt{AxelBcr/PQSB}}, commit \href{https://github.com/AxelBcr/PQSB/tree/\proofsha}{\texttt{\proofshort}}, from \texttt{pqsb-proofs} at \texttt{0e007b9}. The paper is \texttt{Paper/introspection-pqsb.tex} on it \\
+The KEY, lock with pins & favilla-key \texttt{pqv.c}, \texttt{pqv.h} at \texttt{09174b0}: the Lean KEY model and the conformance run of 8 December \\
+The KEY, both locks & favilla-key at \texttt{29e1a6f}. \texttt{main} at \texttt{991c95c} has the same \texttt{pqv.c} and \texttt{pqv.h}. Run in a C driver: \texttt{parse\_req}, the V2 layout and derivation \\
+Earlier notes & \href{\nfk/favilla-key.pdf}{favilla-key.pdf} and \href{\nfk/results.pdf}{results.pdf} at \texttt{e79a383} \\
+\bottomrule
+\end{tabularx}
+\caption{The code behind this note.}
+\label{tab:commits}
+\end{table}
+
+\subsection{The setting}
+
+These conditions hold throughout. The sections repeat them where a figure depends on them.
+
+\begin{itemize}
+\item Classical forgers, in the random-oracle model for SHA256, RIPEMD160, HMAC-SHA512 and PBKDF2. A quantum figure is a rule of thumb on such a bound (Section~\ref{sec:quantum}); none is proved.
+\item Per vault for the KEY theorems, given that the KEY returns the vault (it does with probability at least $1-2^{-82}$ for the lock with pins and $1-2^{-126}$ for the lock with tags); per lock for the lock theorems.
+\item Sections~\ref{sec:nonce} and~\ref{sec:tags} assume an honest searcher: the phone, or the computer it hands the search to, follows the KEY's protocol (Josh's \jdoc{section~4.7}). Section~\ref{sec:picker} is the case where it does not.
+\item Every spend also carries an ordinary ECDSA signature, made by the KEY (the co-signature). It stops a dishonest searcher today. The quantum figures and the plan priced in Section~\ref{sec:picker} describe what is left once ECDSA has fallen too.
+\end{itemize}
+
+\subsection{Words and status words}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}Y@{}}
+\toprule
+Word & Meaning \\
+\midrule
+round & one attempt of the signer: draw a nonce, build the transaction, test whether it passes the lock \\
+$T$ & the most rounds the signer runs for one signature \\
+nonce & a fresh 32-byte value in the \texttt{OP\_RETURN} output of a round (an output that only carries data and cannot be spent) \\
+$Q_c$, $Q_h$ & the forger's challenge queries (the transactions it tries) and hash queries; $Q$ at rest \\
+$\theta$ & the chance that one round passes the lock: about $2^{-27.46}$ for the lock with tags at level 80 (simulated) \\
+$\alpha$ & Lean's bound on the chance that one transaction the forger tries is a forgery: the puzzle term \\
+\bottomrule
+\end{tabularx}
+\caption{The words used from Section~\ref{sec:nonce} on. A searcher is the phone, or the computer it hands the search to; a picker is a searcher that chooses among the answers that pass (Section~\ref{sec:picker}).}
+\label{tab:words}
+\end{table}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}Y@{}}
+\toprule
+Status & Meaning \\
+\midrule
+\sLean & A theorem of the branch (Appendix~\ref{app:lean}). The axiom audit of the branch lists no axiom beyond \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound} for it. \\
+\sScript & A check of the branch passes (Appendix~\ref{app:numbers}): it recomputes a number, matches the text of the paper or of the KEY's source, or builds the locks with the builders. It does not run the KEY. \\
+\sRun & A check that runs the KEY's own C code, \texttt{pqv.c} unmodified at \texttt{main} (\texttt{991c95c}), in a driver. \\
+\sPaper & The paper says it. Not proved here. \\
+\sHand & Algebra or arithmetic done by hand, or source read by hand. No machine check. \\
+\sOpen & Nothing supports it yet, or it is a rule of thumb or an estimate. \\
+\bottomrule
+\end{tabularx}
+\caption{The status words. A row may carry two.}
+\label{tab:status}
+\end{table}
+
+\subsection{On ``proved against classical forgers''}
+
+Josh describes the vault as built from hashes and proved against classical forgers for the lock with pins. That holds with these conditions:
+
+\begin{itemize}
+\item At rest, in the random-oracle model, per vault, given that the KEY returns the vault: for the lock with pins as \texttt{pqv.c} at \texttt{09174b0} builds it (79 commitments) and, new, for the lock with tags as \texttt{pqv.c} at \texttt{29e1a6f} builds it (113 commitments; Section~\ref{sec:tags}). The theorems are about a Lean model of the KEY's derivation, which agrees with \texttt{pqv.c} on a finite run (Section~\ref{sec:key113}); they are not about the C code.
+\item In flight it needs a signer of Appendix~F of the paper. A search over \texttt{nLockTime} and \texttt{nSequence} is not one. A fresh uniform \texttt{OP\_RETURN} nonce per round, drawn by an honest searcher, would be (Section~\ref{sec:nonce}), but it does not help against a searcher that picks (Section~\ref{sec:picker}).
+\item In flight the KEY theorems are for the lock with pins only. For the lock with tags the in-flight bound is for builder-drawn keys; for scalars that the KEY derives at 113 commitments it is not written. So for V2 the Lean model of the KEY's derivation is proved at rest, and in flight only the lock script is.
+\item 24 words give about 152 bits at rest instead of 128 for 12 words (classical, random-oracle model, per query and per vault, $Q\ge2^{20}$; 79 and 113 commitments alike; \href{\nfk/favilla-key.pdf}{the Favilla note} and Section~\ref{sec:tags}).
+\item Josh's section~4.8 quotes the first version of the bound, written for the KEY as issue~7 described it. The current statements are in the Favilla note and the \href{\nfk/results.pdf}{results sheet}.
+\end{itemize}
+
+%==================================================================================================================
+\section{Quantum figures}\label{sec:quantum}
+
+\lead{Everything proved here counts classical queries. A quantum figure is the paper's rule of thumb applied to a proved bound.}
+
+\subsection{In flight, levels 80 and 88}
+
+\answer{There is no proved figure. The paper's rule gives about $2^{40}$ evaluations at level 80 and $2^{44}$ at level 88: a count, not a time, and only once ECDSA has fallen too.}
+
+Table~\ref{tab:rule} applies the rule to Lean's puzzle term. The paper prints $2^{44}$ at 88 bits; $2^{40}$ is the same rule at 80.
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\linewidth}{@{}lCC@{}}
+\toprule
+Lock and level & Puzzle term $\alpha$ per transaction tried (classical, random-oracle model; Lean) & Rule: evaluations (a count; not proved) \\
+\midrule
+Lock with tags, level 80 & $2^{-79.999}$ & about $2^{40.0}$ \\
+Lock with tags, level 88 & $2^{-87.999}$ & about $2^{44.0}$ \\
+\addlinespace[0.4em]
+Lock with pins, level 80 & $2^{-80.093}$ & about $2^{40.05}$ \\
+Lock with pins, level 88 & $2^{-88.093}$ & about $2^{44.05}$ \\
+\bottomrule
+\end{tabularx}
+\caption{The rule halves the exponent of the proved classical term. Only the middle column is proved.}
+\label{tab:rule}
+\end{table}
+
+\begin{itemize}
+\item \textbf{A count, not a time.} For a target of $\beta$ bits the rule is about $2^{\beta/2}$ evaluations of the forgery test. They run one after another on one coherent machine, and splitting the search over $M$ quantum machines shortens it only by a factor $\sqrt M$ (\paper{1341-L1342}{the paper, Section~8.3}).
+\item \textbf{A deadline.} For a spend in flight, ``the evaluations also have to finish before the spend is confirmed''. A hacked phone that holds the openings has no such deadline (Josh's \jdoc{section~4.6}).
+\item \textbf{ECDSA first.} Every transaction also carries an ordinary ECDSA signature, so a spend is secure if either the hash-based construction or ECDSA is unforgeable (\paper{1324}{the paper, Section~8.3}). The figures describe what is left once ECDSA has fallen too.
+\item \textbf{Nothing quantum is proved.} Every statement of the branch counts classical queries. The right-hand column is the rule applied to the middle one.
+\end{itemize}
+
+\subsection{At rest, and the paper's $2^{75}$}
+
+\answer{The paper gives no derivation. I read $2^{75}$ as half the exponent of its classical at-rest bound, $(Q+1)\,E\,2^{-159}$ with $E$ below a thousand (the paper counts the committed values and the chain links; about 150 bits).}
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\linewidth}{@{}rYcc@{}}
+\toprule
+$E$ & Where it comes from & $159-\log_2E$ & Rule: half \\
+\midrule
+1000 & ``fewer than a thousand'' (the paper) & 149.03 & 74.52 \\
+400 & at most, PQSB-legacy (the paper) & 150.36 & 75.18 \\
+113 & lock with tags & 152.18 & 76.09 \\
+79 & lock with pins & 152.70 & 76.35 \\
+\bottomrule
+\end{tabularx}
+\caption{The paper's at-rest bound $(Q+1)\,E\,2^{-159}$ in bits per query (classical, random-oracle model, per coin), and its half: the rule of thumb, a count of evaluations, not proved. In the first row $E$ is the paper's count of committed values and chain links; in the other rows it is the number of commitments. Lean's form, \texttt{Malleable.HashChain.advantage\_distinct\_le\_160}, counts the chain links ($E=N(d+1)$) and has a guessing term $\varepsilon$ (second bullet).}
+\label{tab:floor}
+\end{table}
+
+\begin{itemize}
+\item \textbf{One commitment} alone would give about $2^{80}$ ($160/2$), the figure Josh expected. The paper's bound is lower because it lets each of the $E$ committed values be a target. A second reading, $\sqrt{2^{160}/E}$, gives $2^{75.02}$ at $E=1000$: the paper's $2^{75}$ holds to half a bit under either.
+\item \textbf{For the two locks} the rule gives $2^{76.35}$ (79 commitments) and $2^{76.09}$ (113). Counting the chain links as well ($E=2N$) gives $2^{75.85}$ and $2^{75.59}$, and Lean's flat bound $(Q+1)\,2^{-152}$ gives exactly $2^{76}$. So between $2^{75.6}$ and $2^{76.4}$.
+\item \textbf{With 12 words} the seed is lower: 12 words are 128 bits of entropy and 24 words 256, so Grover's count is about $2^{64}$ evaluations ($2^{63.65}$ with the factor $\pi/4$), each a whole PBKDF2 and derivation, and about $2^{128}$ with 24 words (the word counts and the arithmetic are a script; the cost model is my estimate; nothing is proved).
+\item \textbf{A quantum random-oracle version} is not planned for now. The branch counts classical queries only, so no quantum figure here is proved.
+\end{itemize}
+
+%==================================================================================================================
+\section{A fresh nonce per round}\label{sec:nonce}
+
+\lead{What the signer has to do, what the bound says, and what the KEY refuses today.}
+
+\answer{In the model, yes, if the searcher is honest: a fresh 32-byte \texttt{OP\_RETURN} nonce per round is an instance of Appendix~F of the paper, and Lean states Theorem~2 at that nonce. It covers an outsider who sees the spend. The KEY refuses that output today.}
+
+\subsection{What the signer has to do}
+
+Theorem~2 is about the signer of Appendix~F: it runs the search in rounds, each with a fresh nonce, and returns the first round that passes. Table~\ref{tab:duties} lists what that asks of the phone, of the computer it hands the search to, and of the KEY. Only the first row is something the KEY forces.
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{4.0cm}L{4.4cm}Y@{}}
+\toprule
+Duty & Who can enforce it & Where it stands \\
+\midrule
+One signing request per vault & The KEY: its record refuses a different request (\pn{633-L637}{lines 633--637}) & \sRun a different request returns \texttt{PQV\_E\_TWICE}, the same one returns the same openings. \sLean the game has one request \\
+A fresh nonce each round: uniform, independent of the other rounds, drawn after the payment is fixed & The searcher only. A counter does not qualify, nor does a small room of nonces (Section~\ref{sec:room}) & \sLean the game draws the nonces after the forger's moves. \sOpen the phone code was not available to me \\
+Rounds in order; the first round that passes is returned & The searcher only. A KEY can check that a nonce passes, never that the earlier rounds failed & \sLean \lean{Script.Construction.sign_eq_some_iff} \\
+At most $T$ rounds & The searcher. The KEY has no cap & \sLean $T$ is a parameter of the bound; the KEY theorems need $T\le2^{64}$ \\
+\texttt{nLockTime} and \texttt{nSequence} fixed & The searcher. The KEY accepts a range: sequence bit 31 set, locktime in $[5\cdot10^8,\,5\cdot10^8+2^{29})$ (\pn{541-L542}{lines 541--542}) & \sRun two different pairs in range are both accepted \\
+\bottomrule
+\end{tabularx}
+\caption{The duties of the signer of Theorem~2, and who can enforce them. The Lean rows are the definition of the game, not a check of the phone. The phone and page code was not available to me, so the yes can fail there for a reason I cannot see.}
+\label{tab:duties}
+\end{table}
+
+\subsection{The nonce term}
+
+The bound of Theorem~2 has four parts: the advantages against two reductions (for the lock with tags, the hash term of Section~\ref{sec:tags}), the puzzle term $(Q_c+1)\,\alpha$, and one term that the nonce adds.
+
+\begin{result}
+Take a signer of Appendix~F of the paper with at most $T$ rounds and one signing request, and a forger that makes $Q_c$ challenge queries. The bound of Theorem~2 contains the nonce term
+\[
+\frac{Q_cT+T(T-1)/2}{|R|},
+\]
+where $|R|$ is the number of nonces: $2^{256}$ for a uniform 32-byte nonce.
+\end{result}
+
+The first part, $Q_cT/|R|$, bounds the chance that one of the forger's transactions carries a nonce the signer uses; the second, $T(T-1)/(2|R|)$, the chance that the signer repeats a nonce. Lean states Theorem~2 at a 32-byte nonce, a type of $2^{256}$ values (\lean{Script.Construction.unforgeable_nonce32}, \lean{Josh.nonce32_card}), and so for the lock with tags (\lean{PQSB.tags_lock_in_flight_real_80_nonce32}, \lean{PQSB.tags_lock_in_flight_real_88_nonce32}) and for the KEY's lock with pins (\lean{PQSB.favilla_key_lock_in_flight_80_nonce32}, \lean{PQSB.favilla_key_lock_in_flight_88_nonce32}).
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}YC@{}}
+\toprule
+Term & Size at $Q_c=T=2^{64}$, $|R|=2^{256}$ \\
+\midrule
+Nonce term, $(Q_cT+T(T-1)/2)/|R|$ & $2^{-127.4}$ \\
+The same with the KEY's extra terms $2^{-177}+2Q_cT/|R|$ (lock with pins; $T\le2^{64}$) & $2^{-126.2}$ \\
+Puzzle term $(Q_c+1)\,\alpha$, lock with tags, level 80 and level 88 & $2^{-16.0}$ and $2^{-24.0}$ \\
+Puzzle term, lock with pins, level 80 and level 88 & $2^{-16.1}$ and $2^{-24.1}$ \\
+\bottomrule
+\end{tabularx}
+\caption{Terms of the in-flight bound at $Q_c=T=2^{64}$ (classical forger, random-oracle model). The nonce terms are parts of the bound, not its total. The nonce is not what limits it.}
+\label{tab:terms}
+\end{table}
+
+The extra terms are in the KEY theorems for the lock with pins. For the lock with tags no KEY in-flight theorem exists (Section~\ref{sec:tags}).
+
+\subsection{What the KEY refuses}\label{sec:refuse}
+
+The check runs Josh's \texttt{pqv.c} unmodified in a C driver, at \texttt{main} (\texttt{991c95c}), which has the same \texttt{pqv.c} as \texttt{29e1a6f}. \texttt{parse\_req} refuses a payment with a nonce output (Table~\ref{tab:refuse}). Its standard-form test (the output scripts it accepts: P2WPKH, P2WSH, P2TR, P2PKH, P2SH) refuses any \texttt{OP\_RETURN} output, at value 1 as well as at value 0, so allowing a zero value alone would not help.
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{5.2cm}cY@{}}
+\toprule
+Request & Outputs & Result and the line that decides it \\
+\midrule
+payment and a nonce output (\texttt{6a20}, 32 bytes, value 0) & 2 & refused. Line 525 allows two; line 530 refuses the form; line 544 would also refuse the value 0 \\
+payment, change and a nonce output & 3 & refused at line 525 \\
+payment and a standard output of value 0 & 2 & refused at line 544; at value 1 it passes \\
+payment and change, both standard, value above 0 & 2 & passes the output gates (control) \\
+\bottomrule
+\end{tabularx}
+\caption{\texttt{parse\_req} at \texttt{29e1a6f} (lines \pn{525}{525}, \pn{530}{530}, \pn{544}{544}; at \texttt{09174b0}: 376, 381, 394). The result is \texttt{PQV\_E\_OUTPUTS}. All four rows are \textbf{run}: \texttt{keyharness.spend\_three\_outputs}, \texttt{spend\_nonstandard\_spk}, \texttt{spend\_value\_zero}.}
+\label{tab:refuse}
+\end{table}
+
+To accept the nonce output the parser would need three changes: accept this one 34-byte data form (line 530), accept value 0 for it (line 544), and allow either no change output or three outputs (line 525).
+
+\subsection{Conditions}
+
+\begin{itemize}
+\item \textbf{An outsider, not a picker.} The yes is for a forger that only names the message and sees the spend. A searcher that picks among the answers is Section~\ref{sec:picker}. The nonces must be uniform and independent of each other and of the message; nonces that the forger chooses are outside Theorem~2.
+\item \textbf{Why a counter does not qualify.} With a nonce known in advance, a chosen-message attacker beats $(Q+1)\,\alpha$ by about 7.9 bits at level 80 and 3.9 at level 88 for the lock with tags (paper, \paper{449-L453}{Remark~3}; recomputed from its formula: 7.86 and 3.86). Uniform 256-bit nonces remove that attack.
+\item \textbf{A small room of nonces is not an instance.}\label{sec:room} Josh's room is the nonces below 6 times the expected tries, about $2^{30}$ at level 80, and only the phone enforces it: the KEY checks a range, and the word ``room'' does not occur in \texttt{pqv.c}. Lean: if $|R|\le T$ and $T\ge3$ the nonce term is at least 1 (\lean{Josh.nonce_term_ge_one_of_small_room}), so a room used as the nonce space makes Theorem~2 say nothing. A room can only be an acceptance rule over a draw from $2^{256}$ values. A large $|R|$ also lengthens the picker's menu (Section~\ref{sec:picker}).
+\end{itemize}
+
+%==================================================================================================================
+\section{The lock with tags}\label{sec:tags}
+
+\lead{The lock script is covered at rest and in flight. At rest a Lean model of the KEY's derivation at 113 commitments is covered too; the KEY in flight at 113 is not.}
+
+\answer{Yes. At rest the argument carries over to the lock with tags and to a Lean model of the KEY's derivation at 113 commitments, which agrees with \texttt{pqv.c} on the conformance vaults. In flight the puzzle term is still about $2^{-80}$ and $2^{-88}$ per transaction tried, and the selection argument is in Lean. The KEY in flight at 113 commitments is not written.}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{3.7cm}YL{4.3cm}@{}}
+\toprule
+Question & Answer (classical, random-oracle model) & Lean \\
+\midrule
+Does the at-rest argument carry over? & Yes. For the lock script, $(Q+1)\,2^{-152}$, for signature checks that obey Core's key rule. For the Lean model of the KEY's derivation at 113 commitments, given that the KEY returns the vault, the bound of Section~\ref{sec:key113} & \lean{PQSB.tags_lock_at_rest_real}, \lean{PQSB.favilla_key64_code_at_rest_113}, \lean{PQSB.favilla_key64_tags_lock_at_rest_113} \\
+Is the in-flight puzzle term still about $2^{-80}$ and $2^{-88}$? & Yes: $\alpha\le2^{-79.999}$ and $2^{-87.999}$ per transaction tried; the honest search does not enter $\alpha$ & \lean{PQSB.tags_alpha_80}, \lean{PQSB.tags_alpha_88}, \lean{PQSB.tags_lock_in_flight_real_80}, \lean{PQSB.tags_lock_in_flight_real_88} \\
+Is the selection argument in Lean? & Yes, in a model of Script read from Bitcoin Core's source (v32.1; not run against Core). Josh's section~12.4 says the proof of PQSB covers the entries: the script is covered here & \lean{PQSB.Script.tags_impl} \\
+\bottomrule
+\end{tabularx}
+\caption{Josh's three questions on the lock with tags, with their Lean names.}
+\label{tab:tags}
+\end{table}
+
+\subsection{At rest, the lock script}
+
+\begin{result}
+A classical forger in the random-oracle model makes $Q$ hash queries against the lock script of the lock with tags (113 commitments, 8 positions, 3 groups of tags), for keys drawn as \texttt{p2wsh\_tags.py} draws them and for signature checks that obey Core's key rule (a successful check had a 33- or 65-byte key). It wins with probability at most
+\[
+(Q+1)\,2^{-152}.
+\]
+\end{result}
+
+The theorem holds for any $4\le E\le126$ commitments; the KEY's layout is $E=113$. It is a bound per lock, for uniform cells (the builder is run again until the 113 commitments are distinct). A replay of the builder against the Lean model agrees on 200 cases at 10 levels (script). For secrets that the KEY derives from words, see the next subsection.
+
+\subsection{At rest, the KEY at 113 commitments}\label{sec:key113}
+
+\begin{result}
+A classical forger in the random-oracle model makes $Q$ hash queries. It knows the 113 commitments of the lock with tags, $s\gg204$ of every scalar and every other value that the KEY derives from the same words, as the Lean model of \texttt{pqv\_derive} has it. Given that the KEY returns the vault (it does with probability at least $1-2^{-126}$), it wins, by opening a commitment or by making the lock with tags accept a witness (for signature checks that obey Core's key rule: a successful check had a 33- or 65-byte key), with probability at most
+\[
+\bigl(Q(\kappa+2^{-511})+(Q+1)\,2^{-152}\bigr)(1+2^{-125}),
+\]
+where $\kappa$ is the largest probability of one value of the words and passphrase together.
+\end{result}
+
+\begin{itemize}
+\item \textbf{The statements.} The code's 64-byte seed and root: \lean{PQSB.favilla_key64_code_at_rest_113}; against the lock with tags at levels 80 and 88 (lengths 56 and 55, then 59): \lean{PQSB.favilla_key64_tags_lock_at_rest_113}. With a 32-byte seed and root the term $2^{-511}$ is $2^{-255}$. Bits per query, $-\log_2(\text{bound}/Q)$: 128.00 for 12 uniform words; 151.00 at $Q=1$, 151.87 at $Q=11$ and 152.00 for $Q\ge2^{20}$ for 24 words, as at 79 commitments.
+\item \textbf{The KEY returns the vault.} The sampler keeps 245 bits and rejects at most 9 tries in 1000 (39 in 100 at 79 commitments). With 66 tries the error is at most $2^{-126}$, almost all of it the co-signature key.
+\item \textbf{Several vaults.} For up to $2^{12}$ vaults of 113 commitments from the same words (32-byte seed), each vault on its own, for opening a commitment (not stated against the lock with tags): $Q(\kappa+2^{-255})+V(Q+1)\,2^{-152}+V\,2^{-126}$. The seed term is paid once (\lean{PQSB.favilla_key_multi_per_vault_at_rest_113}).
+\item \textbf{The model and the code.} The theorems are about a Lean model of \texttt{pqv\_derive}, read against the code by hand and tested, not proved equal to it. \texttt{pqv\_derive} of V2 is that of V1 with \texttt{PQV\_N} replaced by \texttt{L->n} (a text diff, \sScript). A run of 64 vaults (6 random, 4 fixed and 6 rigged at each of the four levels with tags; about 1,700 scalars per level) agrees with the Lean 64-byte model on every column (\sRun once, logged in \arf{key113_conformance.log}; not a registered check; derivation only). At 79 commitments the conformance run was 11 random seeds per level, with fixed and rigged cases, also derivation only. The code also puts the 113 scalars in 113 distinct cells, and an independent derivation reproduces them and the co-signature key at 16 vaults (\sRun).
+\item \textbf{At rest only.} One vault, classical queries. A spend that the KEY answers (its three tags and its openings), and the lock in flight against KEY-derived scalars at 113 commitments, are not covered (Section~\ref{sec:v2}).
+\end{itemize}
+
+\subsection{In flight, the lock script}
+
+\begin{result}
+Take a signer of Appendix~F of the paper with at most $T$ rounds, one signing request, and tags that the rule accepts. A classical forger in the random-oracle model that makes $Q_c$ challenge queries and $Q_h$ hash queries wins against the lock with tags at level 80 or 88 with probability at most
+\[
+513\,(Q_h+1)\,2^{-152}+\frac{Q_cT+T(T-1)/2}{|R|}+(Q_c+1)\,\alpha,
+\]
+with $\alpha\le2^{-79.999}$ at level 80 and $\alpha\le2^{-87.999}$ at level 88.
+\end{result}
+
+\begin{itemize}
+\item \textbf{Three terms.} The hash term is about $2^{-143.0}$ per hash query. The nonce term is that of Section~\ref{sec:nonce}. The puzzle term is $2^{-80}$ and $2^{-88}$ per transaction tried, as Josh guessed. It holds for builder-drawn keys, and the signer is that of Theorem~2: the search over \texttt{nLockTime} and \texttt{nSequence} is not one.
+\item \textbf{The tags} that the signer returns must be ones the rule accepts (\lean{PQSB.TagsAimOk}). This is a safety condition: a signer that never returns meets it (\lean{PQSB.tagsAimOk_never}), so the bound is on forgery, not on liveness. That \texttt{solve\_tags} returns such tags is \sScript: on random orders of three layouts every tag set it returned was accepted by the script's tag checks (signature gates not executed), and changed tags were refused in more than 90 percent of at least 100 cases. A sample, not a proof.
+\item \textbf{The honest work} is about $2^{27.5}$ and $2^{35.5}$ tries at levels 80 and 88, about 20 times fewer than for the lock with pins ($2^{4.33}$). It does not enter $\alpha$; $T$ enters only the nonce term, which is far below the others. The tries and the share of draws that a cap keeps (19,644 of 60,000) are simulated, not proved.
+\item \textbf{The layout} is schedule \texttt{AllBlCllllf}, joins 422, lengths 56 at level 80 and 55 at level 88 then 59, cap 1. The KEY's lock equals the builder's byte for byte at 16 vaults (levels 64, 72, 80, 88), and a request that leaves two arrangements is refused (\sRun). Lean's \texttt{L422} equals the builder's description and the constants of \texttt{pqv.c} (\sScript).
+\end{itemize}
+
+\subsection{What a new vault (V2) has}\label{sec:v2}
+
+At rest: the lock script is proved, and so is the Lean model of the KEY's derivation at 113 commitments (it agrees with \texttt{pqv.c} on the conformance vaults, derivation only). In flight: the lock script is proved for builder-drawn keys. The in-flight KEY theorems (\lean{PQSB.favilla_key_lock_in_flight_80}, \lean{PQSB.favilla_key_lock_in_flight_88}) are for the lock with pins and carry $E\le110$, so a bound for the KEY's scalars at 113 commitments in flight is not written. The KEY's spend of V2 is checked by running its code (gates, record, cap) at test layouts, not proved.
+
+%==================================================================================================================
+\section{Wider commitments}\label{sec:wide}
+
+\lead{What a wider hash changes, what it leaves, and what the proofs would need.}
+
+\answer{Josh's sizes are right (2,933 and 4,042 bytes). By the rule of thumb the commitments alone would move from about $2^{76}$ to about $2^{124}$, but what the bound can show would be capped near $2^{96}$ by the part of each scalar that the phone does not know (the leak term): a limit of the bound, not an attack, and a rule of thumb, not proved. The lock proofs would need a new disjointness argument.}
+
+With 32-byte commitments the scripts are 2,933 bytes (lock with pins) and 4,042 bytes (lock with tags), Josh's about 2,930 and 4,040 (Table~\ref{tab:sizes}). Both are above the KEY's own script limit of 2,800 bytes, and the lock with tags is above the standard limit of 3,600 bytes.
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}lCCCCC@{}}
+\toprule
+Lock & 20-byte & 32-byte & Josh's & under 3,600? & under 2,800? \\
+\midrule
+Lock with pins & 1,985 & 2,933 & about 2,930 & yes & no \\
+Lock with tags & 2,686 & 4,042 & about 4,040 & no & no \\
+\bottomrule
+\end{tabularx}
+\caption{Script sizes in bytes, from the builders' \texttt{script\_of} with 20-byte and with 32-byte commitment pushes (12 more bytes per commitment; 201 operations unchanged). The last two columns ask of the 32-byte scripts whether they are under the standard P2WSH limit of 3,600 bytes (the one the model of qsb2 uses, \texttt{model.py} line 143; I did not read it from Bitcoin Core) and under \texttt{PQV\_SCRIPT\_MAX} of the KEY (\texttt{pqv.h}, 2,800). The 20-byte scripts are under both.}
+\label{tab:sizes}
+\end{table}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{4.2cm}YL{3.4cm}@{}}
+\toprule
+Term & Classical bound (random-oracle model, per vault; Lean unless noted) & Rule: evaluations (a count; not proved) \\
+\midrule
+Commitments, 20 bytes, $E=113$ & $(Q+1)\,E\,2^{-159}$: $2^{-152.2}$ per query & about $2^{76.1}$ \\
+Commitments, 32 bytes, $E=113$ & $(Q+1)\,E\,2^{-255}$: $2^{-248.2}$ per query (hash-chain proposition only) & about $2^{124.1}$ \\
+Seed, 12 and 24 words & $Q\kappa$ with $\kappa=2^{-128}$ and $2^{-256}$ & about $2^{64}$ and $2^{128}$ (estimates) \\
+Leak term of the 79 scalars of the lock with pins, at the KEY's cell width & about $2^{-191.4}$ per query (Lean: at most $2^{-190.7}$) & about $2^{95.7}$ \\
+\bottomrule
+\end{tabularx}
+\caption{What caps a vault. The last row is a limit on what the bound can show, not an attack; its right-hand cell is a rule of thumb, not proved.}
+\label{tab:caps}
+\end{table}
+
+\begin{itemize}
+\item \textbf{The vault would not follow.} The seed caps it (about $2^{64}$ with 12 words and $2^{128}$ with 24; estimates). So does the part of each scalar that the phone does not know. Lean bounds the average chance of guessing it by $79\,(2^{-204}+2^{-246})\le2^{-197}$, about $2^{-197.7}$, at the KEY's own cell width (\lean{PQSB.leak_term_key79}). The leak game multiplies that by the count $(Q+1)\,79+\binom{79}{2}$ (\lean{PQSB.offGen_le_key79}), so the term is at most $2^{-190.7}$ per query, and about $2^{-191.4}$ for the value of the expression that is bounded. For any cell width above $2^{200}$ and up to 124 commitments Lean has the weaker $2^{-192}$ in place of $2^{-197}$ (\lean{PQSB.favilla_eps_le_192}; $2^{-192.65}$ for 79 scalars). The rule reads $2^{-191.4}$ per query as about $2^{95.7}$ ($2^{95.3}$ from the form that Lean states); for the 113 scalars of the lock with tags the same count by hand gives about $2^{95.2}$. These are limits on what the bound can show, not attacks, and the rule is not proved. A wider hash does not change that term.
+\item \textbf{The proofs.} The hash-chain theorem takes the hash width as a parameter, and Lean states it at $2^{256}$ values: $(Q+1)\,E\,(2\cdot2^{-256}+\varepsilon)$ (\lean{Malleable.HashChain.advantage_distinct_le_256}). It is the hash-chain proposition only, not a lock theorem. The lock theorems are stated for 20-byte HASH160 commitments, and their disjointness argument uses that the inner links are SHA-256 read as 32 bytes and the last link of each chain a 20-byte hash (\lean{PQSB.Shaped}, \lean{PQSB.hdisj_links_of}). Lean shows that this argument cannot be reused when every link is SHA-256: that layout is not \texttt{Shaped} (\lean{Josh.allSha256_not_shaped}), the conclusion of \texttt{hdisj\_links\_of} is false for it (\lean{Josh.last32_links_not_disjoint}), and a 32-byte secret is a digest that a SHA-256 last link can read from some answer (\lean{Josh.last32_hits_secret}). That a new argument exists, and that the other lock theorems carry over to 32-byte pushes, is not shown; I have not tried.
+\end{itemize}
+
+
+%==================================================================================================================
+\section{A searcher that picks}\label{sec:picker}
+
+\lead{What Lean says about a searcher that picks, the plan priced here against the count of Josh's section~4.9, and what a cap on the searcher's choices would change.}
+
+\answer{No: a signer-drawn nonce does not fix it. In Lean, per try, a searcher that picks among $N$ passing answers is bounded by $N\alpha$ at the real locks, and in a toy construction with uniform signer-drawn nonces it gets exactly $N$ times the first-round chance; that the real locks attain $N\alpha$ is not shown. What limits it is the number of answers to choose among ($T\alpha$ for a signer that runs $T$ rounds), not who draws the nonce. The cost of a whole picking strategy is not proved; Josh's count and the plan priced here land within two bits.}
+
+\subsection{Where it sits}
+
+In Theorem~2 the forger only names the message. The signer draws the nonces uniformly and releases the first round that passes. A searcher that picks among the passing answers is outside Theorem~2 as stated, and the branch now has statements for it (Table~\ref{tab:picker}): per try, a pick among $N$ passing answers is bounded by $N\alpha$, whatever the nonces and the oracle were, and in a toy construction with uniform signer-drawn nonces a pick gets exactly $N$ times the chance of the first passing round. So it is not who draws the nonce that limits the picker; it is the number of answers it can choose among. The paper's Remark~3 is about another attacker, an outside forger that uses a nonce it can compute in advance; uniform 256-bit nonces remove that attacker, and Remark~3 does not cover a searcher that picks. Today the KEY's ordinary signature stops such a searcher. The figures below apply once ECDSA has fallen too.
+
+\begin{table}[htbp]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}rYL{6.2cm}@{}}
+\toprule
+& Statement (classical, random-oracle model) & Lean (Appendix~\ref{app:lean}) \\
+\midrule
+1 & The answer of the first passing round, the signer of Theorem~2: a fresh uniform challenge is satisfied by its openings with probability at most $\alpha$ & \sLean \lean{Script.Construction.ForgerBound.sign_le}; the real locks at levels 80 and 88 (\texttt{tags\_rounds\_real}, \texttt{segwit\_rounds\_real}) \\
+2 & A pick among the $N$ passing answers: at most $N\alpha$ per try, whatever the nonces and the oracle were (uniform signer-drawn nonces included); for the lock with tags, a signer whose tags the rule accepts (\texttt{TagsAimOk}) & \sLean \lean{Script.Construction.ForgerBound.pick_le}; the same real locks; for $N$ candidates fixed in advance, \texttt{ForgerBound.union} \\
+3 & A signer that runs $T$ rounds caps a pick at $T\alpha$ & \sLean \lean{Script.Construction.ForgerBound.pick_le_rounds} \\
+4 & In a toy construction with uniform signer-drawn nonces, a pick gets exactly $N$ times the chance of the first passing round (strictly more from $N=2$), except with probability at most $\frac{T(T-1)}2\bigl(\frac1{|R|}+\frac1m\bigr)$; the factor $N$ cannot be dropped from $\alpha$ alone & \sLean \lean{Josh.PickToy.sign_vs_pick}, \texttt{sign\_lt\_pick}, \texttt{pick\_typical}; \texttt{UnionToy.union\_tight} \\
+5 & Step 3 of the proof of Theorem~2 for a signer that may reply with any of $n$ outcomes: the puzzle term $(Q_c+1)\,\alpha$ becomes $n\,(Q_c+1)\,\alpha$ & \sLean \lean{Script.Construction.ForgerBound.step3_pick} \\
+6 & That the real locks attain $N\alpha$ (a lower bound needs disjoint sets of challenges, each of chance at least $p$: \texttt{pick\_ge\_of\_disjoint}); a bound for a whole picking strategy & \sOpen \\
+\bottomrule
+\end{tabularx}
+\caption{What Lean says about a searcher that picks. The bounds are per try, and the toy is the only lower bound. All the names, with file and line, are in Appendix~\ref{app:lean} and in the claims table of Section~\ref{sec:checked}.}
+\label{tab:picker}
+\end{table}
+
+\subsection{The plan priced here}
+
+Josh's count in section~4.9 is a two-sided match: the searcher collects about $2^{27}$ passing transactions that pay the owner and as many that pay itself; he puts the hash work at about $2^{55}$ at level 80 and $2^{64}$ at level 88, for either lock (his rough count). The plan priced here is one-sided: $N$ passing answers for the owner cost $N/\theta$ tries, then each try on the other side succeeds with probability at most $N\alpha$ (Tables~\ref{tab:picker} and~\ref{tab:steps}). The per-try step and the AM-GM step of this plan are in Lean; nothing in Lean is about Josh's two-sided count itself.
+
+\begin{table}[htbp]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}rYL{9.4cm}@{}}
+\toprule
+& Step & Status \\
+\midrule
+1 & $N$ passing answers for the owner cost $N/\theta$ tries & \sScript $\theta$ from the builders (\texttt{scripts.a6\_3\_tries}); the reading, \sHand \\
+2 & One try on the other side succeeds with probability at most $N\alpha$ & \sLean Table~\ref{tab:picker}, rows 2 and 3 \\
+3 & The plan costs $N/\theta+1/(N\alpha)\ge2/\sqrt{\theta\alpha}$, and this least value is reached & \sLean \lean{Josh.pair_cost_ge}, \lean{Josh.pair_cost_at_opt}, \lean{Josh.pair_cost_isLeast} \\
+4 & A cap on $N$ below the plan's own choice costs strictly more & \sLean \lean{Josh.pair_cost_cap} \\
+\bottomrule
+\end{tabularx}
+\caption{The steps of the plan priced here, and their status. Whoever draws the nonces, the searcher still holds $N$ answers to choose from, so the factor $N$ of step 2 stays. Josh's count is not these steps.}
+\label{tab:steps}
+\end{table}
+
+What is not in Lean: that this plan costs $N/\theta+1/(N\alpha)$ is a reading of the game (by hand): the bound of Table~\ref{tab:picker} is per try, and the algebra is about real numbers $\theta$, $\alpha$, $N$. A bound for a whole picking strategy (many tries, the choice of payments, the owner's side) is not stated; only Step 3 of Theorem~2 for a signer with $n$ outcomes is, with its puzzle term multiplied by $n$.
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}lCCCCC@{}}
+\toprule
+Lock, level & $\log_2\frac1\theta$ & $-\log_2\alpha$ & $\log_2$ cost & Josh's & diff. \\
+\midrule
+Tags, level 80 & 27.46 & 79.999 & 54.73 & 55 & $-0.27$ \\
+Tags, level 88 & 35.46 & 87.999 & 62.73 & 64 & $-1.27$ \\
+Pins, level 80 & 31.79 & 80.093 & 56.94 & 55 & $+1.94$ \\
+Pins, level 88 & 39.79 & 88.093 & 64.94 & 64 & $+0.94$ \\
+\bottomrule
+\end{tabularx}
+\caption{The least cost of the plan priced here, $1+(\log_2\frac1\theta-\log_2\alpha)/2$, for a success chance of about 0.6 ($1-1/e$), against Josh's two-sided count ($2^{55}$ at level 80, $2^{64}$ at level 88, for either lock). $\theta$ is simulated, good to about 0.01 bit; $\alpha$ is Lean's (classical, random-oracle model). One plan, not a bound.}
+\label{tab:pair}
+\end{table}
+
+The two land within two bits: the plan priced here is below Josh's figures for the lock with tags and above them for the lock with pins. Two caveats come with the headline.
+
+\begin{itemize}
+\item \textbf{The success chance.} The cost is the expected work for a success chance of about 0.6; for a lower chance it is lower (at 0.5, for the lock with tags at level 80, $2^{54.47}$; by hand).
+\item \textbf{One plan.} It prices one plan, holding $N$ passing answers and then trying, and it is the least work that plan needs. I have no theorem for a searcher that mixes plans or varies the payment: that needs a ceiling on the owner's pass chance $\theta$ that Lean does not model.
+\end{itemize}
+
+\subsection{What helps}
+
+A cap on $N$ helps. A signer that runs $T$ rounds caps a pick at $T\alpha$ (Lean, \lean{Script.Construction.ForgerBound.pick_le_rounds}), and a cap on $N$ costs the plan more (Lean, \lean{Josh.pair_cost_cap}). If the KEY bound the payment first and opened only inside a capped set of nonces (Josh's KEY-side version, not built), the loss would be about $\log_2$ of the passing answers the searcher can choose among.
+
+In the room as built there are about 6 passing answers per payment, so about $\log_26=2.6$ bits are lost per payment (Josh's own count, $2^{80}/6=2^{77.4}$ at level 80), and $\log_2(6M)$ over $M$ payment variants the owner approves. By hand, not proved. About 6 is a mean (3 to 4 measured at a room 4 times the expected tries), not a maximum.
+
+\begin{itemize}
+\item \textbf{Binding the payment.} What would help is binding the payment before the search; drawing the nonce does not. That is not built.
+\item \textbf{The room as built} is enforced by the phone only: the KEY checks a range for sequence and locktime, not values. It is a counter, so it is outside Appendix~F; do not read it as support for Section~\ref{sec:nonce}.
+\item \textbf{Liveness.} A room finds no passing answer with probability $e^{-6}$, about 1 search in 403 (Josh: about 1 in 400). Liveness is outside every theorem.
+\end{itemize}
+
+%==================================================================================================================
+\section{What was checked}\label{sec:checked}
+
+\lead{Every claim of this note, with its status and the check behind it.}
+
+\subsection{The claims}
+
+The table below lists the claims by section, with the status words of Table~\ref{tab:status}. Lean names are in Appendix~\ref{app:lean}, check ids in Appendix~\ref{app:numbers}.
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{xltabular}{\linewidth}{@{}L{6.2cm}L{2.5cm}Y@{}}
+\toprule
+Claim & Status & Check \\
+\midrule
+\endfirsthead
+\toprule
+Claim & Status & Check \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{@{}l}{\footnotesize\itshape\color{soft}continued on the next page} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:scope}: scope and names}} \\*
+The two locks of Table~\ref{tab:locks}: pins, 79 commitments, 9 positions, 4 pinned, at most 120 arrangements; tags, 113 commitments, 8 positions, 3 groups, at most 1 arrangement & \sScript & \lean{scripts.pqv_constants_v1_v2} \\
+The earlier notes \texttt{favilla-key.pdf} and \texttt{results.pdf} are in the tree of \texttt{e79a383}, the commit that the links pin & \sScript & \lean{round2.notes_pdfs_at_commit} \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:quantum}: quantum figures}} \\*
+The rule: about $2^{\beta/2}$ evaluations, one after another on one coherent machine; ``the evaluations also have to finish before the spend is confirmed'' & \sPaper, \sScript & \lean{scripts.a1_2_rule_text}, \lean{scripts.a1_4_quote} \\
+$2^{40}$ and $2^{44}$ are $80/2$ and $88/2$, and half of Lean's $\alpha$ exponents & \sScript & \lean{scripts.a1_3_grover} \\
+The at-rest bound is $(Q+1)\,E\,2^{-159}$, about 150 bits for $E$ below a thousand (the paper's count of committed values and chain links) & \sLean, \sScript & \lean{Malleable.HashChain.advantage_distinct_le_160}; \lean{scripts.a2_2_floor} \\
+$2^{75}$ is half that exponent; $2^{75.6}$ to $2^{76.4}$ for 79 or 113 commitments (a reading; the paper gives no derivation) & \sScript & \lean{scripts.a2_3_sqrt75}, \lean{scripts.a2_4_about_76} \\
+12 words are 128 bits of entropy and 24 words 256; Grover's count is about $2^{64}$ and $2^{128}$ evaluations ($2^{63.65}$ and $2^{127.65}$ with the factor $\pi/4$). The cost model is an estimate: no quantum statement is proved, and no quantum random-oracle version is planned & \sScript (the arithmetic), \sOpen (the estimate) & \lean{round2.bip39_words_grover} \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:nonce}: a fresh nonce per round}} \\*
+The signer of Theorem~2: one request, uniform fresh nonces after the message, first passing round, at most $T$ rounds & \sLean & \lean{Script.Construction.unforgeable}, \lean{Script.Construction.sign_eq_some_iff} \\
+Theorem~2 at a 32-byte nonce, the nonce term over $2^{256}$, for the lock with tags and the KEY's lock with pins; $2^{-127.4}$ and $2^{-126.2}$ at $Q_c=T=2^{64}$ (an instance of the abstract construction; no Lean model of the phone and the KEY) & \sLean, \sPaper, \sScript & \lean{Script.Construction.unforgeable_nonce32}, \lean{Josh.nonce32_card}, \lean{PQSB.tags_lock_in_flight_real_80_nonce32}, \lean{PQSB.tags_lock_in_flight_real_88_nonce32}, \lean{PQSB.favilla_key_lock_in_flight_80_nonce32}, \lean{PQSB.favilla_key_lock_in_flight_88_nonce32}; \lean{scripts.nonce_terms} \\
+A room used as the nonce space makes the nonce term at least 1 ($|R|\le T$, $T\ge3$) & \sLean & \lean{Josh.nonce_term_ge_one_of_small_room} \\
+A counter known in advance beats the bound by about 7.9 and 3.9 bits (Remark~3) & \sPaper, \sScript & \lean{scripts.remark3_bits} \\
+The KEY refuses a payment with a nonce output: at most two outputs (525), standard forms only (530), no value 0 (544); \texttt{main} has the same \texttt{pqv.c} as \texttt{29e1a6f} & \sRun, \sScript & \lean{keyharness.spend_three_outputs}, \lean{keyharness.spend_nonstandard_spk}, \lean{keyharness.spend_value_zero}; \lean{scripts.a3_10_two_outputs}, \lean{scripts.a3_11_standard_forms}, \lean{scripts.a3_12_value_zero}, \lean{scripts.pqv_main_is_29e1a6f} \\
+The KEY checks a range for sequence and locktime, not a value, and has no room; its record refuses a different request after the first (one signing request per vault) & \sRun, \sScript & \lean{keyharness.spend_timelock_range}, \lean{keyharness.spend_never_twice}; \lean{scripts.a3_6_seq_locktime_range}, \lean{scripts.a6_12_room_not_in_key} \\
+Uniform draw, order and stop at $T$ in the phone and page code & \sOpen & the code was not seen \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:tags}: the lock with tags}} \\*
+At rest, $(Q+1)\,2^{-152}$, for keys as the builder draws them (a replay of the builder against the Lean model, 200 cases) and for signature checks that obey Core's key rule, and the selection argument in a model of Script read from Core's source & \sLean, \sScript & \lean{PQSB.tags_lock_at_rest_real}, \lean{PQSB.Script.tags_impl}; \lean{round2.builder_tags_conformance} \\
+At rest, for the Lean model of the KEY's derivation at 113 commitments: $(Q(\kappa+2^{-511})+(Q+1)\,2^{-152})(1+2^{-125})$ given that the KEY returns the vault (at least $1-2^{-126}$), against the lock with tags at levels 80 and 88, for signature checks that obey Core's key rule & \sLean, \sScript & \lean{PQSB.favilla_key64_code_at_rest_113}, \lean{PQSB.favilla_key_at_rest_113}, \lean{PQSB.favilla_key64_made_key_113}, \lean{PQSB.favilla_key_made_key_113}, \lean{PQSB.favilla_key_tags_lock_at_rest_80}, \lean{PQSB.favilla_key_tags_lock_at_rest_88}, \lean{PQSB.favilla_key64_tags_lock_at_rest_113}, \lean{PQSB.keyBits_tags_113}, \lean{PQSB.key_rho_113}; \lean{key113.sampler}, \lean{key113.numerics} \\
+Up to $2^{12}$ vaults of 113 commitments from the same words (opening a commitment; not stated against the lock with tags) & \sLean, \sScript & \lean{PQSB.favilla_key_multi_at_rest_113}, \lean{PQSB.favilla_key_multi_per_vault_at_rest_113}; \lean{key113.several_vaults} \\
+\texttt{pqv\_derive} of V2 is that of V1 with \texttt{PQV\_N} replaced by \texttt{L->n}; the coarse value is the top bits & \sScript & \lean{key113.pqv_derive_same}, \lean{key113.coarse_is_top_bits}, \lean{key113.dry_run_reads_coarse_only}, \lean{key113.mask_is_mod}, \lean{key113.cells} \\
+V2's derivation agrees with the Lean 64-byte model on 64 vaults at levels 64, 72, 80, 88 (every column; derivation only) & \sRun (once, logged) & \texttt{key113\_conformance.log}; no check id \\
+In flight: three terms; $\alpha\le2^{-79.999}$ and $2^{-87.999}$; the honest work does not enter $\alpha$ & \sLean & \lean{PQSB.tags_lock_in_flight_real_80}, \lean{PQSB.tags_lock_in_flight_real_88}, \lean{PQSB.tags_alpha_80}, \lean{PQSB.tags_alpha_88}, \lean{PQSB.tags_forgerBound_real_80}, \lean{PQSB.tags_forgerBound_real_88} \\
+\texttt{TagsAimOk} is a safety hypothesis: a signer that never returns meets it & \sLean & \lean{PQSB.TagsAimOk}, \lean{PQSB.tagsAimOk_never} \\
+\texttt{solve\_tags} returns tags the rule accepts (a sample of 20 orders) & \sScript & \lean{scripts.a4_11_solve_tags} \\
+The KEY's lock with tags equals the builder's, byte for byte; lengths $(56,59^7)$ and $(55,59^7)$; cap 1; 113 commitments, 8 positions & \sRun, \sScript & \lean{keyharness.v2_layout_equal}, \lean{keyharness.spend_cap_one}; \lean{scripts.pqv_constants_v1_v2}, \lean{scripts.a4_3_layout_vs_lean}, \lean{scripts.a4_4_lengths}, \lean{scripts.a4_5_cap} \\
+The KEY derives 113 commitments in 113 distinct cells for the lock with tags, and an independent derivation agrees; for the lock with pins the derivation agrees with the Lean model at \texttt{09174b0} and at \texttt{991c95c} (derivation only; 11 random seeds per level, with fixed and rigged cases) & \sRun & \lean{keyharness.v2_cells}, \lean{keyharness.v2_derive_python}, \lean{keyharness.conformance_09174b0}, \lean{keyharness.conformance_991c95c} \\
+The honest tries are $2^{27.46}$ and $2^{35.46}$ (tags), $2^{4.33}$ fewer than for pins at level 80 (simulated inputs) & \sScript & \lean{scripts.a6_3_tries} \\
+The KEY in flight at 113 commitments (KEY-derived scalars) & \sOpen & none \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:wide}: wider commitments}} \\*
+The hash-chain proposition at $2^{256}$ values (and $2^{160}$) is not a lock theorem; the lock theorems are stated for 20-byte HASH160 commitments & \sLean & \lean{Malleable.HashChain.advantage_distinct_le_256}, \lean{Malleable.HashChain.advantage_distinct_le_160}, \lean{PQSB.Script.tags_impl}, \lean{PQSB.tags_lock_at_rest_real} \\
+The present disjointness argument does not apply at 32 bytes: the layout whose links are all SHA-256 is not \texttt{Shaped}, and the conclusion of \texttt{hdisj\_links\_of} is false for it & \sLean & \lean{Josh.not_shaped_of_last_sha256}, \lean{Josh.allSha256_not_shaped}, \lean{Josh.allSha256_inner}, \lean{Josh.last32_links_not_disjoint}, \lean{Josh.read_sha256_surj}, \lean{Josh.last32_hits_secret} \\
+That a new argument exists, and that the other lock theorems carry over to 32-byte pushes & \sOpen & none \\
+The commitments alone: about $2^{124}$ by the rule & \sScript & \lean{scripts.a5_4_wide_hash} \\
+Script sizes 2,933 and 4,042 bytes at 32-byte commitments; both above 2,800, and 4,042 above 3,600 & \sScript & \lean{scripts.a5_7_sizes32} \\
+The classical leak term for the unknown part of the scalars: at most $2^{-197}$ (about $2^{-197.7}$) at the KEY's cell width, times the count $(Q+1)\,79+\binom{79}{2}$ of the leak game, so at most $2^{-190.7}$ per query; at most $2^{-192}$ in place of $2^{-197}$ for any width above $2^{200}$ and $E\le124$ & \sLean, \sScript & \lean{PQSB.leak_term_key79}, \lean{PQSB.favilla_eps_79}, \lean{PQSB.favilla_eps_le_192}, \lean{PQSB.offGen_le_key79}; \lean{leans.leak_units} \\
+That term read by the rule as about $2^{95.7}$ per query for the 79 scalars, and about $2^{95.2}$ for the 113 scalars (by hand); a limit on what the bound can show, not an attack & \sHand, \sOpen & none \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:picker}: a searcher that picks}} \\*
+Outside Theorem~2 as stated: a searcher that picks (the forger only names the message); outside every theorem: a bound for the whole picking strategy & \sHand (definitions read) & \lean{Script.Move}, \lean{Script.Construction.experiment} \\
+The answer of the first passing round: at most $\alpha$ per try; a pick among the $N$ passing answers: at most $N\alpha$ per try, whatever the nonces and the oracle were; at the real locks at levels 80 and 88 (for the lock with tags, a signer whose tags the rule accepts) & \sLean & \lean{Script.Construction.ForgerBound.sign_le}, \lean{Script.Construction.ForgerBound.pick_le}, \lean{Script.Construction.ForgerBound.sign_label_le}, \lean{Script.Construction.ForgerBound.pick_label_le}, \lean{PQSB.tags_rounds_real_80}, \lean{PQSB.tags_rounds_real_88}, \lean{PQSB.segwit_rounds_real_80}, \lean{PQSB.segwit_rounds_real_88} \\
+The same $N\alpha$ for $N$ answers fixed before the challenge & \sLean & \lean{Script.Construction.ForgerBound.union}, \lean{Script.Construction.ForgerBound.union_tries}, \lean{PQSB.tags_pick_real_80}, \lean{PQSB.tags_pick_real_88}, \lean{PQSB.segwit_pick_real_80}, \lean{PQSB.segwit_pick_real_88} \\
+A signer that runs $T$ rounds caps a pick at $T\alpha$ & \sLean & \lean{Script.Construction.ForgerBound.pick_le_rounds} \\
+In a toy construction with uniform signer-drawn nonces, a pick gets exactly $N$ times the chance of the first passing round (strictly more from $N=2$), except with probability at most $\frac{T(T-1)}2\bigl(\frac1{|R|}+\frac1m\bigr)$; the factor $N$ cannot be dropped from $\alpha$ alone & \sLean & \lean{Josh.PickToy.sign_vs_pick}, \lean{Josh.PickToy.sign_lt_pick}, \lean{Josh.PickToy.distinct_answers_typical}, \lean{Josh.PickToy.pick_typical}, \lean{Josh.PickToy.sign_label_eq}, \lean{Josh.PickToy.pick_label_eq}, \lean{Josh.UnionToy.union_tight} \\
+Step 3 of Theorem~2 for a signer that may reply with any of $n$ outcomes: the puzzle term becomes $n\,(Q_c+1)\,\alpha$ & \sLean & \lean{Script.Construction.ForgerBound.step3_pick} \\
+That the real locks attain $N\alpha$ (a lower bound needs disjoint sets of challenges, each of chance at least $p$); a bound for a whole picking strategy & \sOpen & none (the general lower bound: \lean{Script.Construction.pick_ge_of_disjoint}) \\
+For the plan priced here, $N/\theta+1/(N\alpha)\ge2/\sqrt{\theta\alpha}$ and the least value is reached; a cap on $N$ below the plan's own choice costs more & \sLean, \sScript & \lean{Josh.pair_cost_ge}, \lean{Josh.pair_cost_at_opt}, \lean{Josh.pair_cost_isLeast}, \lean{Josh.pair_cost_cap}; \lean{scripts.a6_5_amgm}, \lean{scripts.a6_10_cap} \\
+That the plan priced here costs $N/\theta+1/(N\alpha)$ (the reading of the game); Josh's two-sided count has no Lean statement & \sHand & none \\
+Costs $2^{54.73}$, $2^{62.73}$ (tags) and $2^{56.94}$, $2^{64.94}$ (pins) for the plan priced here, within 1.94 bits of Josh's $2^{55}$ and $2^{64}$ (a two-sided count) & \sScript & \lean{scripts.a6_6_tags_cost}, \lean{scripts.a6_7_pins_cost}, \lean{scripts.a6_8_right_size} \\
+About 6 passing answers: $\log_26=2.6$ bits, $2^{80}/6$; $e^{-6}=1/403$ & \sScript & \lean{scripts.a6_14_six} \\
+Loss $\log_2(6M)$ over $M$ payment variants; a bound for every picker & \sHand, \sOpen & none \\
+\end{xltabular}
+\endgroup
+
+\subsection{What was not checked}
+
+\begin{itemize}
+\item The phone and page code (\texttt{phone.py}, \texttt{core.js}): whether the nonce draw is uniform, the rounds are in order and the search stops at $T$.
+\item The KEY's spend was run for its gates, its record and its cap, at test layouts (level bytes \texttt{0x80} and \texttt{0x00}), because a real level-80 search is about $2^{27}$ tries; the output and timelock gates do not depend on the level and also ran at \texttt{0xD0}. That the KEY writes its record to flash before the openings leave, in the glue code, was not run.
+\item Lean's model of the KEY against \texttt{pqv.c}: read by hand and tested on the conformance vaults (derivation only), not proved. \texttt{parse\_req}, the script and the spend are tested by the C driver, at test layouts, not proved.
+\item The conformance of V2's derivation with the Lean model was run once and logged; it is not a registered check. \texttt{pqv\_conformance.py} needs a one-token change to compile against \texttt{991c95c} (\texttt{PQV\_N} became \texttt{PQV\_N\_PINS}); the check applies it in memory.
+\item Lean's model of Script against Bitcoin Core: read from Core's source, not run against it. The 3,600-byte limit: taken from the model of qsb2, not from Core.
+\item The simulated inputs (the honest tries, the share of draws that a cap keeps), the rule of thumb itself, and whether the depth of the forgery test changes the deadline or only the count.
+\end{itemize}
+
+%==================================================================================================================
+\appendix
+
+\section{The Lean names}\label{app:lean}
+
+\lead{File and line at the proof commit. Classical forgers, random-oracle model. Names are relative to the namespace \texttt{Introspection}. The axiom audit lists only the three standard axioms for every theorem here except \texttt{hdisj\_links\_of}, which is cited for what it assumes; definitions are not audited.}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{xltabular}{\linewidth}{@{}L{5.9cm}L{5.4cm}Y@{}}
+\toprule
+Name & File and line & Used in \\
+\midrule
+\endfirsthead
+\toprule
+Name & File and line & Used in \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\lean{Malleable.HashChain.advantage_distinct_le} & \lfl{Malleable/HashChain.lean}{2344} & \ref{sec:wide} \\
+\lean{Malleable.HashChain.advantage_distinct_le_256}, \lean{Malleable.HashChain.advantage_distinct_le_160} & \lfl{Josh/HashWidth.lean}{64}, \lfl{Josh/HashWidth.lean}{77} & \ref{sec:quantum}, \ref{sec:wide} \\
+\lean{Josh.not_shaped_of_last_sha256}, \lean{Josh.allSha256_not_shaped}, \lean{Josh.allSha256_inner} & \lfl{Josh/Last32.lean}{35}, \lfl{Josh/Last32.lean}{40}, \lfl{Josh/Last32.lean}{46} & \ref{sec:wide} \\
+\lean{Josh.last32_links_not_disjoint}, \lean{Josh.read_sha256_surj}, \lean{Josh.last32_hits_secret} & \lfl{Josh/Last32.lean}{51}, \lfl{Josh/Last32.lean}{58}, \lfl{Josh/Last32.lean}{67} & \ref{sec:wide} \\
+\lean{Script.Construction.unforgeable} (Theorem~2) & \lfl{Script/Main.lean}{104} & \ref{sec:nonce}, \ref{sec:tags} \\
+\lean{Script.Construction.unforgeable_nonce32} & \lfl{Josh/Nonce32.lean}{69} & \ref{sec:nonce} \\
+\lean{Josh.nonce32_card}, \lean{Josh.nonce_term_ge_one_of_small_room} & \lfl{Josh/Nonce32.lean}{36}, \lfl{Josh/Nonce32.lean}{46} & \ref{sec:nonce} \\
+\lean{Script.Construction.sign_eq_some_iff} & \lfl{Script/Signer.lean}{88} & \ref{sec:nonce} \\
+\lean{Script.Move} (\texttt{request}) & \lfl{Script/Basic.lean}{96} & \ref{sec:picker} \\
+\lean{Script.Construction.experiment} & \lfl{Script/Basic.lean}{132} & \ref{sec:nonce}, \ref{sec:picker} \\
+\lean{Script.Construction.ForgerBound} & \lfl{Script/Basic.lean}{152} & \ref{sec:picker} \\
+\lean{Script.Construction.ForgerBound.union}, \lean{Script.Construction.ForgerBound.union_tries} & \lfl{Josh/Union.lean}{32}, \lfl{Josh/Union.lean}{48} & \ref{sec:picker} \\
+\lean{Script.Construction.ForgerBound.sign_le}, \lean{Script.Construction.ForgerBound.pick_le} & \lfl{Josh/Pick.lean}{190}, \lfl{Josh/Pick.lean}{201} & \ref{sec:picker} \\
+\lean{Script.Construction.ForgerBound.pick_le_rounds}, \lean{Script.Construction.ForgerBound.step3_pick} & \lfl{Josh/Pick.lean}{255}, \lfl{Josh/Pick.lean}{269} & \ref{sec:picker} \\
+\lean{Script.Construction.ForgerBound.sign_label_le}, \lean{Script.Construction.ForgerBound.pick_label_le} & \lfl{Josh/Pick.lean}{290}, \lfl{Josh/Pick.lean}{314} & \ref{sec:picker} \\
+\lean{Script.Construction.pick_ge_of_disjoint} & \lfl{Josh/Pick.lean}{241} & \ref{sec:picker} \\
+\lean{PQSB.tags_rounds_real_80}, \lean{PQSB.tags_rounds_real_88} & \lfl{Josh/PickLock.lean}{33}, \lfl{Josh/PickLock.lean}{53} & \ref{sec:picker} \\
+\lean{PQSB.segwit_rounds_real_80}, \lean{PQSB.segwit_rounds_real_88} & \lfl{Josh/PickLock.lean}{73}, \lfl{Josh/PickLock.lean}{91} & \ref{sec:picker} \\
+\lean{Josh.PickToy.sign_vs_pick}, \lean{Josh.PickToy.sign_lt_pick} & \lfl{Josh/PickToy.lean}{156}, \lfl{Josh/PickToy.lean}{170} & \ref{sec:picker} \\
+\lean{Josh.PickToy.distinct_answers_typical}, \lean{Josh.PickToy.pick_typical} & \lfl{Josh/PickToy.lean}{193}, \lfl{Josh/PickToy.lean}{212} & \ref{sec:picker} \\
+\lean{Josh.PickToy.pick_label_eq}, \lean{Josh.PickToy.sign_label_eq} & \lfl{Josh/PickToy.lean}{254}, \lfl{Josh/PickToy.lean}{294} & \ref{sec:picker} \\
+\lean{PQSB.tags_forgerBound_real_80}, \lean{PQSB.tags_forgerBound_real_88} & \lfl{Josh/UnionLock.lean}{58}, \lfl{Josh/UnionLock.lean}{75} & \ref{sec:tags} \\
+\lean{PQSB.tags_pick_real_80}, \lean{PQSB.tags_pick_real_88} & \lfl{Josh/UnionLock.lean}{152}, \lfl{Josh/UnionLock.lean}{173} & \ref{sec:picker} \\
+\lean{PQSB.segwit_pick_real_80}, \lean{PQSB.segwit_pick_real_88} & \lfl{Josh/UnionLock.lean}{194}, \lfl{Josh/UnionLock.lean}{213} & \ref{sec:picker} \\
+\lean{Josh.UnionToy.union_tight} & \lfl{Josh/UnionToy.lean}{86} & \ref{sec:picker} \\
+\lean{Josh.pair_cost_ge}, \lean{Josh.pair_cost_at_opt} & \lfl{Josh/PairCost.lean}{68}, \lfl{Josh/PairCost.lean}{76} & \ref{sec:picker} \\
+\lean{Josh.pair_cost_isLeast}, \lean{Josh.pair_cost_cap} & \lfl{Josh/PairCost.lean}{85}, \lfl{Josh/PairCost.lean}{103} & \ref{sec:picker} \\
+\lean{PQSB.tags_lock_at_rest_real} & \lfl{PQSB/TagsAtRest.lean}{107} & \ref{sec:tags} \\
+\lean{PQSB.Script.tags_impl} & \lfl{PQSB/TagsPool.lean}{141} & \ref{sec:tags}, \ref{sec:wide} \\
+\lean{PQSB.tags_lock_in_flight_real_80}, \lean{PQSB.tags_lock_in_flight_real_88} & \lfl{Compose/TagsLevels.lean}{156}, \lfl{Compose/TagsLevels.lean}{249} & \ref{sec:tags} \\
+\lean{PQSB.tags_lock_in_flight_real_80_nonce32}, \lean{PQSB.tags_lock_in_flight_real_88_nonce32} & \lfl{Josh/Nonce32.lean}{98}, \lfl{Josh/Nonce32.lean}{124} & \ref{sec:nonce} \\
+\lean{PQSB.tags_alpha_80}, \lean{PQSB.tags_alpha_88} & \lfl{Compose/TagsNum.lean}{92}, \lfl{Compose/TagsNum.lean}{96} & \ref{sec:quantum}, \ref{sec:tags} \\
+\lean{PQSB.TagsAimOk}, \lean{PQSB.tagsAimOk_never} & \lfl{Compose/TagsBridge.lean}{89}, \lfl{Josh/Nonce32.lean}{93} & \ref{sec:tags} \\
+\lean{PQSB.favilla_key_made_key_113}, \lean{PQSB.favilla_key_at_rest_113} & \lfl{Josh/Key113.lean}{233}, \lfl{Josh/Key113.lean}{244} & \ref{sec:tags} \\
+\lean{PQSB.keyBits_tags_113}, \lean{PQSB.key_rho_113} & \lfl{Josh/Key113.lean}{192}, \lfl{Josh/Key113.lean}{199} & \ref{sec:tags} \\
+\lean{PQSB.favilla_key64_made_key_113}, \lean{PQSB.favilla_key64_code_at_rest_113} & \lfl{Josh/Key113x64.lean}{178}, \lfl{Josh/Key113x64.lean}{219} & \ref{sec:tags} \\
+\lean{PQSB.favilla_key_tags_lock_at_rest_80}, \lean{PQSB.favilla_key_tags_lock_at_rest_88} & \lfl{Josh/Key113Lock.lean}{123}, \lfl{Josh/Key113Lock.lean}{136} & \ref{sec:tags} \\
+\lean{PQSB.favilla_key64_tags_lock_at_rest_113} & \lfl{Josh/Key113Lock.lean}{198} & \ref{sec:tags} \\
+\lean{PQSB.favilla_key_multi_at_rest_113}, \lean{PQSB.favilla_key_multi_per_vault_at_rest_113} & \lfl{Josh/Key113Multi.lean}{204}, \lfl{Josh/Key113Multi.lean}{267} & \ref{sec:tags} \\
+\lean{PQSB.favilla_key64_code_at_rest_hmac_key_113} (PRF route: assumes HMAC-SHA512 is a PRF, not the random-oracle model) & \lfl{Josh/Key113Prf.lean}{399} & not cited in the text \\
+\lean{PQSB.favilla_key_made_key}, \lean{PQSB.favilla_key_at_rest} & \lfl{PQSB/FavillaKey.lean}{464}, \lfl{PQSB/FavillaKey.lean}{474} & \ref{sec:scope}, \ref{sec:tags} \\
+\lean{PQSB.favilla_key64_code_at_rest} & \lfl{PQSB/FavillaKey64.lean}{303} & \ref{sec:scope} \\
+\lean{PQSB.favilla_key_lock_in_flight_80}, \lean{PQSB.favilla_key_lock_in_flight_88} & \lfl{Compose/FavillaAlpha.lean}{310}, \lfl{Compose/FavillaAlpha.lean}{275} & \ref{sec:tags} \\
+\lean{PQSB.favilla_key_lock_in_flight_80_nonce32}, \lean{PQSB.favilla_key_lock_in_flight_88_nonce32} & \lfl{Josh/Nonce32.lean}{153}, \lfl{Josh/Nonce32.lean}{185} & \ref{sec:nonce} \\
+\lean{PQSB.segwit_alpha_80}, \lean{PQSB.segwit_alpha_88} & \lfl{Compose/FavillaAlpha.lean}{83}, \lfl{Compose/AlphaNum.lean}{72} & \ref{sec:quantum}, \ref{sec:picker} \\
+\lean{PQSB.favilla_eps_le_192}, \lean{PQSB.favilla_eps_79} & \lfl{Josh/LeakedScalar.lean}{51}, \lfl{Josh/LeakedScalar.lean}{63} & \ref{sec:wide} \\
+\lean{PQSB.leak_term_key79}, \lean{PQSB.offGen_le_key79} & \lfl{Josh/LeakedScalar.lean}{146}, \lfl{Josh/LeakedScalar.lean}{161} & \ref{sec:wide} \\
+\lean{PQSB.Shaped}, \lean{PQSB.hdisj_links_of} & \lfl{PQSB/Layout.lean}{91}, \lfl{PQSB/Layout.lean}{105} & \ref{sec:wide} \\
+\lean{PQSB.favilla_at_rest} (first version) & \lfl{Legacy/FavillaFirst/AtRest.lean}{282} & \ref{sec:scope} \\
+\end{xltabular}
+\endgroup
+
+%==================================================================================================================
+\section{The numbers recomputed}\label{app:numbers}
+
+\lead{Each number with its conditions and the check that recomputes it; a few are marked by hand. The check ids are in five files of the branch.}
+
+{\raggedright Check ids name assertions in \arf{checks_scripts.py}, \arf{checks_keyharness.py}, \arf{checks_key113.py}, \arf{checks_leans.py} and \arf{checks_round2.py}.\par}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{xltabular}{\linewidth}{@{}L{3.3cm}YL{4.1cm}@{}}
+\toprule
+Number & What it is, with its conditions & Check \\
+\midrule
+\endfirsthead
+\toprule
+Number & What it is, with its conditions & Check \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$2^{40}$, $2^{44}$ & $80/2$ and $88/2$: the rule of thumb, evaluations, not proved. Half of Lean's $\alpha$ exponents: 40.0 and 44.0 (tags), 40.05 and 44.05 (pins) & \lean{scripts.a1_3_grover} \\
+149.03, 152.18, 152.70 & $159-\log_2E$ at $E=1000,113,79$: the paper's at-rest bound in bits per query (classical, random-oracle model); $E$ is the paper's count at 1000 and the number of commitments at 113 and 79 & \lean{scripts.a2_2_floor} \\
+74.52, 75.18 & $(159-\log_2E)/2$ at $E=1000$ and $400$: the rule & \lean{scripts.a2_3_sqrt75} \\
+75.02 & $(160-\log_21000)/2$: the second reading of the rule & \lean{scripts.a2_3_sqrt75} \\
+76.35, 76.09; 75.85, 75.59; 76.00 & the rule at $E=79,113$; with links counted ($E=2N$); Lean's flat bound $2^{-152}$ & \lean{scripts.a2_4_about_76} \\
+$2^{63.65}$, $2^{127.65}$ & $(\pi/4)\,2^{n/2}$ for $n=128$ and $256$ uniform bits: Grover's count for the seed of 12 and of 24 words (an estimate, not proved) & \lean{round2.bip39_words_grover} \\
+124.35, 124.09, 123.59 & $(255-\log_2E)/2$ at $E=79,113,226$: the rule for 32-byte commitments, commitments alone & \lean{scripts.a5_4_wide_hash} \\
+1,985; 2,686; 2,933; 4,042 & script sizes in bytes at 20-byte and 32-byte commitments (lock with pins, lock with tags) & \lean{scripts.a5_7_sizes32} \\
+$2^{-197.7}$ & $79\cdot(2^{-204}+2^{-246})$ at the KEY's cell width: the average chance of guessing the unknown part of a scalar, summed over the 79 scalars (Lean: at most $2^{-197}$) & \lean{leans.leak_units} \\
+$2^{-191.4}$; 95.7; 95.3 & $79\cdot2^{-197.7}$ per query (Lean: at most $79\cdot2^{-197}=2^{-190.7}$); its half, the rule (95.7), and the half of the Lean form (95.3): a classical term, then a count of evaluations; not proved & by hand (arithmetic) \\
+95.2 & $-\log_2(113\cdot113\cdot2^{-204})/2$: the same reading for the 113 scalars of the lock with tags & by hand (arithmetic) \\
+$2^{-127.4}$, $2^{-126.2}$ & the nonce term at $Q_c=T=2^{64}$, $|R|=2^{256}$; with the KEY's extras (lock with pins) & \lean{scripts.nonce_terms} \\
+$2^{-16.0}$, $2^{-24.0}$; $2^{-16.1}$, $2^{-24.1}$ & $(Q_c+1)\,\alpha$ at $Q_c=2^{64}$, tags then pins, levels 80 and 88: $64-79.999$ and so on & by hand, arithmetic on Lean's $\alpha$ (recomputed by the content check) \\
+$2^{-143.0}$ & $513\cdot2^{-152}$: the hash term per hash query of the lock with tags & by hand (recomputed by the content check) \\
+128.00; 151.00, 151.87, 152.00 & bits per query at rest at 113 commitments, 12 words; 24 words at $Q=1,11,\ge2^{20}$ (classical, random-oracle model, per vault) & \lean{round2.key_bits_per_query} (the same figures at 79 commitments) \\
+245; 0.0089; $2^{-126}$ & kept bits, rejection per try and error probability of the KEY's sampler at 113 commitments (Lean: at most 0.009) & \lean{key113.sampler} \\
+113; 8; $(56,59^7)$, $(55,59^7)$ & commitments and positions of the KEY's lock with tags; lengths at level 80 and 88; 16 vaults at levels 64, 72, 80, 88 & \lean{scripts.pqv_constants_v1_v2}, \lean{keyharness.v2_layout_equal}, \lean{keyharness.v2_cells} \\
+1,700 & scalars compared per level, V2's \texttt{pqv\_derive} against the Lean 64-byte model, 64 vaults at levels 64, 72, 80, 88, run once & \texttt{key113\_conformance.log}; no check id \\
+1,585 & scalars compared per level, V1's \texttt{pqv\_derive} against the Lean model, levels 80 and 88, at \texttt{09174b0} and at \texttt{991c95c} & \lean{keyharness.conformance_09174b0}, \lean{keyharness.conformance_991c95c} \\
+27.46, 35.46, 31.79, 39.79 & $\log_2(1/\theta)$: honest tries of the lock with tags and the lock with pins, levels 80 and 88 (simulated inputs) & \lean{scripts.a6_3_tries} \\
+54.73, 62.73; 56.94, 64.94 & $1+(\log_2\tfrac1\theta-\log_2\alpha)/2$: the least cost of the plan priced here, success about 0.6, one plan & \lean{scripts.a6_6_tags_cost}, \lean{scripts.a6_7_pins_cost} \\
+$-0.27$, $-1.27$, $+1.94$, $+0.94$ & these costs minus Josh's 55 and 64; at most 1.94 bits in absolute value & \lean{scripts.a6_8_right_size} \\
+54.47 & the plan priced here for tags at level 80 at success chance $0.5$ & by hand (recomputed by the content check) \\
+2.585; 77.41; 403 & $\log_26$; $79.999-\log_26$; $e^6$ & \lean{scripts.a6_14_six} \\
+30.05, 38.05; about $2^{24}$ & $\log_2(6/\theta)$ at levels 80 and 88, tags: the size of Josh's room; the nonce term with a room of $2^{30}$ nonces and about $2^{27.5}$ rounds & by hand (recomputed by the content check) \\
+7.86, 3.86 & the paper's Remark~3 gain at levels 80 and 88, lock with tags (about 7.9 and 3.9 in the paper) & \lean{scripts.remark3_bits} \\
+\end{xltabular}
+\endgroup
+
+\end{document}
