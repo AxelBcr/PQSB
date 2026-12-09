@@ -57,6 +57,32 @@ import Introspection
 #print axioms Introspection.PQSB.tags_pick_real_88
 #print axioms Introspection.PQSB.segwit_pick_real_80
 #print axioms Introspection.PQSB.segwit_pick_real_88
+#check @Introspection.Script.Construction.ForgerBound.pick_le
+#print axioms Introspection.Script.Construction.ForgerBound.sign_le
+#print axioms Introspection.Script.Construction.ForgerBound.pick_le
+#print axioms Introspection.Script.Construction.ForgerBound.pick_le_rounds
+#print axioms Introspection.Script.Construction.ForgerBound.step3_pick
+#print axioms Introspection.Script.Construction.ForgerBound.sign_label_le
+#print axioms Introspection.Script.Construction.ForgerBound.pick_label_le
+#print axioms Introspection.Script.Construction.exists_picker
+#print axioms Introspection.Script.Construction.honest_imp_pick
+#print axioms Introspection.Script.Construction.passing_card_pos
+#print axioms Introspection.Script.challenges_collide_pair
+#print axioms Introspection.Script.challenges_collide
+#print axioms Introspection.Josh.PickToy.opens_eq
+#print axioms Introspection.Josh.PickToy.pick_eq
+#print axioms Introspection.Josh.PickToy.pick_eq_of_distinct
+#print axioms Introspection.Josh.PickToy.sign_vs_pick
+#print axioms Introspection.Josh.PickToy.sign_lt_pick
+#print axioms Introspection.Josh.PickToy.distinct_answers_typical
+#print axioms Introspection.Josh.PickToy.pick_typical
+#print axioms Introspection.Josh.PickToy.sign_label_eq
+#print axioms Introspection.Josh.PickToy.pick_label_eq
+#print axioms Introspection.Script.prEvent_uniformTable_cell_mem
+#print axioms Introspection.PQSB.tags_rounds_real_80
+#print axioms Introspection.PQSB.tags_rounds_real_88
+#print axioms Introspection.PQSB.segwit_rounds_real_80
+#print axioms Introspection.PQSB.segwit_rounds_real_88
 #check @Introspection.Josh.pair_cost_ge
 #print axioms Introspection.Josh.pair_cost_ge
 #print axioms Introspection.Josh.pair_cost_sub
