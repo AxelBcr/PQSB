@@ -1,0 +1,68 @@
+{
+  "claims": {
+    "A6.1": {
+      "checks": [
+        {"type": "lean", "name": "Introspection.Script.Construction.ForgerBound.sign_le"},
+        {"type": "lean", "name": "Introspection.Script.Construction.ForgerBound.pick_le"},
+        {"type": "lean", "name": "Introspection.Script.Construction.ForgerBound.sign_label_le"},
+        {"type": "lean", "name": "Introspection.Script.Construction.ForgerBound.pick_label_le"},
+        {"type": "lean", "name": "Introspection.Script.Construction.pick_ge_of_disjoint"},
+        {"type": "lean", "name": "Introspection.PQSB.tags_rounds_real_80"},
+        {"type": "lean", "name": "Introspection.PQSB.tags_rounds_real_88"},
+        {"type": "lean", "name": "Introspection.PQSB.segwit_rounds_real_80"},
+        {"type": "lean", "name": "Introspection.PQSB.segwit_rounds_real_88"},
+        {"type": "lean", "name": "Introspection.Josh.UnionToy.forgerBound"},
+        {"type": "lean", "name": "Introspection.Josh.PickToy.sign_vs_pick"},
+        {"type": "lean", "name": "Introspection.Josh.PickToy.sign_lt_pick"},
+        {"type": "lean", "name": "Introspection.Josh.PickToy.distinct_answers_typical"},
+        {"type": "lean", "name": "Introspection.Josh.PickToy.pick_typical"},
+        {"type": "lean", "name": "Introspection.Josh.PickToy.sign_label_eq"},
+        {"type": "lean", "name": "Introspection.Josh.PickToy.pick_label_eq"},
+        {"type": "script", "id": "pick.toy_per_run"},
+        {"type": "script", "id": "pick.toy_typical"},
+        {"type": "script", "id": "pick.toy_label_experiment"}
+      ],
+      "proves": "Model: a signer draws T nonces uniformly and independently and runs one round per nonce on the message m (oracle table chal); a round passes when its search returns a payload. Theorem 2's signer answers with the first passing round. A searcher that sees the N passing answers can hand back any of them, so it wins a try as soon as some passing answer is satisfied by the other message (PickOpens; Construction.exists_picker: this is the win of the best picker). Upper bounds, for every construction with ForgerBound alpha, every table and every nonce vector (so also uniformly drawn nonces): the first passing round is satisfied by a fresh uniform challenge of another message with probability at most alpha (ForgerBound.sign_le) and a pick among the N passing answers with probability at most N * alpha (ForgerBound.pick_le); the same two bounds in the experiment itself, table and nonces uniform and the other message a label (m', rho') of the table with m' != m: alpha, and q * alpha when at most q rounds pass (sign_label_le, pick_label_le). At the real locks, for any table and nonces: first passing round at most alpha, a pick at most N * alpha, with alpha = 2^-79.999 and 2^-87.999 (tags, levels 80 and 88) and 2^-80.093 and 2^-88.093 (pins, levels 80 and 88) (tags_rounds_real_80, _88, segwit_rounds_real_80, _88). Lower bound in general, under two hypotheses that ForgerBound does not give: if different passing answers are satisfied by disjoint sets of challenges and each is satisfied with probability at least p, a pick is satisfied with probability at least N * p, and exactly the sum of the single-answer probabilities in the disjoint case (Construction.pick_ge_of_disjoint, pick_eq_sum_of_disjoint). Lower bound, in the toy of UnionToy (ForgerBound 1/m, UnionToy.forgerBound): for every run (any table, any nonces) the first passing round is satisfied with probability exactly 1/m, and when no two passing rounds have the same challenge a pick with probability exactly N/m = N * alpha, strictly more from N = 2 (PickToy.sign_vs_pick, sign_lt_pick); with the nonces and the oracle table drawn uniformly, a run is of that kind except with probability at most T(T-1)/2 * (1/|R| + 1/m) (distinct_answers_typical, pick_typical); in the experiment itself, P[the signer answers and the other message is satisfied by its answer] = alpha * P[the signer answers] and P[exactly q passing rounds with different challenges and a pick satisfies the other message] = q * alpha * P[exactly q passing rounds with different challenges] (sign_label_eq, pick_label_eq). So the nonce draw does not change the factor: the first passing round has alpha, a pick among N answers has N * alpha, attained. The Python module enumerates the toy exactly (all tables, all nonce vectors) from its own definitions of search, check, variants and the oracle, and asserts the same equalities and bounds on small parameters.",
+      "caveat": "An upper bound for the real locks and an exact value in a TOY: the toy gives different answers disjoint challenge sets, which is why N * alpha is attained; that a picker at the real lock reaches N * alpha needs a lower bound on the single-answer probability (ForgerBound is an upper bound per answer) and challenge sets for different answers that are disjoint or nearly so (pick_ge_of_disjoint is the exactly disjoint case; overlaps are not treated), neither of which the paper proves. Per try, for one other message (m', rho'): Q tries are ForgerBound.union_tries, a factor Q; a choice of m' that depends on the answers is covered only for the puzzle term of Step 3 (ForgerBound.step3_pick, mapped as pick.step3). It is not a bound on the whole game of a picking signer (Theorem 2 has no picking signer), and the owner's side N/theta and the sum N/theta + 1/(N alpha) are the draft's model (A6.3, A6.5). What a signer-drawn nonce changes is the NUMBER of answers, not the factor per answer: N <= T (ForgerBound.pick_le_rounds), so a signer that hands out T nonces caps the picker at T * alpha. The Python enumeration checks the Lean reading of the toy on small parameters (m from 4 to 9, 3 rounds); the Lean theorems are the proofs."
+    },
+    "A6.2": {
+      "checks": [],
+      "proves": "No check. The first half ('in Theorem 2 the forger only names the message') is a reading of Construction.wins (Script/Basic.lean:122-128: the reply to the request for m is Construction.sign, the first passing round, whatever else the adversary does) and the second half is an absence statement that no theorem can prove.",
+      "caveat": "'A searcher that picks is outside every theorem we have' is no longer exactly true: ForgerBound.pick_le, pick_label_le and tags_rounds_real_80 and siblings (Josh/Pick.lean, PickLock.lean) bound a picker's success per try by N * alpha, and ForgerBound.step3_pick gives n * (Qc + 1) * alpha for the puzzle term of Theorem 2 when the signer may reply with any of n outcomes. What is outside is the whole game with a picking signer (all terms of Theorem 2 with N answers, the owner's phase, a deadline), so the sentence should say 'outside Theorem 2' and 'the per-try term is in Lean'. Keep the claim as scope."
+    }
+  },
+  "new_claims": [
+    {
+      "id": "pick.cap",
+      "text": "A signer that hands out only T nonces limits a searcher that picks among its passing answers to T * alpha per try, whatever the nonces: the number of nonces is a cap on N.",
+      "checks": [
+        {"type": "lean", "name": "Introspection.Script.Construction.ForgerBound.pick_le_rounds"},
+        {"type": "lean", "name": "Introspection.Script.Construction.ForgerBound.pick_le"},
+        {"type": "script", "id": "pick.toy_per_run"}
+      ],
+      "proves": "N <= T, so the bound N * alpha of pick_le gives T * alpha for every construction with ForgerBound alpha, every oracle table and every nonce vector of a signer that runs T rounds (pick_le_rounds). The enumeration of the toy asserts pick <= T * alpha on every run.",
+      "caveat": "An upper bound per try for one other message; it says that a smaller room caps N, not that the room can be enforced (A6.12: the phone enforces it today) and not what the cap costs the owner (the cost of the owner's side N/theta is the draft's model)."
+    },
+    {
+      "id": "pick.step3",
+      "text": "Step 3 of the proof of Theorem 2 for a signer that may reply with any of n outcomes of its rounds: the puzzle term (Qc + 1) * alpha becomes n * ((Qc + 1) * alpha).",
+      "checks": [
+        {"type": "lean", "name": "Introspection.Script.Construction.ForgerBound.step3_pick"}
+      ],
+      "proves": "For n outcomes r i of the signing rounds (nonce, payload and challenge of a passing round, each payload found by the search at its challenge), fixed before the table is sampled, and an adversary that reads at most Qc labels and outputs one more: the probability over the uniform table that for some i the adversary's run, with the reply and the table patched as for the outcome r i, is won on a new message by a variant of the payload of r i is at most n * ((Qc + 1) * alpha). A signer that picks the outcome with hindsight wins exactly on that event.",
+      "caveat": "Only the puzzle term (Step 3). The other terms of Theorem 2 (the nonce term, the simulator term Gamma and the two base-game advantages) are not re-proved for a picking signer, so this is not Theorem 2 for a picker."
+    }
+  ],
+  "draft_problems": [
+    {
+      "claim": "A6.2",
+      "problem": "'a searcher that picks is outside every theorem we have' (also H.3, 'nothing below is new Lean work') is not exactly true on this branch: ForgerBound.union, ForgerBound.pick_le, ForgerBound.pick_label_le and the four lock theorems (tags_rounds_real_80, _88, segwit_rounds_real_80, _88) state, for every nonce vector and oracle table of a signer, that a searcher that picks among its N passing answers wins a try with probability at most N * alpha, and PickToy shows N * alpha attained in a toy with uniform nonces. What stays outside is Theorem 2's whole game with a picking signer and the owner-side cost. Suggested wording: 'a searcher that picks is outside Theorem 2; its per-try success is at most N * alpha (a union bound, checked in Lean), and the cost of the whole search is not proved'.",
+      "evidence": "Paper/introspection-lean/Introspection/Josh/Pick.lean (ForgerBound.pick_le, pick_label_le, step3_pick); PickToy.lean (sign_vs_pick, pick_label_eq); PickLock.lean; ledger.md A6.2 and A6.4"
+    },
+    {
+      "claim": "A6.1",
+      "problem": "Minor precision: the factor N is per try and per answer held; with the same signer-drawn nonces a signer that hands out only T nonces caps N at T (ForgerBound.pick_le_rounds), so 'a signer-drawn nonce does not fix it' is true of the factor N per answer, while the number of answers the searcher gets to choose among is what the signer controls by the room it hands out (A6.11, A6.12). The sentence is right as written ('while the searcher still chooses among the answers'); the cap is the fix that A6.10 prices.",
+      "evidence": "Paper/introspection-lean/Introspection/Josh/Pick.lean (ForgerBound.pick_le_rounds); ledger.md A6.1, A6.10, A6.11"
+    }
+  ]
+}
