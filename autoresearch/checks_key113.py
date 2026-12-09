@@ -8,6 +8,7 @@ favilla-key clones at 09174b0 (V1, pins, `PQSB/favilla-key`) and 991c95c (V2, ta
 import math
 import random
 import re
+import subprocess
 from fractions import Fraction
 from pathlib import Path
 
@@ -21,6 +22,14 @@ PQV_H2 = PQSB_DIR / "favilla-key-main" / "g0" / "src" / "pqv.h"
 
 def _read(path):
     return Path(path).read_text(encoding="utf-8")
+
+
+def _at_commit(pqv_c, prefix):
+    """Read pqv.c only if its clone is at the commit the claims name."""
+    head = subprocess.run(["git", "-C", str(pqv_c.parents[2]), "rev-parse", "HEAD"], capture_output=True,
+                          text=True, check=True).stdout.strip()
+    assert head.startswith(prefix), "%s is at %s, the claims name %s" % (pqv_c.parents[2].name, head[:7], prefix)
+    return _read(pqv_c)
 
 
 def _function(src, header):
@@ -42,7 +51,7 @@ def _define(header_src, name):
 def _curve_order():
     """The secp256k1 order, read from Sampling.lean and from the bytes of NN in pqv.c, which must agree."""
     lean = int(re.search(r"def curveOrder : ℕ := (0x[0-9A-Fa-f]+)", _read(LEAN / "PQSB" / "Sampling.lean")).group(1), 16)
-    nn = re.search(r"NN\[32\] = \{(.*?)\};", _read(PQV_V2), re.S).group(1)
+    nn = re.search(r"NN\[32\] = \{(.*?)\};", _at_commit(PQV_V2, "991c95c"), re.S).group(1)
     c = int.from_bytes(bytes(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", nn)), "big")
     assert len(re.findall(r"0x([0-9A-Fa-f]{2})", nn)) == 32 and lean == c, "curve order of Sampling.lean and pqv.c differ"
     return c
@@ -50,7 +59,7 @@ def _curve_order():
 
 def _loosest_L():
     """L of the cells: bounds(59) in pqv_derive, with the formulas of bounds() checked in the text."""
-    src = _read(PQV_V2)
+    src = _at_commit(PQV_V2, "991c95c")
     assert "int b = D - 28;" in src and "u_set_pow2(L, 8 * b - 1); u_sub(L, L, one);" in src
     assert "bounds(59, a, Lm);" in _function(src, "int pqv_derive(")
     return 2 ** (8 * (59 - 28) - 1) - 1
@@ -66,6 +75,24 @@ def _cells(n_scalars):
 def _lean_literal(path, theorem):
     m = re.search(r"theorem " + theorem + r" :\s*freeWidth \(2 \^ 247 - 1\) \d+ =\s*(\d+) :=", _read(LEAN / path))
     assert m, "no literal for " + theorem
+    return int(m.group(1))
+
+
+def _theorem_text(path, name):
+    src = _read(LEAN / path)
+    i = src.index("theorem " + name + " ")
+    return src[i:src.index(":= by", i)]
+
+
+def _lean_rho_bound(path, name):
+    m = re.search(r"≤ (\d+) / (\d+)\s*$", _theorem_text(path, name).strip())
+    assert m, "no rho bound in " + name
+    return Fraction(int(m.group(1)), int(m.group(2)))
+
+
+def _lean_error_exponent(path, name):
+    m = re.search(r"≤\s*\(2 \^ (\d+)\)⁻¹\s*$", _theorem_text(path, name).strip())
+    assert m, "no 2^-k bound in " + name
     return int(m.group(1))
 
 
@@ -88,19 +115,25 @@ def _sampler_113():
         _, spread = _cells(n_scalars)
         k = spread.bit_length()
         rho[n_scalars] = Fraction(2 ** k - spread, 2 ** k)
-    assert Fraction(39, 100) < rho[79] <= Fraction(157, 400), "rho at 79 (Lean: key_rho)"
-    assert Fraction(88, 10000) < rho[113] <= Fraction(9, 1000), "rho at 113 (Lean: key_rho_113)"
+    lean_rho79 = _lean_rho_bound("PQSB/FavillaKey.lean", "key_rho")
+    lean_rho113 = _lean_rho_bound("Josh/Key113.lean", "key_rho_113")
+    assert Fraction(39, 100) < rho[79] <= lean_rho79, "rho at 79 (Lean: key_rho)"
+    assert Fraction(88, 10000) < rho[113] <= lean_rho113, "rho at 113 (Lean: key_rho_113)"
     ckey_fail = Fraction(2 ** 256 - (n - 1), 2 ** 256)           # a uniform 32-byte string is no secret key
     assert ckey_fail <= Fraction(1, 2 ** 127), "first try of the co-signature key (Lean: ckey_le)"
     assert -math.log2(ckey_fail) > 127.6
     # the refusal is `ctr > 64` after try ctr: tries 0 .. 65, so C + 1 = 66, for each scalar and for ckey
-    src = _function(_read(PQV_V2), "int pqv_derive(")
+    src = _function(_at_commit(PQV_V2, "991c95c"), "int pqv_derive(")
     assert len(re.findall(r"if \(ctr > 64\) return PQV_E_INTERNAL;", src)) == 2
     tries = 66
     err79 = 79 * rho[79] ** tries + Fraction(1, 2 ** 127) + Fraction(1, 2 ** 147)
     err113 = 113 * rho[113] ** tries + Fraction(1, 2 ** 127) + Fraction(1, 2 ** 147)
-    assert err79 <= Fraction(1, 2 ** 82), "Lean key_num"
-    assert err113 <= Fraction(1, 2 ** 126), "Lean key_num_113"
+    k79 = _lean_error_exponent("PQSB/FavillaKey.lean", "key_num")
+    k113 = _lean_error_exponent("Josh/Key113.lean", "key_num_113")
+    assert (k79, k113) == (82, 126)
+    assert err79 <= Fraction(1, 2 ** k79), "Lean key_num"
+    assert err113 <= Fraction(1, 2 ** k113), "Lean key_num_113"
+    assert err113 > Fraction(1, 2 ** (k113 + 1)), "2^-126 is tight to a factor of 2 (2^-127 is the co-signature key)"
     # at 113 the scalars cost nothing: the error is the co-signature key and the 2^-147 term
     assert 113 * rho[113] ** tries < Fraction(1, 2 ** 430)
     assert err113 > Fraction(1, 2 ** 127)
@@ -162,8 +195,8 @@ def _numerics_113():
 @check("key113.pqv_derive_same")
 def _derive_same():
     # V2 (991c95c) is V1 (09174b0) with N_ = L->n for PQV_N: the model of FavillaKey.lean with N = E = 113
-    v1 = _function(_read(PQV_V1), "int pqv_derive(")
-    v2 = _function(_read(PQV_V2), "int pqv_derive(")
+    v1 = _function(_at_commit(PQV_V1, "09174b0"), "int pqv_derive(")
+    v2 = _function(_at_commit(PQV_V2, "991c95c"), "int pqv_derive(")
     h2 = _read(PQV_H2)
     assert _define(h2, "PQV_N_TAGS") == 113 and _define(h2, "PQV_N_PINS") == 79 and _define(h2, "PQV_N_MAX") == 113
     assert _define(h2, "PQV_P") == 204
@@ -192,8 +225,8 @@ def _derive_same():
 @check("key113.coarse_is_top_bits")
 def _coarse():
     # the leak of the model (keyLeak, topBits) is s >> 204: pqv_coarse is the same in V1 and V2
-    f1 = _function(_read(PQV_V1), "void pqv_coarse(")
-    f2 = _function(_read(PQV_V2), "void pqv_coarse(")
+    f1 = _function(_at_commit(PQV_V1, "09174b0"), "void pqv_coarse(")
+    f2 = _function(_at_commit(PQV_V2, "991c95c"), "void pqv_coarse(")
     assert f1 == f2 and "out[i] = (uint8_t)(c << 4 | s[i] >> 4); c = s[i] & 0x0F;" in f2
     rng = random.Random(113)
     for _ in range(2000):
@@ -209,10 +242,10 @@ def _coarse():
 def _dry_run():
     # before the openings, pqv_spend (V1 and V2) reads a scalar only through pqv_coarse: the answer of the KEY to
     # the phone is a function of s >> 204 and the request, which the model gives the adversary at rest
-    for path in (PQV_V1, PQV_V2):
-        spend = _function(_read(path), "int pqv_spend(")
+    for path, commit in ((PQV_V1, "09174b0"), (PQV_V2, "991c95c")):
+        spend = _function(_at_commit(path, commit), "int pqv_spend(")
         pre = spend[:spend.index("if (!reveal) return PQV_OK;")]
         assert pre.count("L->s[") == 1 and "pqv_coarse(L->s[r.ent[i]], co)" in pre, path
         for secret_use in ("L->open", "L->key", "exact_test(", "ecdsa_sign", "L->com"):
             assert secret_use not in pre, "%s reads %s before the openings" % (path.name, secret_use)
-    assert "tag_run(&P, r.ent, r.tg, idx)" in _function(_read(PQV_V2), "int pqv_spend(")
+    assert "tag_run(&P, r.ent, r.tg, idx)" in _function(_at_commit(PQV_V2, "991c95c"), "int pqv_spend(")

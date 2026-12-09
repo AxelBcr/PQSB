@@ -20,7 +20,7 @@ import Introspection.Compose.TagsNum
     below `spread`, gives up after 66 tries (`ctr > 64`), the commitments are refused when two are
     equal, and the co-signature key has 66 tries; the lines that differ from V1 only replace
     `PQV_N` by `N_`. The model reads `N = E = 113` and `freeWidth (2^247 - 1) 113`
-    (`freeWidth_tags_113`, `PQSB/Compose/TagsNum.lean`).
+    (`freeWidth_tags_113`, `Compose/TagsNum.lean`).
 
     * `favilla_sums_126`, `favilla_num_126`, `favilla_eps_le_126`, `favilla_num_coincide_126`:
       the numbers for `E ≤ 126`: the leak game costs at most `(Q + 1)·2^-152`, the average
