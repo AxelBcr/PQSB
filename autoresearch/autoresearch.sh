@@ -42,7 +42,7 @@ echo "T build/sync: $((SECONDS - T0))s"
 # 3. axioms of every mapped Lean name
 : > "$HERE/.josh_audit.out"
 if [ "$build_ok" -eq 1 ]; then
-  wsl.exe -d Ubuntu-24.04 -- bash -lc 'export PATH=$HOME/.elan/bin:$PATH; cd ~/pqsb-ar/Paper/introspection-lean && systemd-run --user --scope -q -p MemoryMax=6200M -p MemorySwapMax=0 lake env lean JoshAudit.lean' 2>&1 | tr -d '\r' > "$HERE/.josh_audit.out" || true
+  wsl.exe -d Ubuntu-24.04 -- bash -lc 'export PATH=$HOME/.elan/bin:$PATH; cd ~/pqsb-ar/Paper/introspection-lean && flock $HOME/.pqsb-lean.lock systemd-run --user --scope -q -p MemoryMax=6200M -p MemorySwapMax=0 lake env lean JoshAudit.lean' 2>&1 | tr -d '\r' > "$HERE/.josh_audit.out" || true
   echo "T lean audit: $((SECONDS - T0))s"
 fi
 

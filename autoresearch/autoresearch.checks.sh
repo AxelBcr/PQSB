@@ -13,7 +13,7 @@ PY
 echo "build_ok=1"
 
 # 2. repo audit: no error, no sorryAx (the WSL tree was synced by autoresearch.sh)
-wsl.exe -d Ubuntu-24.04 -- bash -lc 'export PATH=$HOME/.elan/bin:$PATH; cd ~/pqsb-ar/Paper/introspection-lean && systemd-run --user --scope -q -p MemoryMax=6200M -p MemorySwapMax=0 lake env lean Audit.lean' 2>&1 | tr -d '\r' > "$HERE/.audit_repo.out" || true
+wsl.exe -d Ubuntu-24.04 -- bash -lc 'export PATH=$HOME/.elan/bin:$PATH; cd ~/pqsb-ar/Paper/introspection-lean && flock $HOME/.pqsb-lean.lock systemd-run --user --scope -q -p MemoryMax=6200M -p MemorySwapMax=0 lake env lean Audit.lean' 2>&1 | tr -d '\r' > "$HERE/.audit_repo.out" || true
 if grep -q "sorryAx" "$HERE/.audit_repo.out"; then echo "FAIL: sorryAx in Audit.lean output"; exit 1; fi
 if grep -qE "error" "$HERE/.audit_repo.out"; then echo "FAIL: errors in Audit.lean output"; grep -m5 error "$HERE/.audit_repo.out"; exit 1; fi
 n=$(grep -c "depends on axioms\|does not depend" "$HERE/.audit_repo.out" || true)
