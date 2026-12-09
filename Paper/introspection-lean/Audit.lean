@@ -37,6 +37,58 @@ import Introspection
 #print axioms Introspection.Script.Toy.forgerBound
 #print axioms Introspection.Script.Toy.simulatable
 #print axioms Introspection.Script.Toy.unforgeable
+#check @Introspection.Script.Construction.ForgerBound.union
+#print axioms Introspection.Script.Construction.ForgerBound.union
+#print axioms Introspection.Script.Construction.ForgerBound.union_tries
+#print axioms Introspection.Script.Construction.ForgerBound.union_picksWin
+#print axioms Introspection.Josh.UnionToy.forgerBound
+#print axioms Introspection.Josh.UnionToy.union_tight
+#print axioms Introspection.Josh.UnionToy.released
+#print axioms Introspection.Josh.UnionToy.union_le
+#check @Introspection.PQSB.tags_forgerBound_real_80
+#print axioms Introspection.PQSB.tags_forgerBound_real
+#print axioms Introspection.PQSB.tags_forgerBound_real_80
+#print axioms Introspection.PQSB.tags_forgerBound_real_88
+#print axioms Introspection.PQSB.segwit_forgerBound_real
+#print axioms Introspection.PQSB.segwit_forgerBound_real_80
+#print axioms Introspection.PQSB.segwit_forgerBound_real_88
+#check @Introspection.PQSB.tags_pick_real_80
+#print axioms Introspection.PQSB.tags_pick_real_80
+#print axioms Introspection.PQSB.tags_pick_real_88
+#print axioms Introspection.PQSB.segwit_pick_real_80
+#print axioms Introspection.PQSB.segwit_pick_real_88
+#check @Introspection.Josh.pair_cost_ge
+#print axioms Introspection.Josh.pair_cost_ge
+#print axioms Introspection.Josh.pair_cost_sub
+#print axioms Introspection.Josh.pair_cost_at_opt
+#print axioms Introspection.Josh.pair_cost_isLeast
+#print axioms Introspection.Josh.pair_cost_gt
+#print axioms Introspection.Josh.pair_cost_cap
+#check @Introspection.Josh.nonce32_card
+#print axioms Introspection.Josh.nonce32_card
+#print axioms Introspection.Josh.nonce32_card_ennreal
+#print axioms Introspection.Josh.nonce_term_ge_one_of_small_room
+#check @Introspection.Script.Construction.unforgeable_nonce32
+#print axioms Introspection.Script.Construction.unforgeable_nonce32
+#print axioms Introspection.PQSB.tagsAimOk_never
+#check @Introspection.PQSB.tags_lock_in_flight_real_80_nonce32
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_80_nonce32
+#print axioms Introspection.PQSB.tags_lock_in_flight_real_88_nonce32
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_80_nonce32
+#print axioms Introspection.PQSB.favilla_key_lock_in_flight_88_nonce32
+#check @Introspection.Malleable.HashChain.advantage_distinct_le_256
+#print axioms Introspection.Malleable.HashChain.two_mul_inv_two_pow_succ
+#print axioms Introspection.Malleable.HashChain.advantage_distinct_le_pow
+#print axioms Introspection.Malleable.HashChain.advantage_distinct_le_256
+#print axioms Introspection.Malleable.HashChain.advantage_distinct_le_160
+#check @Introspection.PQSB.favilla_eps_le_192
+#print axioms Introspection.PQSB.leak_term_scalar
+#print axioms Introspection.PQSB.favilla_eps_le_192
+#print axioms Introspection.PQSB.favilla_eps_79
+#print axioms Introspection.PQSB.offGen_le_192
+#print axioms Introspection.PQSB.offGenMulti_le_of
+#print axioms Introspection.PQSB.leak_term_key79
+#print axioms Introspection.PQSB.offGen_le_key79
 
 #print axioms Introspection.Malleable.CommitReveal.advantage_le
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_of_injective
