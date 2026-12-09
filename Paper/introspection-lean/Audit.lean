@@ -59,6 +59,11 @@ import Introspection
 #print axioms Introspection.PQSB.tags_lock_in_flight_real_88_nonce32
 #print axioms Introspection.PQSB.favilla_key_lock_in_flight_80_nonce32
 #print axioms Introspection.PQSB.favilla_key_lock_in_flight_88_nonce32
+#check @Introspection.Malleable.HashChain.advantage_distinct_le_256
+#print axioms Introspection.Malleable.HashChain.two_mul_inv_two_pow_succ
+#print axioms Introspection.Malleable.HashChain.advantage_distinct_le_pow
+#print axioms Introspection.Malleable.HashChain.advantage_distinct_le_256
+#print axioms Introspection.Malleable.HashChain.advantage_distinct_le_160
 
 #print axioms Introspection.Malleable.CommitReveal.advantage_le
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_of_injective
