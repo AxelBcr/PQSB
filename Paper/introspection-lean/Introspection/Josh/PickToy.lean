@@ -17,7 +17,9 @@ import Introspection.Josh.UnionToy
     * `opens_eq`: the answer of the first passing round is satisfied with probability exactly
       `α`; `ForgerBound.sign_le` is an equality.
     * `pick_eq`: a pick among the passing answers is satisfied with probability exactly the
-      number of different challenges among the passing rounds, over `m`.
+      number of different challenges among the passing rounds, over `m`
+      (`disjoint_of_distinct`: the answers are then satisfied by disjoint sets of challenges, the
+      case of `Construction.pick_eq_sum_of_disjoint`).
     * `sign_vs_pick`: when no two passing rounds have the same challenge (`DistinctAnswers`),
       that is `N * α` for `N` passing rounds: `N` times the single-answer chance, the bound of
       `ForgerBound.pick_le`, attained. `sign_lt_pick`: strictly more as soon as `N ≥ 2`.
@@ -126,6 +128,24 @@ theorem pick_eq_of_distinct (n m : ℕ) [NeZero m] (H : Unit → Unit) (k : Unit
     Pr{let w ← $ᵗ (Fin m)}[(toy n m).PickOpens H k chal m₀ ρs w] =
       ((toy n m).passing H k chal m₀ ρs).card * (m : ℝ≥0∞)⁻¹ := by
   rw [pick_eq, answerSet, Finset.card_image_of_injOn hd]
+
+/-- In the toy, different passing answers are satisfied by different challenges: the hypothesis of
+    `Construction.pick_eq_sum_of_disjoint` holds when no two passing rounds have the same
+    challenge. -/
+theorem disjoint_of_distinct (n m : ℕ) (H : Unit → Unit) (k : Unit) (chal : M × R → Fin m)
+    (m₀ : M) (ρs : Fin T → R) (hd : DistinctAnswers n m H k chal m₀ ρs) (w : Fin m) :
+    ∀ i ∈ (toy n m).passing H k chal m₀ ρs, ∀ j ∈ (toy n m).passing H k chal m₀ ρs,
+      (∃ g, (toy n m).search H k (chal (m₀, ρs i)) = some g ∧ (toy n m).Opens H k g w) →
+      (∃ g, (toy n m).search H k (chal (m₀, ρs j)) = some g ∧ (toy n m).Opens H k g w) →
+        i = j := by
+  rintro i hi j hj ⟨g, hg, ho⟩ ⟨g', hg', ho'⟩
+  have h1 := (search_eq_some_iff n m H k _ g).mp hg
+  have h2 := (opens_iff n m H k g w).mp ho
+  have h3 := (search_eq_some_iff n m H k _ g').mp hg'
+  have h4 := (opens_iff n m H k g' w).mp ho'
+  refine hd hi hj (Fin.ext ?_)
+  show (chal (m₀, ρs i)).val = (chal (m₀, ρs j)).val
+  omega
 
 /-- **Side by side, one run of the signer of the toy.** The signer draws its nonces (any nonces,
     so uniform ones too), the oracle is any table, and no two passing rounds have the same

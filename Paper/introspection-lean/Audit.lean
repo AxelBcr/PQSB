@@ -65,6 +65,8 @@ import Introspection
 #print axioms Introspection.Script.Construction.ForgerBound.sign_label_le
 #print axioms Introspection.Script.Construction.ForgerBound.pick_label_le
 #print axioms Introspection.Script.Construction.exists_picker
+#print axioms Introspection.Script.Construction.pick_eq_sum_of_disjoint
+#print axioms Introspection.Script.Construction.pick_ge_of_disjoint
 #print axioms Introspection.Script.Construction.honest_imp_pick
 #print axioms Introspection.Script.Construction.passing_card_pos
 #print axioms Introspection.Script.challenges_collide_pair
@@ -72,6 +74,7 @@ import Introspection
 #print axioms Introspection.Josh.PickToy.opens_eq
 #print axioms Introspection.Josh.PickToy.pick_eq
 #print axioms Introspection.Josh.PickToy.pick_eq_of_distinct
+#print axioms Introspection.Josh.PickToy.disjoint_of_distinct
 #print axioms Introspection.Josh.PickToy.sign_vs_pick
 #print axioms Introspection.Josh.PickToy.sign_lt_pick
 #print axioms Introspection.Josh.PickToy.distinct_answers_typical

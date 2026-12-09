@@ -26,6 +26,9 @@ import Introspection.Script.Signer
       `Construction.honest_imp_pick`: the answer of Theorem 2 is one of the choices.
       `Construction.exists_picker`: `PickOpens` is the win of the best picker.
       `ForgerBound.pick_le_rounds`: `N ≤ T`, so a signer that runs `T` rounds caps it at `T * α`.
+      `Construction.pick_eq_sum_of_disjoint`, `Construction.pick_ge_of_disjoint`: if different
+      passing answers are satisfied by disjoint sets of challenges, a pick gets the sum of the
+      single-answer probabilities, at least `N * p` when each is at least `p`.
     * `ForgerBound.sign_label_le`, `ForgerBound.pick_label_le`: the same two statements in the
       experiment itself, the oracle table and the nonces drawn uniformly, and the other message
       `m' ≠ m` (with any nonce) read as a label of that table: at most `α`, and at most `q * α`
@@ -211,6 +214,40 @@ theorem ForgerBound.pick_le [SampleableType W] {c : Construction X V K P N S t W
     (prEvent_exists_finset_le_card_mul _ ($ᵗ W) _ hj)
   obtain ⟨j, g, hg, ho⟩ := hw
   exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by simp [hg]⟩, g, hg, ho⟩
+
+/-- **Disjoint answers add up.** If no challenge is satisfied by the openings of two different
+    passing answers, a pick among them is satisfied with probability exactly the sum of the
+    single-answer probabilities. This is what a lower bound for a real lock needs besides a lower
+    bound on the single-answer probability (`ForgerBound` gives only upper bounds); `PickToy` is
+    the case in which both hold. -/
+theorem pick_eq_sum_of_disjoint [SampleableType W] (c : Construction X V K P N S t W G) (H : X → V)
+    (k : K) (chal : M × R → W) (m : M) (ρs : Fin T → R)
+    (hdisj : ∀ w, ∀ i ∈ c.passing H k chal m ρs, ∀ j ∈ c.passing H k chal m ρs,
+      (∃ g, c.search H k (chal (m, ρs i)) = some g ∧ c.Opens H k g w) →
+      (∃ g, c.search H k (chal (m, ρs j)) = some g ∧ c.Opens H k g w) → i = j) :
+    Pr{let w ← $ᵗ W}[c.PickOpens H k chal m ρs w] =
+      ∑ j ∈ c.passing H k chal m ρs,
+        Pr{let w ← $ᵗ W}[∃ g, c.search H k (chal (m, ρs j)) = some g ∧ c.Opens H k g w] := by
+  rw [← prEvent_exists_finset_eq_sum (c.passing H k chal m ρs) ($ᵗ W) _ hdisj]
+  refine prEvent_congr _ _ _ fun w => ⟨?_, ?_⟩
+  · rintro ⟨j, g, hg, ho⟩
+    exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by simp [hg]⟩, g, hg, ho⟩
+  · rintro ⟨j, -, g, hg, ho⟩
+    exact ⟨j, g, hg, ho⟩
+
+/-- **A lower bound from disjoint answers.** If different passing answers are satisfied by
+    disjoint sets of challenges, and each is satisfied with probability at least `p`, a pick among
+    the `N` passing answers is satisfied with probability at least `N * p`. -/
+theorem pick_ge_of_disjoint [SampleableType W] (c : Construction X V K P N S t W G) (H : X → V)
+    (k : K) (chal : M × R → W) (m : M) (ρs : Fin T → R) {p : ℝ≥0∞}
+    (hdisj : ∀ w, ∀ i ∈ c.passing H k chal m ρs, ∀ j ∈ c.passing H k chal m ρs,
+      (∃ g, c.search H k (chal (m, ρs i)) = some g ∧ c.Opens H k g w) →
+      (∃ g, c.search H k (chal (m, ρs j)) = some g ∧ c.Opens H k g w) → i = j)
+    (hp : ∀ j ∈ c.passing H k chal m ρs,
+      p ≤ Pr{let w ← $ᵗ W}[∃ g, c.search H k (chal (m, ρs j)) = some g ∧ c.Opens H k g w]) :
+    (c.passing H k chal m ρs).card * p ≤ Pr{let w ← $ᵗ W}[c.PickOpens H k chal m ρs w] := by
+  rw [c.pick_eq_sum_of_disjoint H k chal m ρs hdisj]
+  simpa using Finset.card_nsmul_le_sum _ _ p hp
 
 /-- **A signer that runs `T` rounds caps the picker at `T * α`.** The number of passing answers is
     at most the number of rounds, so a signer that draws only `T` nonces, uniform or not, limits
