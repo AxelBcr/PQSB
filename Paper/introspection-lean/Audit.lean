@@ -476,3 +476,15 @@ import Introspection
 #print axioms Introspection.PQSB.favilla_key_cmp_joint_120
 #print axioms Introspection.PQSB.favilla_key_cmp_made_key_113
 #print axioms Introspection.PQSB.favilla_key_cmp_113
+#print axioms Introspection.PQSB.favilla_multi_num_126
+#print axioms Introspection.PQSB.collMulti_le_126
+#print axioms Introspection.PQSB.key_multi_num_aux_113
+#print axioms Introspection.PQSB.two_pow_aux_113
+#print axioms Introspection.PQSB.inv_one_sub_key_multi_113
+#print axioms Introspection.PQSB.favillaKeyMulti_distinct_le_num_126
+#print axioms Introspection.PQSB.favilla_key_multi_at_rest_joint_126
+#print axioms Introspection.PQSB.favilla_key_multi_made_key_113
+#print axioms Introspection.PQSB.favilla_key_multi_at_rest_113
+#print axioms Introspection.PQSB.favilla_key_multi_per_vault_at_rest_joint_126
+#print axioms Introspection.PQSB.favilla_key_multi_per_vault_at_rest_113
+#print axioms Introspection.PQSB.favilla_key_multi_refused_key_113

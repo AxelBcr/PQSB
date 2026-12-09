@@ -139,11 +139,11 @@ def _sampler_113():
     assert err113 > Fraction(1, 2 ** 127)
 
 
-def _num(E, queries_factor):
-    """favC0 E q + favC1 E q * 2^-190 as (coefficient of Q, constant) for q = queries_factor * Q (+ constant),
+def _num(E, queries_factor, eps=Fraction(1, 2 ** 190)):
+    """favC0 E q + favC1 E q * eps as (coefficient of Q, constant) for q = queries_factor * Q (+ constant),
     with segwitLen = 2 (PQSB/FavillaKeyBasic.lean favC0, favC1), as exact fractions."""
     a = queries_factor                                           # q = a * Q
-    two96, two256, eps = 2 ** 96, 2 ** 256, Fraction(1, 2 ** 190)
+    two96, two256 = 2 ** 96, 2 ** 256
     s_w = E * (1 + two96)                                        # sum (len - 1 + 2^96 min(len, 1))
     s_a, s_l = E, 2 * E                                          # sum (len - 1), sum len
     ch2 = E * (E - 1) // 2
@@ -190,6 +190,25 @@ def _numerics_113():
         assert m and int(m.group(1)) == int(m.group(2)) == math.comb(bound, 2), "binomial literal in " + fname
     # the stated 2^-152 is rounded: the exact coefficients of Q at 113 are below it
     assert -math.log2(_num(113, 1)[0]) > 153 and -math.log2(_num(113, 2)[0]) > 152
+
+
+@check("key113.several_vaults")
+def _several_vaults():
+    # V vaults of 113 commitments share one derivation: N = 113 V entries in 113 cells, and the leak game costs at most
+    # V (Q + 1) 2^-152 with the average guessing probability N (2^-204 + 2 2^-200) (Lean: favilla_multi_num_126, which
+    # takes N <= 126 V, V <= 2^12); two equal commitments cost at most V^2 2^-147; a refused vault costs V 2^-126
+    eps204 = Fraction(1, 2 ** 204) + 2 * Fraction(1, 2 ** 200)
+    c = Fraction(1, 2 ** 152)
+    for V in (1, 2, 100, 2 ** 12):
+        N = 126 * V
+        coef, const = _num(N, 1, N * eps204)
+        assert coef <= V * c and const <= V * c, "leak terms at N = 126 V, V = %d" % V
+        assert _coincide(N) <= Fraction(V * V, 2 ** 147), "equal commitments at N = 126 V, V = %d" % V
+    _, spread = _cells(113)
+    k = spread.bit_length()
+    rho = Fraction(2 ** k - spread, 2 ** k)
+    for V in (1, 2, 100, 2 ** 12):
+        assert V * Fraction(1, 2 ** 127) + 113 * V * rho ** 66 + Fraction(V * V, 2 ** 147) <= V * Fraction(1, 2 ** 126)
 
 
 @check("key113.pqv_derive_same")

@@ -46,7 +46,7 @@
         }
       ],
       "proves": "REPLACES the claim, which is false once this branch is merged. New copies of favilla_sums, favilla_num, favilla_eps_le, favilla_num_coincide, offGen_le, offGen_not_injective, favilla_key_at_rest_joint and favilla_key_made take hE : E <= 126 (E <= 125 for the 64-byte form: 2Q queries double the first term, (2E + 4) 2^-160 < 2^-152 iff E <= 125), and are instantiated at E = 113: favilla_key_at_rest_113 and favilla_key64_code_at_rest_113, Pr[win | made] <= (Q(kappa + 2^-255 or 2^-511) + (Q+1) 2^-152)(1 + 2^-125). The script recomputes the numbers (thresholds 253 for the 32-byte model, 125 for the 64-byte model, 128 for the 2^-147 term, binomial literals 7875 and 7750).",
-      "caveat": "The old theorems are untouched, so the literal 'hE : E <= 110' still stands in the KEY's in-flight, sampler-observed (Timing, Cmp) and several-vault (Multi*) families, which are not copied here (see the final report)."
+      "caveat": "The old theorems are untouched, so the literal 'hE : E <= 110' still stands where no copy was made: the in-flight KEY theorems (Compose/Favilla*.lean, SegwitFlight.lean, FavillaAbort.lean: pins, 79 commitments), the 32-byte PRF/HMAC/Lazy forms (FavillaKeyPrf.lean, FavillaKeyHmac.lean, FavillaKeyLazy.lean; the 64-byte PRF route is copied), the lock-with-pins forms (FavillaKeyLock.lean, FavillaKey64Lock.lean, FavillaKeyViewLock.lean, FavillaKeyMultiLock.lean) and the superseded Legacy/FavillaFirst."
     },
     "A4.2": {
       "checks": [
@@ -195,6 +195,34 @@
       ],
       "proves": "Exact rational arithmetic on favC0, favC1 as defined in FavillaKeyBasic.lean (segwitLen = 2), and on the coincidence term.",
       "caveat": "Arithmetic of the Lean definitions, not a Lean statement; the Lean copies stop at 126 resp. 125."
+    },
+    {
+      "id": "K113.8",
+      "text": "Several vaults at 113 commitments each, V <= 2^12: the KEY returns every vault with probability at least 1 - V 2^-126, and given that, Pr[win against some vault] <= (Q(kappa + 2^-255) + V(Q+1) 2^-152 + V^2 2^-147)(1 + V 2^-125); when it returns each vault on its own, the forger that sees the refusal set wins with probability at most Q(kappa + 2^-255) + V(Q+1) 2^-152 + V 2^-126.",
+      "checks": [
+        {
+          "type": "lean",
+          "name": "Introspection.PQSB.favilla_key_multi_made_key_113"
+        },
+        {
+          "type": "lean",
+          "name": "Introspection.PQSB.favilla_key_multi_at_rest_113"
+        },
+        {
+          "type": "lean",
+          "name": "Introspection.PQSB.favilla_key_multi_per_vault_at_rest_113"
+        },
+        {
+          "type": "lean",
+          "name": "Introspection.PQSB.favilla_key_multi_refused_key_113"
+        },
+        {
+          "type": "script",
+          "id": "key113.several_vaults"
+        }
+      ],
+      "proves": "The statements, for vaults fixed before the game, one derivation, N = 113 V entries in 113 cells each, in the random-oracle model (seed term paid once). The script recomputes the leak terms at N = 126 V exactly, the V^2 2^-147 and V 2^-126 terms.",
+      "caveat": "Not against the lock with tags (FavillaKeyMultiLock.lean is for pins); vaults fixed before the attack."
     }
   ],
   "draft_problems": [
@@ -205,8 +233,8 @@
     },
     {
       "claim": "A4.15",
-      "problem": "'The KEY theorems stop at 110 commitments' is false for the at-rest family once this branch is merged (E <= 126, 125 for the 64-byte form, instantiated at 113); it stays true for the in-flight, sampler-observed and several-vault families, whose statements are not copied.",
-      "evidence": "Paper/introspection-lean/Introspection/Josh/Key113.lean:144,163,244; Introspection/Josh/Key113x64.lean:64,156,219"
+      "problem": "'The KEY theorems stop at 110 commitments' is false for the at-rest family once this branch is merged (E <= 126, 125 for the 64-byte form, 120 with the comparison view; instantiated at 113, for one vault and for several); it stays true for the in-flight KEY theorems (pins, 79 commitments), whose tags version at 113 is not written.",
+      "evidence": "Paper/introspection-lean/Introspection/Josh/Key113.lean:144,163,244; Josh/Key113x64.lean:64,156,219; Josh/Key113View.lean; Josh/Key113Multi.lean"
     },
     {
       "claim": "H.5",
