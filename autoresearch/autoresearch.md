@@ -77,4 +77,20 @@ Lean builds run only in WSL and never two at once (7 GB RAM): do not run two ben
   `failing_checks` is 0.
 
 ## What's Been Tried
-(nothing yet; baseline in `autoresearch.jsonl`, run 0)
+Runs in `autoresearch.jsonl`. Organizer plus parallel workers, each on its own branch `ar/<name>` and worktree, with its own
+`checks_<name>.py` and `mappings/<name>.json`; the organizer merges, maps (`PQSB/ar-wt/merge_mapping.py`) and runs the benchmark.
+- Run 0, baseline: 18 of 59 (existing Lean names only).
+- Run 1, `ar/scripts`: 28 script checks (numbers of answers 1, 2, 5, 6; pqv.c gates pinned by sha256; solve_tags
+  property test; V1/V2 constants): 44 of 63. A3.6 refused as a check: "fixed" is the searcher's duty, the KEY checks a range.
+- Run 2, `ar/keyharness`: C driver around unmodified pqv.c (991c95c) running pqv_spend; V2 lock byte-equal to the builder;
+  conformance replay at 09174b0 and 991c95c: 49 of 65. `pqv_conformance.py` then fixed to compile against pqv.h after 09174b0.
+- Run 3, `ar/key113` and `ar/leans`: the KEY at-rest theorems at 113 commitments (32- and 64-byte forms, against the lock with
+  tags); ForgerBound.union, pair_cost_ge, 32-byte nonce instances, tagsAimOk_never, small-room vacuity, hash width 2^256,
+  leaked-scalar term: 65 of 77. The UnionToy mapping for A6.1 refused (a toy without nonces).
+- Claims revised to the reply's corrected wording (A1.4, A3.6, H.5, A4.14, A4.15); W.4, W.5 marked scope: 68 of 75.
+- Run 4, `ar/round2`: tags builder conformance replay, Last32.lean (a SHA256 last link is not Shaped), BIP-39 word counts,
+  bits per query from the Lean statements, PDFs at e79a383: 73 of 75.
+- Run 5, `ar/pick`: first passing round <= alpha versus a pick among N passing answers <= N alpha for the real locks; a toy
+  with signer-drawn nonces where the pick attains N alpha (A6.1); H.1 marked scope (checked by the posting gates): 76 of 76.
+Not pursued (see `autoresearch.ideas.md`): Theorem 2 for a picking signer as a whole game, the KEY in flight against the lock
+with tags at 113, a disjointness argument for 32-byte commitments, quantum queries.

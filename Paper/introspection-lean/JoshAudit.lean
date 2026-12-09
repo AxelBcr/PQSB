@@ -2,6 +2,12 @@
 import Introspection
 import PQSB
 
+#print axioms Introspection.Josh.PickToy.distinct_answers_typical
+#print axioms Introspection.Josh.PickToy.pick_label_eq
+#print axioms Introspection.Josh.PickToy.pick_typical
+#print axioms Introspection.Josh.PickToy.sign_label_eq
+#print axioms Introspection.Josh.PickToy.sign_lt_pick
+#print axioms Introspection.Josh.PickToy.sign_vs_pick
 #print axioms Introspection.Josh.UnionToy.forgerBound
 #print axioms Introspection.Josh.UnionToy.union_le
 #print axioms Introspection.Josh.UnionToy.union_tight
@@ -55,6 +61,8 @@ import PQSB
 #print axioms Introspection.PQSB.offGen_le_key79
 #print axioms Introspection.PQSB.segwit_pick_real_80
 #print axioms Introspection.PQSB.segwit_pick_real_88
+#print axioms Introspection.PQSB.segwit_rounds_real_80
+#print axioms Introspection.PQSB.segwit_rounds_real_88
 #print axioms Introspection.PQSB.tagsAimOk_never
 #print axioms Introspection.PQSB.tags_alpha_80
 #print axioms Introspection.PQSB.tags_alpha_88
@@ -67,7 +75,16 @@ import PQSB
 #print axioms Introspection.PQSB.tags_lock_in_flight_real_88_nonce32
 #print axioms Introspection.PQSB.tags_pick_real_80
 #print axioms Introspection.PQSB.tags_pick_real_88
+#print axioms Introspection.PQSB.tags_rounds_real_80
+#print axioms Introspection.PQSB.tags_rounds_real_88
+#print axioms Introspection.Script.Construction.ForgerBound.pick_label_le
+#print axioms Introspection.Script.Construction.ForgerBound.pick_le
+#print axioms Introspection.Script.Construction.ForgerBound.pick_le_rounds
+#print axioms Introspection.Script.Construction.ForgerBound.sign_label_le
+#print axioms Introspection.Script.Construction.ForgerBound.sign_le
+#print axioms Introspection.Script.Construction.ForgerBound.step3_pick
 #print axioms Introspection.Script.Construction.ForgerBound.union
+#print axioms Introspection.Script.Construction.pick_ge_of_disjoint
 #print axioms Introspection.Script.Construction.sign_eq_some_iff
 #print axioms Introspection.Script.Construction.unforgeable
 #print axioms Introspection.Script.Construction.unforgeable_nonce32
