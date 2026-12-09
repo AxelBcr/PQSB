@@ -1,0 +1,172 @@
+{
+  "claims": {
+    "A1.2": {
+      "checks": [{"type": "script", "id": "scripts.a1_2_rule_text"}],
+      "proves": "The paper (Introspection/../introspection-pqsb.tex:1342) states the Grover rule as about 2^(beta/2) evaluations of the forgery test, run one after another on one coherent machine.",
+      "caveat": "A text check of what the paper says; it does not check that the rule is physically right."
+    },
+    "A1.3": {
+      "checks": [{"type": "script", "id": "scripts.a1_3_grover"}],
+      "proves": "80/2 = 40 and 88/2 = 44; alpha exponents are READ from the Lean sources (tags_alpha_80/88 = 79.999/87.999 in TagsNum.lean, segwit_alpha_80/88 = 80.093/88.093 in FavillaAlpha.lean/AlphaNum.lean) and halve to 40.0/44.0 (tags) and 40.05/44.05 (pins); tex:1342 prints 2^44 at beta = 88 (and 2^48 at 96) and does not print 2^40.",
+      "caveat": "The 'rule' itself (Grover 2^(beta/2)) is the paper's heuristic, not a Lean statement."
+    },
+    "A2.2": {
+      "checks": [{"type": "script", "id": "scripts.a2_2_floor"}],
+      "proves": "tex:1327 says E counts committed values and links, 'fewer than a thousand in our constructions', 'about 150-bit', for at most 400 (legacy) / 126 (segwit) commitments; 159 - log2 E = 149.03 (E=1000), 150.52 (356), 152.18 (113), 152.70 (79), all about 150.",
+      "caveat": "RS:171-172 (the results sheet) is not re-read; the figures are recomputed."
+    },
+    "A2.3": {
+      "checks": [{"type": "script", "id": "scripts.a2_3_sqrt75"}],
+      "proves": "tex:1342 prints 'about 2^75' for coins at rest; both readings of it (sqrt of the floor, (159 - log2 E)/2 = 74.52 at E=1000, 75.18 at E=400; and sqrt(2^160/E) = 75.02 at E=1000) are within 0.7 bit of 75.",
+      "caveat": "The paper gives no derivation of 2^75: 'square root of the floor' is the draft's reading, shown consistent, not stated by the paper."
+    },
+    "A2.4": {
+      "checks": [{"type": "script", "id": "scripts.a2_4_about_76"}],
+      "proves": "(159 - log2 E)/2 = 76.35 (E=79) and 76.09 (E=113); with links counted (E = 2N) 75.85 and 75.59; Lean's flat floor 128*2^-159 = 2^-152 (text read in PQSB/AtRest.lean) gives exactly 76; the sqrt(2^160/E) reading stays within 1 bit of 76.",
+      "caveat": ""
+    },
+    "A3.6": {
+      "checks": [{"type": "script", "id": "scripts.a3_6_seq_locktime_range"}, {"type": "script", "id": "scripts.pqv_main_is_29e1a6f"}],
+      "proves": "Evaluates the KEY's own refusal predicate (pqv.c:542 at main 991c95c and :392 at 09174b0, constants read from pqv.h): sequence with bit 31 set and locktime in [500e6, 500e6 + 2^29) all pass, four different (seq, locktime) pairs are accepted, and outside the range are refused; so the KEY enforces a range (2^29 locktimes, 2^31 sequences), not one value.",
+      "caveat": "The claim 'nLockTime and nSequence fixed' is a duty of the honest searcher; no check can prove a duty. This check shows what the KEY does NOT enforce (the ledger's finding), by evaluating the C condition in Python, not by running pqv.c. The harness test is the stronger check."
+    },
+    "A3.8": {
+      "checks": [{"type": "script", "id": "scripts.nonce_terms"}],
+      "proves": "The Lean term ((Qc*T + T*(T-1)/2 : N) : ENNReal) / card R (text read in Script/Main.lean) with card R = 256^32 = 2^256 is the draft's formula; T(T-1) is even, so the N-division is exact; at Qc = T = 2^64 it equals 2^-127.415.",
+      "caveat": "Complements, does not replace, the Lean unforgeable theorem."
+    },
+    "A3.10": {
+      "checks": [{"type": "script", "id": "scripts.a3_10_two_outputs"}, {"type": "script", "id": "scripts.pqv_main_is_29e1a6f"}],
+      "proves": "pqv.c:525 (main 991c95c; :376 at 09174b0) is 'if (n_out < 1 || n_out > 2) return PQV_E_OUTPUTS' (line number and text pinned, sha256 of pqv.c pinned); the C condition evaluated for n_out = 3 is true (refused), for 1 and 2 false; pqv.c and pqv.h at main are identical to 29e1a6f (git object ids).",
+      "caveat": "Static: the C condition is evaluated in Python, pqv.c is not compiled or run. A payment plus change already use two outputs, so the nonce is the refused third."
+    },
+    "A3.11": {
+      "checks": [{"type": "script", "id": "scripts.a3_11_standard_forms"}, {"type": "script", "id": "scripts.pqv_main_is_29e1a6f"}],
+      "proves": "standard_spk (pqv.c:506-512 at main; :357-363 at 09174b0) has exactly four accepting forms (n = 22, 23, 25, 34) and no 0x6a byte; the accepting conditions, parsed from the C text and evaluated, accept P2WPKH, P2WSH, P2TR, P2PKH, P2SH and refuse 6a20 + 32 bytes; line :528 refuses length over 34 and :530 returns PQV_E_OUTPUTS for a non-standard form.",
+      "caveat": "Static, as A3.10."
+    },
+    "A3.12": {
+      "checks": [{"type": "script", "id": "scripts.a3_12_value_zero"}, {"type": "script", "id": "scripts.pqv_main_is_29e1a6f"}],
+      "proves": "pqv.c:544 (main; :394 at 09174b0) returns PQV_E_OUTPUTS when value == 0 (C condition evaluated: refused at 0, not at 1 sat); tex:441 says the paper's nonce output is a zero-value OP_RETURN.",
+      "caveat": "Static, as A3.10."
+    },
+    "A4.3": {
+      "checks": [{"type": "script", "id": "scripts.a4_3_layout_vs_lean"}],
+      "proves": "Lean L422 (PQSB/TagsBasic.lean, parsed to the string AllBlCllllf with joins 422, h = 8, c = 3), the builder LEVELS at 64/72/80/88 (113 commitments, same schedule and joins) and pqv.c (TAG_SCHED = AllBlCllllf, TAG_M = {3,2,2}, TAG_EV = 11) agree; the builder's event list has 11 events and 8 positions.",
+      "caveat": "Compares the layout description, not the script BYTES the KEY builds against TagLock.script (that needs the C harness)."
+    },
+    "A4.4": {
+      "checks": [{"type": "script", "id": "scripts.a4_4_lengths"}],
+      "proves": "Lean tagsD8 D1 = ![D1, 59, ...] with the level statements tags_alpha_80 / _88 stated at tagsD8 56 / tagsD8 55; builder LEVELS[80/88] lengths (56,59*7) / (55,59*7); pqv_layout (pqv.c:78-92: case 80: first = 56, case 88: first = 55, D[i] = 59 for the rest).",
+      "caveat": ""
+    },
+    "A4.5": {
+      "checks": [{"type": "script", "id": "scripts.a4_5_cap"}],
+      "proves": "pqv.h PQV_CAP_TAGS = 1 = builder LEVELS cap at 80 and 88; Lean's tags_alpha_80/88 are stated for segwitAlpha 1 (mu = 1); pqv.c:626 refuses a spend with left < 1 or left > PQV_CAP_TAGS (a spend leaving 2 arrangements: refused; 1: accepted).",
+      "caveat": "Static, as A3.10; not a run of the KEY on a 2-arrangement spend."
+    },
+    "A4.11": {
+      "checks": [{"type": "script", "id": "scripts.a4_11_solve_tags"}],
+      "proves": "For random orders of the openings (seed 411; 8 orders of the level 80/88 layout 422, 8 of 224, 4 of 424, pools of 113/113/82) every tag set p2wsh_tags.solve_tags returns is accepted by the lock's own tag checks and lookups run in qsb2's Script model (script_of(gates=False)), by the pick model run(), and is no opening of the spend; arrangements >= 1 for 422 and 224. Negative controls: a tag that opens nothing, a tag that is an opening the spend needs, and over 100 witnesses with another entry's tag at one group are refused by the script (over 90 percent refused) and script and model agree on every one.",
+      "caveat": "The signature gates are not executed (the picks and tags part of the script, as tests/tags.py does); a sample of 20 orders, not a proof (a Lean solveTags is the L version)."
+    },
+    "A5.4": {
+      "checks": [{"type": "script", "id": "scripts.a5_4_wide_hash"}],
+      "proves": "(256 - 1 - log2 E)/2 = 124.09 (E=113), 124.35 (E=79), 123.59 (E=226), all about 124.",
+      "caveat": "Pure arithmetic of the paper's rule at b = 256; the rule is a heuristic."
+    },
+    "A5.7": {
+      "checks": [{"type": "script", "id": "scripts.a5_7_sizes32"}],
+      "proves": "The builders give 1,985 (pins) and 2,686 (tags) bytes at 20-byte commitments; script_of rebuilt with 32-byte commitment pushes (OP_HASH160 -> OP_HASH256, OP_RIPEMD160 -> OP_SHA256, one byte each) gives 2,933 and 4,042 bytes (1985 + 79*12, 2686 + 113*12), still 201 operations; Josh's 2,930 and 4,040 are within 3 and 2 bytes. qsb2/model.py's own standardness rule is 3,600 bytes: 2,933 passes, 4,042 does not; pqv.h PQV_SCRIPT_MAX = 2800 is also below 4,042.",
+      "caveat": "The 32-byte design (HASH256 / SHA256 checks) is my reading of what Josh would do; the opcode choice is size neutral. The draft says 'Sizes not checked': with this check it can give the sizes. The 3,600 limit is the builder's own rule (model.py:143), not read from Bitcoin Core here."
+    },
+    "A6.3": {
+      "checks": [{"type": "script", "id": "scripts.a6_3_tries"}],
+      "proves": "log2 of the builders' owner_tries(): 27.46 and 35.46 (TagLock levels 80, 88), 31.79 and 39.79 (PinLock); the tags value is also recomputed from ff, p_exact and DRAWS (19,644 of 60,000 kept); the mean number of tries to N successes is N/theta (exact negative binomial sum, N=5, theta=1/8).",
+      "caveat": "The 'part kept' inputs are simulated (DRAWS, KEPT), as the builders say 'Simulated, not proved'."
+    },
+    "A6.5": {
+      "checks": [{"type": "script", "id": "scripts.a6_5_amgm"}],
+      "proves": "For the four real (theta, alpha) pairs and 50 seeded random pairs, N/theta + 1/(N alpha) >= 2/sqrt(theta alpha) over N* shifted by 2^(e/2), e = -8..8, with equality at N* = sqrt(theta/alpha); exact rational identity N/theta + 1/(N alpha) - 2ab = (a m - b/m)^2 >= 0 (theta=1/a^2, alpha=1/b^2, N=m^2) on 200 random rationals; success chance at the optimum 1 - (1 - p)^(1/p) = 1 - 1/e = 0.63.",
+      "caveat": "Numerical plus a rational identity, not a Lean proof over the reals (pair_cost_ge would be)."
+    },
+    "A6.6": {
+      "checks": [{"type": "script", "id": "scripts.a6_6_tags_cost"}],
+      "proves": "1 + (27.460 + 79.999)/2 = 54.73 and 1 + (35.460 + 87.999)/2 = 62.73 within 0.05 of the draft's 54.7 and 62.7, tries from the builder, alpha read from TagsNum.lean; equals the cost formula evaluated at N*.",
+      "caveat": "Same as A6.3: tries are simulated inputs; the formula is the draft's hand model."
+    },
+    "A6.7": {
+      "checks": [{"type": "script", "id": "scripts.a6_7_pins_cost"}],
+      "proves": "1 + (31.788 + 80.093)/2 = 56.94 and 1 + (39.788 + 88.093)/2 = 64.94; alpha 80.093 = 87 - log2 120 (by hand) and read from the Lean sources.",
+      "caveat": "As A6.6."
+    },
+    "A6.8": {
+      "checks": [{"type": "script", "id": "scripts.a6_8_right_size"}],
+      "proves": "The four figures (tags 54.73, 62.73; pins 56.94, 64.94) are within 1.94 bits of Josh's 2^55 at 80 and 2^64 at 88.",
+      "caveat": "Josh's 55 and 64 are restated from his document (DOC:298, outside the repo); 'right size' is a judgement, the check gives the distance."
+    },
+    "A6.10": {
+      "checks": [{"type": "script", "id": "scripts.a6_10_cap"}],
+      "proves": "log2 N* = (b - a)/2 = 26.27 (tags, b - a = 52.54) and 24.15 (pins, 48.30); capping N at 6 gives cost 1/(6 alpha) (loses log2 6 bits, at every level) against about 2^54.7 to 2^64.9 uncapped, i.e. over 20 bits better; for N far below N* (2^10) the loss is log2 N bits.",
+      "caveat": "Cost of the draft's strategy under the union bound, not a lower bound on every picker."
+    },
+    "A6.12": {
+      "checks": [{"type": "script", "id": "scripts.a6_12_room_not_in_key"}],
+      "proves": "With the nonce encoding of DOC:321-323 (sequence 0x80000000 | (1 + k // 2^29), locktime 500e6 + k % 2^29) the KEY's refusal predicate (pqv.c:542, evaluated) accepts k just above the room (6 times the builders' tries), 10x, 2^40 and 2^45; the room is under 2^43 against 2^60 accepted nonces; seq and locktime appear in pqv.c only at the parse (:523, :542) and in the digest code (:566-599), and the word 'room' does not occur in pqv.c.",
+      "caveat": "The encoding of k comes from Josh's document, not from code; static as A3.10. The statement that 'the phone enforces the room' is the other half and is not checkable here."
+    },
+    "A6.14": {
+      "checks": [{"type": "script", "id": "scripts.a6_14_six"}],
+      "proves": "log2 6 = 2.585 (about 2.6 bits) and 2^80/6 = 2^77.41; a room of 6 times the expected tries gives 6 passes on average (theta * 6/theta); 1/e^6 = 1/403 (about 1 search in 400 ends with none); at N = 6 the searcher's own N/theta tries are below 2^-40 of 1/(6 alpha) at all four levels, so the cost is 2^80/6 at level 80 (and 2^88/6 at 88).",
+      "caveat": "That the room as built gives about 6 passes is Josh's measurement (3 to 4 at a 4-times room), not recomputed; 'about 6' is a mean."
+    },
+    "H.4": {
+      "checks": [{"type": "script", "id": "scripts.pqv_constants_v1_v2"}, {"type": "script", "id": "scripts.pqv_main_is_29e1a6f"}],
+      "proves": "pqv.c (sha256 pinned) and pqv.h at 09174b0 define only the lock with pins: PQV_N 79, PQV_H 9, PQV_K 4, PQV_CUTOFF 120 = (9-4)! (pqv.h line 30, as Lean's docstring cites), no PQV_TAGS, no tag_run; these match the Lean KEY model (favilla_key_* at Fin 79, 9 positions, segwitAlpha 120 in FavillaAlpha.lean) and builder p2wsh_pins.LEVELS[80] (79, 9 positions, 4 pins); main 991c95c adds V2 (113, 8, G = 3, cap 1, level bit 0x80) matching p2wsh_tags.LEVELS; FavillaAlpha.lean:6 and FavillaKeyCmp.lean:11 name 09174b0.",
+      "caveat": "It shows which code the Lean KEY model's constants belong to; it cannot show that a conformance run was made at 09174b0 (that is history, not content)."
+    }
+  },
+  "new_claims": [
+    {
+      "text": "Josh's pqv.c and pqv.h at main 991c95c are byte for byte those of 29e1a6f (same git object ids), so every statement about pqv.c at 29e1a6f holds at main.",
+      "checks": [{"type": "script", "id": "scripts.pqv_main_is_29e1a6f"}],
+      "proves": "git rev-parse 29e1a6f:g0/src/pqv.c == 991c95c:g0/src/pqv.c, same for pqv.h; sha256 of both pqv.c files pinned.",
+      "caveat": "Needs the read-only clone at C:/Users/axelb/Desktop/Project/PQSB/favilla-key-main."
+    },
+    {
+      "text": "Rebuilding the two scripts with 32-byte commitments by the qsb2 builders gives 2,933 bytes (lock with pins) and 4,042 bytes (lock with tags); the tags script is then over the 3,600-byte P2WSH standardness rule of qsb2's model, and over the KEY's PQV_SCRIPT_MAX of 2,800.",
+      "checks": [{"type": "script", "id": "scripts.a5_7_sizes32"}],
+      "proves": "See A5.7.",
+      "caveat": "See A5.7."
+    },
+    {
+      "text": "The nonce term at Qc = T = 2^64 is 2^-127.4 for Theorem 2 and 2^-126.19 for the KEY form (adding 2^-177 + 2*Qc*T/2^256).",
+      "checks": [{"type": "script", "id": "scripts.nonce_terms"}],
+      "proves": "Exact rational arithmetic on the Lean terms (forms read in Script/Main.lean and Compose/FavillaAlpha.lean, T <= 2^64 read there).",
+      "caveat": "Qc = T = 2^64 is the KEY's own bound on T (FK:286-288) and a generous Qc."
+    },
+    {
+      "text": "Why a counter known in advance does not qualify (paper Remark 3): for the 113-commitment tags lock a predictable first nonce lets the near-collision attack beat (Q+1)*alpha by about 7.9 bits at level 80 and 3.9 at 88 (tags), while at 96 it falls to 0.91 times the bound.",
+      "checks": [{"type": "script", "id": "scripts.remark3_bits"}],
+      "proves": "Recomputes the paper's formula (1 - 1/e) theta / (2 sqrt(alpha)) * (4/(3 sqrt 3))^h with h = 8 and theta = 1/(builder tries): 15.86, 11.86, 7.86, 3.86 bits at 64, 72, 80, 88 and 0.91x at 96; the same 7.86 and 3.86 with Lean's alpha 2^-79.999 and 2^-87.999; the algebra from Q = 2 (4/3)^(-h/2) alpha^(-1/2) to the formula is checked.",
+      "caveat": "The attack argument itself (tex:452) is the paper's, not a Lean theorem; the paper's own text calls the lock 'multi-position pin lock' while h = 8, 113 commitments is the tags layout."
+    }
+  ],
+  "draft_problems": [
+    {
+      "claim": "A1.4",
+      "problem": "The draft puts 'before the spend confirms' in quotation marks as the paper's words. The paper (tex:1342) reads 'For a spend in flight, the evaluations also have to finish before the spend is confirmed.' The quoted phrase 'before the spend confirms' occurs nowhere in the paper. Fix: write 'before the spend is confirmed', or drop the quotation marks.",
+      "evidence": "Paper/introspection-pqsb.tex:1342; check scripts.a1_4_quote (passes: paper sentence present verbatim, draft quotation absent)"
+    },
+    {
+      "claim": "A5.7",
+      "problem": "The draft says 'Sizes not checked'. They can now be stated: 1,985 and 2,686 bytes at 20-byte commitments (builders), 2,933 and 4,042 at 32-byte commitments (rebuilt with the builders' script_of), against Josh's about 2,930 and 4,040. The tags script at 4,042 exceeds the 3,600-byte P2WSH rule of qsb2's own model (model.py:143), which is the real point of his size question.",
+      "evidence": "autoresearch/checks_scripts.py scripts.a5_7_sizes32; qsb2/model.py:143"
+    },
+    {
+      "claim": "A3.6",
+      "problem": "Wording only: 'nLockTime and nSequence fixed' is a requirement on the honest searcher. The KEY at 29e1a6f/main enforces a range (sequence bit 31 set: 2^31 values; locktime in [500,000,000, 500,000,000 + 2^29)), not a value, so the draft should keep it as a condition on the searcher and not suggest the KEY checks it.",
+      "evidence": "favilla-key-main g0/src/pqv.c:542 and pqv.h:92-94; check scripts.a3_6_seq_locktime_range"
+    }
+  ]
+}
