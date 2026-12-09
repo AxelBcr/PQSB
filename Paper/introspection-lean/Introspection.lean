@@ -6,6 +6,8 @@ import Introspection.Script.Main
 import Introspection.Script.Queries
 import Introspection.Script.Signer
 import Introspection.Script.Toy
+import Introspection.Josh.Union
+import Introspection.Josh.PairCost
 import Introspection.Malleable.CommitReveal
 import Introspection.Malleable.CommitRevealExample
 import Introspection.Malleable.CommitRevealChain

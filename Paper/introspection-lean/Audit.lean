@@ -37,6 +37,16 @@ import Introspection
 #print axioms Introspection.Script.Toy.forgerBound
 #print axioms Introspection.Script.Toy.simulatable
 #print axioms Introspection.Script.Toy.unforgeable
+#check @Introspection.Script.Construction.ForgerBound.union
+#print axioms Introspection.Script.Construction.ForgerBound.union
+#print axioms Introspection.Script.Construction.ForgerBound.union_tries
+#check @Introspection.Josh.pair_cost_ge
+#print axioms Introspection.Josh.pair_cost_ge
+#print axioms Introspection.Josh.pair_cost_sub
+#print axioms Introspection.Josh.pair_cost_at_opt
+#print axioms Introspection.Josh.pair_cost_isLeast
+#print axioms Introspection.Josh.pair_cost_gt
+#print axioms Introspection.Josh.pair_cost_cap
 
 #print axioms Introspection.Malleable.CommitReveal.advantage_le
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_of_injective
