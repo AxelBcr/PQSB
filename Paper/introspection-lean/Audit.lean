@@ -439,3 +439,19 @@ import Introspection
 #print axioms Introspection.PQSB.favilla_key_made_key_113
 #check @Introspection.PQSB.favilla_key_at_rest_113
 #print axioms Introspection.PQSB.favilla_key_at_rest_113
+#print axioms Introspection.PQSB.favilla_sums_125
+#print axioms Introspection.PQSB.favilla_num64_125
+#print axioms Introspection.PQSB.favilla_key64_at_rest_joint_125
+#print axioms Introspection.PQSB.favilla_key64_made_125
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest_joint_125
+#print axioms Introspection.PQSB.favilla_key64_made_key_113
+#print axioms Introspection.PQSB.favilla_key64_at_rest_113
+#print axioms Introspection.PQSB.favilla_key64_code_at_rest_113
+#print axioms Introspection.PQSB.favilla_tags_hext
+#print axioms Introspection.PQSB.favilla_key_tags_lock_at_rest_joint
+#print axioms Introspection.PQSB.favilla_key_tags_lock_at_rest_113
+#print axioms Introspection.PQSB.favilla_key_tags_lock_at_rest_80
+#print axioms Introspection.PQSB.favilla_key_tags_lock_at_rest_88
+#print axioms Introspection.PQSB.favilla64_tags_hext
+#print axioms Introspection.PQSB.favilla_key64_tags_lock_at_rest_joint_125
+#print axioms Introspection.PQSB.favilla_key64_tags_lock_at_rest_113
