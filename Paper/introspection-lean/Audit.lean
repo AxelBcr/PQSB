@@ -540,3 +540,9 @@ import Introspection
 #print axioms Introspection.PQSB.favilla_key_multi_per_vault_at_rest_joint_126
 #print axioms Introspection.PQSB.favilla_key_multi_per_vault_at_rest_113
 #print axioms Introspection.PQSB.favilla_key_multi_refused_key_113
+#print axioms Introspection.Josh.not_shaped_of_last_sha256
+#print axioms Introspection.Josh.allSha256_not_shaped
+#print axioms Introspection.Josh.allSha256_inner
+#print axioms Introspection.Josh.last32_links_not_disjoint
+#print axioms Introspection.Josh.read_sha256_surj
+#print axioms Introspection.Josh.last32_hits_secret

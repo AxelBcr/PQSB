@@ -78,3 +78,4 @@ import Introspection.Josh.Key113Lock
 import Introspection.Josh.Key113Prf
 import Introspection.Josh.Key113View
 import Introspection.Josh.Key113Multi
+import Introspection.Josh.Last32
