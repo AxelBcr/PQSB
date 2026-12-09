@@ -146,6 +146,10 @@ def _numerics_113():
         not _coincide(129) <= Fraction(1, 2 ** 147)
     # the average guessing probability of the blocks: E (2^-204 + 2 * 2^-200) <= 2^-190 for E <= 126 (and to 496)
     assert 126 * (Fraction(1, 2 ** 204) + 2 * Fraction(1, 2 ** 200)) <= Fraction(1, 2 ** 190)
+    # with the comparison of each try (33 values) the average guessing probability is E 33 (2^-204 + 2 2^-200) <= 2^-187
+    # exactly for E <= 120, and 113 is within it
+    eps33 = Fraction(1, 2 ** 204) + 2 * Fraction(1, 2 ** 200)
+    assert max(E for E in range(1, 400) if E * 33 * eps33 <= Fraction(1, 2 ** 187)) == 120
     for fname, bound in (("Josh/Key113.lean", 126), ("Josh/Key113x64.lean", 125)):
         src = _read(LEAN / fname)
         m = re.search(r"theorem favilla_sums_%d \{E : ℕ\} \(hE : E ≤ %d\) :.*?E\.choose 2 ≤ (\d+) ∧ E \* \(E - 1\) / 2 ≤ (\d+)"

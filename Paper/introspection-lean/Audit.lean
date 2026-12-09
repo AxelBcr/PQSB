@@ -467,3 +467,12 @@ import Introspection
 #print axioms Introspection.PQSB.favilla_key64_made_hmac_key_113
 #print axioms Introspection.PQSB.favilla_key64_at_rest_hmac_key_113
 #print axioms Introspection.PQSB.favilla_key64_code_at_rest_hmac_key_113
+#print axioms Introspection.PQSB.favilla_key_timing_joint_126
+#print axioms Introspection.PQSB.favilla_key_timing_made_key_113
+#print axioms Introspection.PQSB.favilla_key_timing_113
+#print axioms Introspection.PQSB.obs_num_120
+#print axioms Introspection.PQSB.offGenObs_le_120
+#print axioms Introspection.PQSB.favilla_num_cmp_126
+#print axioms Introspection.PQSB.favilla_key_cmp_joint_120
+#print axioms Introspection.PQSB.favilla_key_cmp_made_key_113
+#print axioms Introspection.PQSB.favilla_key_cmp_113
