@@ -423,3 +423,19 @@ import Introspection
 #print axioms Introspection.Malleable.HashChain.guesserLink_advantage_ge
 #print axioms Introspection.Malleable.HashChain.example_twoLink_le
 #print axioms Introspection.Malleable.HashChain.example_threeLink_le
+
+#print axioms Introspection.PQSB.favilla_sums_126
+#print axioms Introspection.PQSB.favilla_num_126
+#print axioms Introspection.PQSB.favilla_eps_le_126
+#print axioms Introspection.PQSB.favilla_num_coincide_126
+#print axioms Introspection.PQSB.offGen_le_126
+#print axioms Introspection.PQSB.offGen_not_injective_126
+#print axioms Introspection.PQSB.favilla_key_at_rest_joint_126
+#print axioms Introspection.PQSB.favilla_key_made_126
+#print axioms Introspection.PQSB.keyBits_tags_113
+#print axioms Introspection.PQSB.key_rho_113
+#print axioms Introspection.PQSB.key_num_113
+#print axioms Introspection.PQSB.inv_one_sub_key_113
+#print axioms Introspection.PQSB.favilla_key_made_key_113
+#check @Introspection.PQSB.favilla_key_at_rest_113
+#print axioms Introspection.PQSB.favilla_key_at_rest_113
