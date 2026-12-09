@@ -199,3 +199,16 @@ def _coarse():
             out[i] = ((c << 4) | (s[i] >> 4)) & 0xFF
             c = s[i] & 0x0F
         assert int.from_bytes(out, "big") == int.from_bytes(s, "big") >> 204
+
+
+@check("key113.dry_run_reads_coarse_only")
+def _dry_run():
+    # before the openings, pqv_spend (V1 and V2) reads a scalar only through pqv_coarse: the answer of the KEY to
+    # the phone is a function of s >> 204 and the request, which the model gives the adversary at rest
+    for path in (PQV_V1, PQV_V2):
+        spend = _function(_read(path), "int pqv_spend(")
+        pre = spend[:spend.index("if (!reveal) return PQV_OK;")]
+        assert pre.count("L->s[") == 1 and "pqv_coarse(L->s[r.ent[i]], co)" in pre, path
+        for secret_use in ("L->open", "L->key", "exact_test(", "ecdsa_sign", "L->com"):
+            assert secret_use not in pre, "%s reads %s before the openings" % (path.name, secret_use)
+    assert "tag_run(&P, r.ent, r.tg, idx)" in _function(_read(PQV_V2), "int pqv_spend(")
