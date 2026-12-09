@@ -249,3 +249,26 @@ def _dry_run():
         for secret_use in ("L->open", "L->key", "exact_test(", "ecdsa_sign", "L->com"):
             assert secret_use not in pre, "%s reads %s before the openings" % (path.name, secret_use)
     assert "tag_run(&P, r.ent, r.tg, idx)" in _function(_at_commit(PQV_V2, "991c95c"), "int pqv_spend(")
+
+
+@check("key113.mask_is_mod")
+def _mask():
+    # the sampler's mask (drop = 256 - sbits bits cleared) is x mod 2^sbits, which keyTry reads: at 113 the KEY keeps
+    # 245 bits (11 cleared: a zero byte and three bits), at 79 it keeps 248 (one zero byte)
+    src = _function(_at_commit(PQV_V2, "991c95c"), "int pqv_derive(")
+    for line in ("int drop = 256 - sbits;", "for (int b = 0; b < drop / 8; b++) x[b] = 0;",
+                 "if (drop % 8) x[drop / 8] &= (uint8_t)(0xFF >> (drop % 8));"):
+        assert line in src, line
+    rng = random.Random(245)
+    for n_scalars in (79, 113):
+        sbits = _cells(n_scalars)[1].bit_length()
+        for _ in range(500):
+            x = bytearray(rng.getrandbits(256).to_bytes(32, "big"))
+            want = int.from_bytes(x, "big") % 2 ** sbits
+            drop = 256 - sbits
+            for b in range(drop // 8):
+                x[b] = 0
+            if drop % 8:
+                x[drop // 8] &= 0xFF >> (drop % 8)
+            assert int.from_bytes(x, "big") == want
+    assert (256 - _cells(113)[1].bit_length(), 256 - _cells(79)[1].bit_length()) == (11, 8)

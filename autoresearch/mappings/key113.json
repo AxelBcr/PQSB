@@ -111,9 +111,13 @@
         {
           "type": "script",
           "id": "key113.sampler"
+        },
+        {
+          "type": "script",
+          "id": "key113.mask_is_mod"
         }
       ],
-      "proves": "Lean: keyBits = 245, rho <= 9/1000, error probability <= 2^-126, for the 32-byte and the 64-byte model. Script: recomputes spread, bit length and rho from the C formulas, 66 tries from the two refusals ctr > 64, the co-signature key's failure 2^-127.65 per try, and the sum.",
+      "proves": "Lean: keyBits = 245, rho <= 9/1000, error probability <= 2^-126, for the 32-byte and the 64-byte model. Script: recomputes spread, bit length and rho from the C formulas, 66 tries from the two refusals ctr > 64, the co-signature key's failure 2^-127.65 per try, and the sum. The mask loop of pqv_derive (drop = 256 - sbits bits cleared) is x mod 2^sbits, ported to Python and compared on 500 random values at 79 and 113 (11 bits cleared at 113, 8 at 79).",
       "caveat": "The 2^-127 for the co-signature key uses its first try only (the 66 tries make it far smaller)."
     },
     {
@@ -155,6 +159,10 @@
         {
           "type": "script",
           "id": "key113.dry_run_reads_coarse_only"
+        },
+        {
+          "type": "script",
+          "id": "key113.mask_is_mod"
         }
       ],
       "proves": "A text diff of pqv_derive (V1 vs V2) with the only changes the layout/n lines and PQV_N -> N_; pqv.h constants (PQV_N_TAGS 113, PQV_N_PINS 79, PQV_P 204); the C routine pqv_coarse ported to Python equals s >> 204 on 2000 random scalars; the pre-reveal part of pqv_spend (V1 and V2) has exactly one read of L->s, through pqv_coarse, and none of L->open, L->key, exact_test, ecdsa_sign.",
