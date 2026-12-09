@@ -540,12 +540,24 @@
     {
      "type": "script",
      "id": "keyharness.v2_derive_python"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.hm_tags_113"
+    },
+    {
+     "type": "script",
+     "id": "key113.cells"
     }
    ],
    "machine_notes": {
     "keyharness": {
      "proves": "pqv_derive at levels 0xC0, 0xC8, 0xD0, 0xD8 (64, 72, 80, 88 with tags) for 4 seed/number pairs (16 vaults) gives n = 113 commitments, equal to qsb2/p2wsh_tags.LEVELS[bits][1] and phone.py's TNUM; the script built by p2wsh_tags.TagLock from the KEY's own scalars is byte for byte the KEY's; the 113 scalars sit in 113 distinct cells of width (hi - lo + 1) // 113 with offsets below spread (bit length 245, above 2^200); an independent Python derivation (HMAC-SHA512 draws, Fisher-Yates, rejection sampling) gives the same 113 scalars and co-signature key.",
      "caveat": "Seeds and numbers are 4 fixed pairs, not all. The Lean statement hm_tags_113 is not what is checked here (spread >= 2^200 is re-computed, not read from Lean)."
+    },
+    "key113": {
+     "proves": "At 113 commitments and L = 2^247 - 1 the free part of a cell is 2^244.99 >= 2^200 (Lean), and the same number comes out of the C formulas of pqv_derive (lo, hi, width, spread read from pqv.c, curve order from Sampling.lean and the bytes NN of pqv.c); the KEY cuts its cells for PQV_N_TAGS = 113 scalars (pqv.h).",
+     "caveat": "Does not tie p2wsh_tags.py's LEVELS to 113 (builder side, QSB2)."
     }
    }
   },
@@ -780,17 +792,42 @@
   },
   {
    "id": "A4.14",
-   "claim": "For KEY-derived secrets, nothing is written (for the lock with tags)",
+   "claim": "Revised: for scalars derived by the KEY at 113 commitments (lock with tags, levels 80 and 88), at rest, Pr[win | made] <= (Q(kappa + 2^-255) + (Q+1) 2^-152)(1 + 2^-125), 64-byte seed form with 2^-511; classical, random-oracle model, per vault, given that the KEY returns the vault (was: 'for KEY-derived secrets nothing is written').",
    "kind": "judgment",
    "evidence": "No tags / 113 in LEAN PQSB/FavillaKey*.lean or scripts/pqv_conformance.py (grep); DOC:605 ('For 113 it has to be worked again')",
    "status_ledger": "CITED (true by absence)",
    "status": "CITED",
    "to_machine": "Part 3 target 5",
-   "checks": []
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_tags_lock_at_rest_80"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_tags_lock_at_rest_88"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_tags_lock_at_rest_113"
+    },
+    {
+     "type": "script",
+     "id": "key113.pqv_derive_same"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "REPLACES the claim, which is false once this branch is merged. Statement proved: for the KEY's scalars derived from the words at 113 commitments (cells cut for 113, L = 2^247 - 1, 66 tries, co-signature key), at rest, a forger that makes at most Q queries to the KEY's oracle, receives the 113 commitments, s >> 204 of every scalar and the values of all other items, and wins when Script.tagsLock (layout L422, lengths tagsD8 56 resp. 55, signature checks obeying Core's key rule) accepts its witness items, wins with probability at most (Q(kappa + 2^-255) + (Q+1) 2^-152)(1 + 2^-125) given that the KEY returns the vault (2^-511 in place of 2^-255 for the 64-byte seed and root of the code). The script check reads pqv.c of V2 (991c95c) and shows pqv_derive is the V1 function with N_ = L->n (113) in place of PQV_N.",
+     "caveat": "At rest only: the in-flight KEY theorems (favilla_key_lock_in_flight_*) are for pins and still have E <= 110, so a KEY-derived tags lock in flight is not covered. Random-oracle model (PBKDF2, both HMAC levels, SHA-256, RIPEMD-160), classical queries, one vault; the code is matched to the model by a text diff of V1 and V2 and by a one-off run of the V2 pqv_derive against the Lean model at 113 entries (autoresearch/key113_conformance.py, log autoresearch/key113_conformance.log: the four tags levels, 16 vaults each with 4 fixed seeds, random seeds and 6 rigged oracles, 1700 scalars and about 3800 hash messages per level, every column same; not a registered check, it needs WSL, gcc and Lean), not by running a V2 KEY on a device; the lock side is Script.tags_impl (a model of Core read from source)."
+    }
+   },
+   "original_claim": "For KEY-derived secrets, nothing is written (for the lock with tags)",
+   "revised": true
   },
   {
    "id": "A4.15",
-   "claim": "The KEY theorems stop at 110 commitments",
+   "claim": "Revised: the KEY at-rest theorems now take E <= 126 (E <= 125 for the 64-byte form) and are instantiated at 113; the KEY in-flight theorems still stop at 110 and cover the lock with pins only (was: 'the KEY theorems stop at 110 commitments').",
    "kind": "lean",
    "evidence": "hE : E <= 110 in LEAN PQSB/FavillaKey.lean:366 and :387, PQSB/FavillaKeyLock.lean:169, Legacy/FavillaFirst/AtRest.lean:198 and :282; literal 110 in PQSB/FavillaKeyBasic.lean:311-313, :325-334, :341-343, :361-370; favilla_key_at_rest is for Fin 79 (PQSB/FavillaKey.lean:474). The generic chain and tags theorems go to 126 (PQSB/AtRest.lean:156 and :301; PQSB/TagsAtRest.lean:107). 113 > 110",
    "status_ledger": "MACHINE (hypotheses visible)",
@@ -800,8 +837,36 @@
     {
      "type": "lean",
      "name": "Introspection.PQSB.favilla_key_at_rest"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_at_rest_joint_126"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_made_126"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_at_rest_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_code_at_rest_113"
+    },
+    {
+     "type": "script",
+     "id": "key113.numerics"
     }
-   ]
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "REPLACES the claim, which is false once this branch is merged. New copies of favilla_sums, favilla_num, favilla_eps_le, favilla_num_coincide, offGen_le, offGen_not_injective, favilla_key_at_rest_joint and favilla_key_made take hE : E <= 126 (E <= 125 for the 64-byte form: 2Q queries double the first term, (2E + 4) 2^-160 < 2^-152 iff E <= 125), and are instantiated at E = 113: favilla_key_at_rest_113 and favilla_key64_code_at_rest_113, Pr[win | made] <= (Q(kappa + 2^-255 or 2^-511) + (Q+1) 2^-152)(1 + 2^-125). The script recomputes the numbers (thresholds 253 for the 32-byte model, 125 for the 64-byte model, 128 for the 2^-147 term, binomial literals 7875 and 7750).",
+     "caveat": "The old theorems are untouched, so the literal 'hE : E <= 110' still stands where no copy was made: the in-flight KEY theorems (Compose/Favilla*.lean, SegwitFlight.lean, FavillaAbort.lean: pins, 79 commitments), the 32-byte PRF/HMAC/Lazy forms (FavillaKeyPrf.lean, FavillaKeyHmac.lean, FavillaKeyLazy.lean; the 64-byte PRF route is copied), the lock-with-pins forms (FavillaKeyLock.lean, FavillaKey64Lock.lean, FavillaKeyViewLock.lean, FavillaKeyMultiLock.lean) and the superseded Legacy/FavillaFirst."
+    }
+   },
+   "original_claim": "The KEY theorems stop at 110 commitments",
+   "revised": true
   },
   {
    "id": "A5.1",
@@ -1400,6 +1465,238 @@
      "caveat": "Code at 991c95c."
     }
    }
+  },
+  {
+   "id": "Nkey113.1",
+   "claim": "At rest, the Favilla KEY at 113 commitments (cells cut for 113, L = 2^247 - 1, 66 tries per scalar and for the co-signature key): Pr[win | made] <= (Q(kappa + 2^-255) + (Q+1) 2^-152)(1 + 2^-125), in the random-oracle model, per vault.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_at_rest_113"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "The statement, for every adversary that receives the 113 commitments, s >> 204 of every scalar and the values of all other items and makes at most Q queries, any cell order, any allowed/adm.",
+     "caveat": "Model of the KEY as in favilla_key_at_rest (PBKDF2/HMAC as random oracles, 32-byte seed and root); one vault; at rest."
+    }
+   }
+  },
+  {
+   "id": "Nkey113.2",
+   "claim": "The same with the seed and the root of 64 bytes of the code: Pr[win | made] <= (Q(kappa + 2^-511) + (Q+1) 2^-152)(1 + 2^-125), for every adversary of the code making at most Q queries.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_code_at_rest_113"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "The statement, for adversaries of the code (one query returns both halves of a 64-byte value).",
+     "caveat": "PBKDF2 is one oracle call (its 2048 iterations are not modelled); random-oracle model."
+    }
+   }
+  },
+  {
+   "id": "Nkey113.3",
+   "claim": "The KEY at 113 commitments returns the vault with probability at least 1 - 2^-126: the sampler keeps 245 bits and rejects under 0.9% of its tries (0.39 at 79 commitments), so 66 tries all rejected cost 113 rho^66 < 2^-430, and what is left is the first try of the co-signature key (2^-127) and 2^-147.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_made_key_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_made_key_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.keyBits_tags_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.key_rho_113"
+    },
+    {
+     "type": "script",
+     "id": "key113.sampler"
+    },
+    {
+     "type": "script",
+     "id": "key113.mask_is_mod"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "Lean: keyBits = 245, rho <= 9/1000, error probability <= 2^-126, for the 32-byte and the 64-byte model. Script: recomputes spread, bit length and rho from the C formulas, 66 tries from the two refusals ctr > 64, the co-signature key's failure 2^-127.65 per try, and the sum. The mask loop of pqv_derive (drop = 256 - sbits bits cleared) is x mod 2^sbits, ported to Python and compared on 500 random values at 79 and 113 (11 bits cleared at 113, 8 at 79).",
+     "caveat": "The 2^-127 for the co-signature key uses its first try only (the 66 tries make it far smaller)."
+    }
+   }
+  },
+  {
+   "id": "Nkey113.4",
+   "claim": "Against the lock with tags (layout L422, lengths 56 at level 80 and 55 at level 88, then 59), the KEY at 113 has the same at-rest bound, with the 32-byte and the 64-byte seed.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_tags_lock_at_rest_80"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_tags_lock_at_rest_88"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_tags_lock_at_rest_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_tags_lock_at_rest_113"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "The forger's stack accepted by Script.tagsLock gives, through Script.tags_opening, a valid opening in the KEY's chain game; the bound of K113.1 / K113.2 follows.",
+     "caveat": "At rest; signature checks obey Core's key rule (tagsAcceptsKeys); the layout enters only through L.Ok and h + c <= E."
+    }
+   }
+  },
+  {
+   "id": "Nkey113.5",
+   "claim": "pqv_derive of V2 (pqv.c at 991c95c, the lock with tags) is the V1 function (09174b0) with N_ = L->n in place of PQV_N (113 for tags): same sampler, cells, refusals and co-signature key; pqv_coarse is the same function (s >> 204); and before the openings pqv_spend reads a scalar only through pqv_coarse, so the model of the KEY applies to V2 unchanged. V2 has not run on a KEY device.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "script",
+     "id": "key113.pqv_derive_same"
+    },
+    {
+     "type": "script",
+     "id": "key113.coarse_is_top_bits"
+    },
+    {
+     "type": "script",
+     "id": "key113.dry_run_reads_coarse_only"
+    },
+    {
+     "type": "script",
+     "id": "key113.mask_is_mod"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "A text diff of pqv_derive (V1 vs V2) with the only changes the layout/n lines and PQV_N -> N_; pqv.h constants (PQV_N_TAGS 113, PQV_N_PINS 79, PQV_P 204); the C routine pqv_coarse ported to Python equals s >> 204 on 2000 random scalars; the pre-reveal part of pqv_spend (V1 and V2) has exactly one read of L->s, through pqv_coarse, and none of L->open, L->key, exact_test, ecdsa_sign.",
+     "caveat": "The script checks are readings of the text. The run of the C code against the model (autoresearch/key113_conformance.py, log autoresearch/key113_conformance.log) is a one-off test on 64 vaults (random, fixed and rigged), not a registered check and not a proof that the C is the Lean model; it covers pqv_derive, not the lock script bytes, the spend or the interpreter."
+    }
+   }
+  },
+  {
+   "id": "Nkey113.6",
+   "claim": "PRF route at 113: with the item values of HMAC-SHA512 keyed by the 64-byte root, Pr[win | made] <= (Q(kappa + 2^-512) + Adv_PRF^HMAC(D_A) + (Q+1) 2^-152) / (1 - (2^-126 + Adv_PRF^HMAC(D_made))).",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_code_at_rest_hmac_key_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_made_hmac_key_113"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "The statement, for every adversary of the code making at most Q queries and every keyed function hmac, with HMAC-SHA512 as the PRF assumption.",
+     "caveat": "PBKDF2 and the root's HMAC stay random oracles in this mixed model; one vault, at rest."
+    }
+   }
+  },
+  {
+   "id": "Nkey113.7",
+   "claim": "The flat (Q+1) 2^-152 of the leak game holds for the 32-byte model up to E = 253 commitments, and for the 64-byte model (2Q queries) only up to E = 125 (at E = 126 the exact terms are (Q+1) 2^-152 plus about 2^-182); the term 2^-147 for two equal commitments holds up to E = 128.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "script",
+     "id": "key113.numerics"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "Exact rational arithmetic on favC0, favC1 as defined in FavillaKeyBasic.lean (segwitLen = 2), and on the coincidence term.",
+     "caveat": "Arithmetic of the Lean definitions, not a Lean statement; the Lean copies stop at 126 resp. 125."
+    }
+   }
+  },
+  {
+   "id": "Nkey113.8",
+   "claim": "Several vaults at 113 commitments each, V <= 2^12: the KEY returns every vault with probability at least 1 - V 2^-126, and given that, Pr[win against some vault] <= (Q(kappa + 2^-255) + V(Q+1) 2^-152 + V^2 2^-147)(1 + V 2^-125); when it returns each vault on its own, the forger that sees the refusal set wins with probability at most Q(kappa + 2^-255) + V(Q+1) 2^-152 + V 2^-126.",
+   "kind": "new",
+   "evidence": "",
+   "status_ledger": "NEW",
+   "status": "NEW",
+   "to_machine": "",
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_multi_made_key_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_multi_at_rest_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_multi_per_vault_at_rest_113"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key_multi_refused_key_113"
+    },
+    {
+     "type": "script",
+     "id": "key113.several_vaults"
+    }
+   ],
+   "machine_notes": {
+    "key113": {
+     "proves": "The statements, for vaults fixed before the game, one derivation, N = 113 V entries in 113 cells each, in the random-oracle model (seed term paid once). The script recomputes the leak terms at N = 126 V exactly, the V^2 2^-147 and V 2^-126 terms.",
+     "caveat": "Not against the lock with tags (FavillaKeyMultiLock.lean is for pins); vaults fixed before the attack."
+    }
+   }
   }
  ],
  "checks_doc": {
@@ -1449,6 +1746,24 @@
    "problem": "The claim names 29e1a6f but the code run here is 991c95c (the clone at hand); parse_req is unchanged by the ledger's diff reading, not by a run at 29e1a6f.",
    "evidence": "favilla-key-main/g0/src/pqv.c:525",
    "source": "keyharness"
+  },
+  {
+   "claim": "A4.14",
+   "problem": "'For KEY-derived secrets nothing is written' is false once this branch is merged: the lock with tags against the KEY at 113 is stated and proved at rest. If the reply keeps pointing at 0e007b9 it stays true there; then H.3 ('nothing below is new Lean work') must stay, and the new theorems cannot be cited.",
+   "evidence": "Paper/introspection-lean/Introspection/Josh/Key113Lock.lean:123,136,198 (favilla_key_tags_lock_at_rest_80, _88, favilla_key64_tags_lock_at_rest_113)",
+   "source": "key113"
+  },
+  {
+   "claim": "A4.15",
+   "problem": "'The KEY theorems stop at 110 commitments' is false for the at-rest family once this branch is merged (E <= 126, 125 for the 64-byte form, 120 with the comparison view; instantiated at 113, for one vault and for several); it stays true for the in-flight KEY theorems (pins, 79 commitments), whose tags version at 113 is not written.",
+   "evidence": "Paper/introspection-lean/Introspection/Josh/Key113.lean:144,163,244; Josh/Key113x64.lean:64,156,219; Josh/Key113View.lean; Josh/Key113Multi.lean",
+   "source": "key113"
+  },
+  {
+   "claim": "H.5",
+   "problem": "'The V2 code is not checked' is weaker than the truth after this work for pqv_derive: it is the V1 function with N_ in place of PQV_N (text diff), its dry run reads scalars only through pqv_coarse, its sampler gives 245 bits, rejection 0.0088, Pr[made] >= 1 - 2^-126 at 113, and the compiled V2 code agrees with the Lean KEY model vault by vault (64 vaults over the four tags levels: made, counters, cells, scalars, openings, commitments, s >> 204, HMAC keys and messages). It has still not run on a KEY device, and its lock script and spend are not compared with the Lean model here.",
+   "evidence": "autoresearch/key113_conformance.log (run of autoresearch/key113_conformance.py on favilla-key-main at 991c95c); autoresearch/checks_key113.py (key113.pqv_derive_same, key113.dry_run_reads_coarse_only, key113.sampler); favilla-key-main g0/src/pqv.c:278-340 against favilla-key g0/src/pqv.c at 09174b0",
+   "source": "key113"
   }
  ]
 }

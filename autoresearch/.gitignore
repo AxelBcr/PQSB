@@ -6,3 +6,4 @@
 .script_bytes.out
 status.json
 .run.out
+__pycache__/
