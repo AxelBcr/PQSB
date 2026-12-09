@@ -1,0 +1,52 @@
+random cases from --rng 20261208
+
+level 80
+  fixed: seed 00..00, index 0                        ok  code made     Lean made     
+  fixed: seed ff..ff, index 2^32-1                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 0                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 1                   ok  code made     Lean made     
+  rigged: sampler edges, key valid at try 65         ok  code made     Lean made     
+  rigged: scalar 5 accepts none of its 66 tries      ok  code rc -7    Lean refused  
+  rigged: no valid co-signature key in 66 tries      ok  code rc -7    Lean refused  
+  rigged: commitments 3 and 7 equal                  ok  code rc -7    Lean refused  
+  rigged: perm values 0, key 1 at try 0              ok  code made     Lean made     
+  rigged: perm values 2^256 - 1                      ok  code made     Lean made     
+  11 random, 4 fixed, 6 rigged; code made 18, refused 3; 1585 scalars and 4529 messages compared
+  random seeds: 869 scalars, 547 accepted at try 0, 322 later (most 10 tries)
+  made        same
+  ckey ctr    same
+  ctr         same
+  cell        same
+  scalar      same
+  opening     same
+  commitment  same
+  s >> 204    same
+  hmac key    same
+  message     same
+  expected    same
+
+level 88
+  fixed: seed 00..00, index 0                        ok  code made     Lean made     
+  fixed: seed ff..ff, index 2^32-1                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 0                   ok  code made     Lean made     
+  fixed: seed 00 01 .. 3f, index 1                   ok  code made     Lean made     
+  rigged: sampler edges, key valid at try 65         ok  code made     Lean made     
+  rigged: scalar 5 accepts none of its 66 tries      ok  code rc -7    Lean refused  
+  rigged: no valid co-signature key in 66 tries      ok  code rc -7    Lean refused  
+  rigged: commitments 3 and 7 equal                  ok  code rc -7    Lean refused  
+  rigged: perm values 0, key 1 at try 0              ok  code made     Lean made     
+  rigged: perm values 2^256 - 1                      ok  code made     Lean made     
+  11 random, 4 fixed, 6 rigged; code made 18, refused 3; 1585 scalars and 4516 messages compared
+  random seeds: 869 scalars, 529 accepted at try 0, 340 later (most 8 tries)
+  made        same
+  ckey ctr    same
+  ctr         same
+  cell        same
+  scalar      same
+  opening     same
+  commitment  same
+  s >> 204    same
+  hmac key    same
+  message     same
+  expected    same
+exit 0
