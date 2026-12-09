@@ -114,6 +114,9 @@ HARNESS = r'''
 #include <stdlib.h>
 #include <string.h>
 #include "pqv.h"
+#ifndef PQV_N
+#define PQV_N PQV_N_PINS /* pqv.h after 09174b0 splits PQV_N into PQV_N_PINS and PQV_N_TAGS */
+#endif
 #include "sha512.h"
 #include "ripemd160.h"
 
