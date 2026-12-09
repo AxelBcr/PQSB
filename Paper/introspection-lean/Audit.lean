@@ -64,6 +64,11 @@ import Introspection
 #print axioms Introspection.Malleable.HashChain.advantage_distinct_le_pow
 #print axioms Introspection.Malleable.HashChain.advantage_distinct_le_256
 #print axioms Introspection.Malleable.HashChain.advantage_distinct_le_160
+#check @Introspection.PQSB.favilla_eps_le_192
+#print axioms Introspection.PQSB.leak_term_scalar
+#print axioms Introspection.PQSB.favilla_eps_le_192
+#print axioms Introspection.PQSB.favilla_eps_79
+#print axioms Introspection.PQSB.offGen_le_192
 
 #print axioms Introspection.Malleable.CommitReveal.advantage_le
 #print axioms Introspection.Malleable.CommitReveal.advantage_le_of_injective

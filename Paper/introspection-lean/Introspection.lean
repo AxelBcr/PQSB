@@ -10,6 +10,7 @@ import Introspection.Josh.Union
 import Introspection.Josh.PairCost
 import Introspection.Josh.Nonce32
 import Introspection.Josh.HashWidth
+import Introspection.Josh.LeakedScalar
 import Introspection.Malleable.CommitReveal
 import Introspection.Malleable.CommitRevealExample
 import Introspection.Malleable.CommitRevealChain
