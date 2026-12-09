@@ -606,7 +606,22 @@
    "status_ledger": "CITED (tested at 961072b; later commits UNCONFIRMED)",
    "status": "CITED",
    "to_machine": "Re-run scripts/builder_conformance.py --builders tags at 0e007b9 (S)",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "round2.builder_tags_conformance"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.tags_lock_at_rest_real"
+    }
+   ],
+   "machine_notes": {
+    "round2": {
+     "proves": "scripts/builder_conformance.py --builders tags --seeds 10 --rng 20261208 (replayed from autoresearch/round2_builder_tags.json, keyed by the sha256 of the script, its Lean model files, pqsb-lean DER.lean, every qsb2 module and the arguments; rerun under the global Lean lock when an input changes, about 60 s): p2wsh_tags.TagLock.generate at all 10 levels of p2wsh_tags.LEVELS (200 cases, 260 keys, 181,264 comparisons) agrees with the Lean model of the at-rest theorems on every row (numbers, counts, scalar, opening, support, windows, commitment, tag, refusal = Function.Injective on the commitments = the builder run again until they are distinct, expected), 7 of 7 corrupted-record controls caught, the per-level rows and controls equal those of builder_conformance.log (961072b), the model theorems depend only on propext, Classical.choice, Quot.sound; and the longest position of every level is 59 bytes, whose bound is predicate.bounds(59)[1] = 2^247 - 1 = L. tags_lock_at_rest_real is the at-rest bound (Q + 1) 2^-152 against the builder run again until its commitments are pairwise distinct.",
+     "caveat": "The conformance is a Lean evaluation of the model on Python's keys (10 random keys per level plus fixed and rigged cases), not a proof about all keys. The numeric L of the Lean theorem is a parameter (Lw), tied to 2^247 - 1 only by the Python assertion on predicate.bounds. The replay is a recorded output, regenerated when an input hash changes."
+    }
+   }
   },
   {
    "id": "A4.2",
@@ -1040,7 +1055,38 @@
    "status_ledger": "OPEN",
    "status": "OPEN",
    "to_machine": "A tag/instance for 32-byte last links, hdisj, then re-run L.Ok and tags_impl with 32-byte pushes (L)",
-   "checks": []
+   "checks": [
+    {
+     "type": "lean",
+     "name": "Introspection.Josh.not_shaped_of_last_sha256"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.Josh.allSha256_not_shaped"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.Josh.allSha256_inner"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.Josh.last32_links_not_disjoint"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.Josh.read_sha256_surj"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.Josh.last32_hits_secret"
+    }
+   ],
+   "machine_notes": {
+    "round2": {
+     "proves": "A layout whose last link is SHA256 (32-byte commitments) is not Shaped (PQSB/Layout.lean:91): the hypothesis that fails is its second half, tag e (len e - 1) <> .sha256 (not_shaped_of_last_sha256, allSha256_not_shaped), while the first half, inner links SHA256, still holds (allSha256_inner). The conclusion of hdisj_links_of itself is false for the all-SHA256 layout with a chain of two links or more (last32_links_not_disjoint: the last and the first link read the same answer to the same digest), so its 20-byte versus 32-byte argument cannot be reused. Every 32-byte string is a SHA256 digest of some answer (read_sha256_surj), so hdisj_of's second half cannot be fixed by 'no secret has 32 bytes' (the list secrets have 32 bytes): a 32-byte secret is hit by the last link (last32_hits_secret).",
+     "caveat": "Shows that the current disjointness argument and Shaped do not apply, not that a new argument exists or that the rest of the chain theorems (hfib, tags_impl, L.Ok with 32-byte pushes) carries over: 'would need new instances' is supported, 'which instances' is not. The unspecified part is judgement."
+    }
+   }
   },
   {
    "id": "A5.4",
@@ -1071,7 +1117,18 @@
    "status_ledger": "CITED + HAND",
    "status": "CITED",
    "to_machine": "n/a",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "round2.bip39_words_grover"
+    }
+   ],
+   "machine_notes": {
+    "round2": {
+     "proves": "The KEY's word-count rule (g0/src/bip39_words.c of favilla-key-main 991c95c: elen = 16 bytes for 12 words, 32 for 24) and the BIP-39 rule (ENT/32 checksum bits, ENT + CS = 11 bits per word): 12 words are 132 bits = 128 entropy + 4 checksum, 24 words 264 = 256 + 8, the checksum fits the byte h[0] the code appends; Grover on n uniform bits needs (pi/4) 2^(n/2) evaluations, so 2^64 and 2^128 up to the factor pi/4 (2^63.65, 2^127.65).",
+     "caveat": "The arithmetic of the entropy and of the halving only. That the bound 'rests on the seed' with 32-byte commitments is not proved by Lean here (that is A5.3's open part), and Grover's cost model (iterations of the oracle, not gates) is the reply's estimate, not a theorem."
+    }
+   }
   },
   {
    "id": "A5.6",
@@ -1509,7 +1566,26 @@
    "status_ledger": "MACHINE (script assertions + Lean bound)",
    "status": "MACHINE",
    "to_machine": "n/a",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "round2.key_bits_per_query"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_code_at_rest"
+    },
+    {
+     "type": "lean",
+     "name": "Introspection.PQSB.favilla_key64_code_at_rest_113"
+    }
+   ],
+   "machine_notes": {
+    "round2": {
+     "proves": "The exponents are read from the statements of favilla_key64_code_at_rest (FavillaKey64.lean: (Q (kappa + 2^-511) + (Q+1) 2^-152)(1 + 2^-81)) and favilla_key64_code_at_rest_113 (Key113x64.lean: same with (1 + 2^-125)); -log2(bound/Q) in exact rationals gives 128.00 at kappa = 2^-128 and 151.00, 151.87, 152.00, 152.00 at kappa = 2^-256 for Q = 1, 11, 2^20, 2^40, for both bounds, matching Table bits of notes/favilla-key.tex (read from the file).",
+     "caveat": "Classical, per query, per vault (one vault; the several-vaults bound is a separate theorem). kappa is the maximum probability of the words and passphrase; 2^-128 and 2^-256 are the uniform cases. The Lean theorems are the bound; the script is the logarithm."
+    }
+   }
   },
   {
    "id": "W.8",
@@ -1534,7 +1610,18 @@
    "status_ledger": "CITED",
    "status": "CITED",
    "to_machine": "git show e79a383:notes/favilla-key.pdf compared with the working-tree PDF, same for results.pdf (S)",
-   "checks": []
+   "checks": [
+    {
+     "type": "script",
+     "id": "round2.notes_pdfs_at_commit"
+    }
+   ],
+   "machine_notes": {
+    "round2": {
+     "proves": "In the repository, commit e79a3830bc8cd83b8b55c3ff8b83abb3b003a009 exists (it is in refs/remotes/fork/notes) and git cat-file -e finds notes/favilla-key.pdf and notes/results.pdf in its tree; both blobs start with %PDF- and end with %%EOF.",
+     "caveat": "Existence of the files at the commit, not their content, nor that they equal the working-tree PDFs, nor that the links in the post resolve on GitHub."
+    }
+   }
   },
   {
    "id": "Nscripts.1",
