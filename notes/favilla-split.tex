@@ -297,7 +297,7 @@ Theorem~2 is about the signer of Appendix~F: it runs the search in rounds, each 
 \toprule
 Duty & Who can enforce it & Where it stands \\
 \midrule
-One signing request per vault & The KEY: its record refuses a different request (\pn{633-L637}{lines 633--637}); its caller stores the record (\pn{667}{line 667}) & \sRun a different request returns \texttt{PQV\_E\_TWICE}, the same one returns the same openings. \sLean the game has one request. \sOpen the device code (record, request shown to the owner) \\
+At most one distinct signing request is opened per vault & The KEY: its record refuses a different request (\pn{633-L637}{lines 633--637}); its caller stores the record (\pn{667}{line 667}) & \sRun a different request returns \texttt{PQV\_E\_TWICE}, the same one returns the same openings. \sLean the game has one request. \sOpen the device code (record, request shown to the owner) \\
 A fresh nonce each round: uniform, independent, drawn after the payment is fixed & The searcher only. A counter and a small room of nonces fall outside Appendix~F (Section~\ref{sec:room}) & \sLean the game draws the nonces after the forger's moves. \sOpen the phone is known from Josh's description \\
 Rounds in order; the first round that passes is returned & The searcher alone knows whether the earlier rounds failed; a KEY can check that a nonce passes & \sLean \lean{Script.Construction.sign_eq_some_iff} \\
 At most $T$ rounds & The searcher alone: the rounds run on its side & \sLean $T$ is a parameter of the bound; the KEY theorems need $T\le2^{64}$ \\
@@ -360,7 +360,7 @@ payment and change, both standard, value above 0 & 2 & passes the output gates (
 \label{tab:refuse}
 \end{table}
 
-\texttt{parse\_req} has three blockers for the nonce output, the ones found (the flow adds the obligations below): accept this one 34-byte data form (line 530), accept value 0 for it (line 544), and, for a payment with change, allow three outputs (line 525). The proposed flow matches the signer of Appendix~F if it also enforces these conditions: the nonce enters the signed digest with the payment (it sits in \texttt{hashOutputs} beside the payment output, \pn{548-L552}{lines 548--552} and \pn{600}{600}; the model's challenge on $(m,\rho)$ needs that serialization to be one-to-one, by hand), the first passing round is the one returned, at most $T$ rounds, and one request is opened per payment.
+\texttt{parse\_req} has three blockers for the nonce output, the ones found (the flow adds the obligations below): accept this one 34-byte data form (line 530), accept value 0 for it (line 544), and, for a payment with change, allow three outputs (line 525). The proposed flow matches the signer of Appendix~F if it also enforces these conditions: the nonce enters the signed digest with the payment (it sits in \texttt{hashOutputs} beside the payment output, \pn{548-L552}{lines 548--552} and \pn{600}{600}; the model's challenge on $(m,\rho)$ needs that serialization to be one-to-one, by hand), the first passing round is the one returned, at most $T$ rounds, and at most one distinct signing request is opened per vault.
 
 \subsection{Conditions}
 
@@ -528,7 +528,7 @@ Josh's count in section~4.9 is a two-sided match: the searcher collects about $2
 \midrule
 1 & $N$ passing answers for the owner cost $N/\theta$ tries & \sScript $\theta$ from the builders (\texttt{scripts.a6\_3\_tries}); the reading, \sHand \\
 2 & One try on the other side succeeds with probability at most $N\alpha$ & \sLean Table~\ref{tab:picker}, rows 2 and 3 \\
-3 & With $N\alpha$ as the chance per try, the plan costs $N/\theta+1/(N\alpha)\ge2/\sqrt{\theta\alpha}$, and this least value is reached & \sLean \lean{Josh.pair_cost_ge}, \lean{Josh.pair_cost_at_opt}, \lean{Josh.pair_cost_isLeast} \\
+3 & With $N\alpha$ as the chance per try, the plan costs $N/\theta+1/(N\alpha)$; for fixed $\theta,\alpha>0$ this expression attains its minimum $2/\sqrt{\theta\alpha}$ over positive real $N$ & \sLean \lean{Josh.pair_cost_ge}, \lean{Josh.pair_cost_at_opt}, \lean{Josh.pair_cost_isLeast} \\
 4 & A cap on $N$ below the plan's own choice costs strictly more & \sLean \lean{Josh.pair_cost_cap} \\
 \bottomrule
 \end{tabularx}
@@ -536,7 +536,7 @@ Josh's count in section~4.9 is a two-sided match: the searcher collects about $2
 \label{tab:steps}
 \end{table}
 
-\textbf{Open in Lean.} The plan takes $N\alpha$, the Lean upper bound, as its chance per try; Lean checks the minimization of $N/\theta+1/(N\alpha)$ over the real numbers $\theta$, $\alpha$, $N$, and whether the real locks reach $N\alpha$ is open. When the $N$ answers pass on the same set of challenges, the union has probability $\alpha$, so the real chance can be lower and the cost higher. That this plan costs $N/\theta+1/(N\alpha)$ is a reading of the game (by hand): the bound of Table~\ref{tab:picker} is per try. A bound for a whole picking strategy (many tries, the choice of payments, the owner's side) is open; the statement in Lean is Step 3 of Theorem~2 for a signer with $n$ outcomes, with its puzzle term multiplied by $n$.
+\textbf{Open in Lean.} The plan takes $N\alpha$, the Lean upper bound, as its chance per try; Lean checks that $N/\theta+1/(N\alpha)$ attains its minimum $2/\sqrt{\theta\alpha}$ over positive real $N$, for fixed $\theta,\alpha>0$, and whether the real locks reach $N\alpha$ is open. When the $N$ answers pass on the same set of challenges, the union has probability at most $\alpha$ (exactly $\alpha$ when the common set has probability $\alpha$), so the real chance can be lower and the cost higher. That this plan costs $N/\theta+1/(N\alpha)$ is a reading of the game (by hand): the bound of Table~\ref{tab:picker} is per try. A bound for a whole picking strategy (many tries, the choice of payments, the owner's side) is open; the statement in Lean is Step 3 of Theorem~2 for a signer with $n$ outcomes, with its puzzle term multiplied by $n$.
 
 \begin{table}[H]
 \centering\tsm
@@ -550,14 +550,14 @@ Pins, level 80 & 31.79 & 80.093 & 56.94 & 55 & $+1.94$ \\
 Pins, level 88 & 39.79 & 88.093 & 64.94 & 64 & $+0.94$ \\
 \bottomrule
 \end{tabularx}
-\caption{The least cost of the plan priced here, $1+(\log_2\frac1\theta-\log_2\alpha)/2$, with $N\alpha$ as its chance per try and a success chance of about 0.6 ($1-1/e$; a calibration under the plan's own trial model), beside Josh's two-sided count ($2^{55}$ at level 80, $2^{64}$ at level 88, for either lock). $\theta$ is simulated, good to about 0.01 bit; $\alpha$ is Lean's (classical, random-oracle model). Two estimates of different strategies.}
+\caption{The least cost of the plan priced here, $1+(\log_2\frac1\theta-\log_2\alpha)/2$, as a budget that succeeds with chance about 0.6 ($1-1/e$), with $N\alpha$ as its chance per try (a calibration under the plan's own trial model), beside Josh's two-sided count ($2^{55}$ at level 80, $2^{64}$ at level 88, for either lock). $\theta$ is simulated, good to about 0.01 bit; $\alpha$ is Lean's (classical, random-oracle model). Two estimates of different strategies.}
 \label{tab:pair}
 \end{table}
 
 The two figures are numerically close, within two bits: the plan priced here is below Josh's figures for the lock with tags and above them for the lock with pins. The two estimates price different strategies with different success criteria. Two points qualify the plan's figures.
 
 \begin{itemize}
-\item \textbf{The success chance.} The cost is the expected work for a success chance of about 0.6; for a lower chance it is lower (at 0.5, for the lock with tags at level 80, $2^{54.47}$; by hand). The chances 0.6 and 0.5 are calibrations under the plan's own trial model, in which each try succeeds with probability $N\alpha$.
+\item \textbf{The success chance.} The cost is a budget of tries. About $1/(N\alpha)$ tries on the other side give a success chance of about $1-1/e$ (about 0.6) under the plan's trial model, in which each try succeeds with probability $N\alpha$. A budget for a lower chance is lower; for a chance of 0.5, for the lock with tags at level 80, it is $2^{54.47}$ (by hand). The chances 0.6 and 0.5 are calibrations under that model.
 \item \textbf{One plan.} It prices one plan, holding $N$ passing answers and then trying, and it is the least work that plan needs when each try succeeds with probability $N\alpha$. A theorem for a searcher that mixes plans or varies the payment is open: it needs a ceiling on the owner's pass chance $\theta$, which the Lean algebra takes as a given real number.
 \end{itemize}
 
@@ -620,7 +620,7 @@ Theorem~2 at a 32-byte nonce, the nonce term over $2^{256}$, for the lock with t
 A room used as the nonce space makes the nonce term at least 1 ($|R|\le T$, $T\ge3$) & \sLean & \lean{Josh.nonce_term_ge_one_of_small_room} \\
 A counter known in advance beats the bound by about 7.9 and 3.9 bits (Remark~3) & \sPaper, \sScript & \lean{scripts.remark3_bits} \\
 The KEY refuses a payment with a nonce output: at most two outputs (525), standard forms only (530), a value above 0 (544); \texttt{main} has the same \texttt{pqv.c} as \texttt{29e1a6f} & \sRun, \sScript & \lean{keyharness.spend_three_outputs}, \lean{keyharness.spend_nonstandard_spk}, \lean{keyharness.spend_value_zero}; \lean{scripts.a3_10_two_outputs}, \lean{scripts.a3_11_standard_forms}, \lean{scripts.a3_12_value_zero}, \lean{scripts.pqv_main_is_29e1a6f} \\
-The KEY checks a range of sequence and locktime values, and \texttt{pqv.c} reads those two fields in its parser, its range test and its digest code only; its record refuses a different request after the first (one signing request per vault) & \sRun, \sScript & \lean{keyharness.spend_timelock_range}, \lean{keyharness.spend_never_twice}; \lean{scripts.a3_6_seq_locktime_range}, \lean{scripts.a6_12_room_not_in_key} \\
+The KEY checks a range of sequence and locktime values, and \texttt{pqv.c} reads those two fields in its parser, its range test and its digest code only; its record refuses a different request after the first (at most one distinct signing request is opened per vault) & \sRun, \sScript & \lean{keyharness.spend_timelock_range}, \lean{keyharness.spend_never_twice}; \lean{scripts.a3_6_seq_locktime_range}, \lean{scripts.a6_12_room_not_in_key} \\
 The nonce sits in \texttt{hashOutputs} beside the payment output (\texttt{pqv.c} lines 548--552 and 600), so it enters the signed digest with the payment; the model's challenge on $(m,\rho)$ needs that serialization to be one-to-one & \sHand, \sOpen & source read by hand \\
 Uniform draw, order and stop at $T$ in the phone and page code & \sOpen & Josh's description of the phone and the page \\
 \addlinespace
@@ -655,10 +655,10 @@ A signer that runs $T$ rounds caps a pick at $T\alpha$ (the same condition on th
 In a toy construction with uniform signer-drawn nonces, a pick gets exactly $N$ times the chance of the first passing round (strictly more from $N=2$), except with probability at most $\frac{T(T-1)}2\bigl(\frac1{|R|}+\frac1m\bigr)$; the factor $N$ on top of $\alpha$ is needed in general (the toy attains it) & \sLean & \lean{Josh.PickToy.sign_vs_pick}, \lean{Josh.PickToy.sign_lt_pick}, \lean{Josh.PickToy.distinct_answers_typical}, \lean{Josh.PickToy.pick_typical}, \lean{Josh.PickToy.sign_label_eq}, \lean{Josh.PickToy.pick_label_eq}, \lean{Josh.UnionToy.union_tight} \\
 Step 3 of Theorem~2 for a signer that may reply with any of $n$ outcomes: the puzzle term becomes $n\,(Q_c+1)\,\alpha$ & \sLean & \lean{Script.Construction.ForgerBound.step3_pick} \\
 That the real locks attain $N\alpha$ (a lower bound needs disjoint sets of challenges, each of chance at least $p$); a bound for a whole picking strategy & \sOpen & the general lower bound is \lean{Script.Construction.pick_ge_of_disjoint}; a statement for the real locks is to write \\
-For the plan priced here, $N/\theta+1/(N\alpha)\ge2/\sqrt{\theta\alpha}$ and the least value is reached; a cap on $N$ below the plan's own choice costs more & \sLean, \sScript & \lean{Josh.pair_cost_ge}, \lean{Josh.pair_cost_at_opt}, \lean{Josh.pair_cost_isLeast}, \lean{Josh.pair_cost_cap}; \lean{scripts.a6_5_amgm}, \lean{scripts.a6_10_cap} \\
+For the plan priced here and fixed $\theta,\alpha>0$, $N/\theta+1/(N\alpha)$ attains its minimum $2/\sqrt{\theta\alpha}$ over positive real $N$; a cap on $N$ below the plan's own choice costs more & \sLean, \sScript & \lean{Josh.pair_cost_ge}, \lean{Josh.pair_cost_at_opt}, \lean{Josh.pair_cost_isLeast}, \lean{Josh.pair_cost_cap}; \lean{scripts.a6_5_amgm}, \lean{scripts.a6_10_cap} \\
 That the plan priced here costs $N/\theta+1/(N\alpha)$ with $N\alpha$, an upper bound, as its chance per try (the reading of the game; whether the real locks reach $N\alpha$ is open); Josh's two-sided count is open in Lean & \sHand, \sOpen & reading by hand \\
-When the $N$ answers pass on the same set of challenges, the union has probability $\alpha$, so the real chance per try can be lower than $N\alpha$ and the cost higher & \sHand & reading by hand \\
-Costs $2^{54.73}$, $2^{62.73}$ (tags) and $2^{56.94}$, $2^{64.94}$ (pins) for the plan priced here, within 1.94 bits of Josh's $2^{55}$ and $2^{64}$ (two estimates of different strategies; success about 0.6, a calibration under the plan's trial model) & \sScript & \lean{scripts.a6_6_tags_cost}, \lean{scripts.a6_7_pins_cost}, \lean{scripts.a6_8_right_size} \\
+When the $N$ answers pass on the same set of challenges, the union has probability at most $\alpha$ (exactly $\alpha$ when the common set has probability $\alpha$), so the real chance per try can be lower than $N\alpha$ and the cost higher & \sHand & reading by hand \\
+Costs $2^{54.73}$, $2^{62.73}$ (tags) and $2^{56.94}$, $2^{64.94}$ (pins) for the plan priced here, within 1.94 bits of Josh's $2^{55}$ and $2^{64}$ (two estimates of different strategies; a budget with success chance about 0.6, a calibration under the plan's trial model) & \sScript & \lean{scripts.a6_6_tags_cost}, \lean{scripts.a6_7_pins_cost}, \lean{scripts.a6_8_right_size} \\
 About 6 passing answers: $\log_26=2.6$ bits, $2^{80}/6$; $e^{-6}=1/403$ & \sScript & \lean{scripts.a6_14_six} \\
 Loss $\log_2(6M)$ over $M$ payment variants (a bound for every picker is open) & \sHand, \sOpen & arithmetic by hand \\
 Binding the payment limits the variants $M$; drawing the nonce on the KEY moves the randomness; the searcher still chooses among the passing answers for that payment, and the guarantee to build is a KEY rule on which passing answer it opens; the nonce space governs the nonce term, the number of rounds exposed governs the menu ($T\alpha$) & \sHand, \sOpen & reading by hand; the KEY-side rule is still a design \\
@@ -791,9 +791,9 @@ $2^{-143.0}$ & $513\cdot2^{-152}$: the hash term per hash query of the lock with
 1,700 & scalars compared per level, V2's \texttt{pqv\_derive} against the Lean 64-byte model, 64 vaults at levels 64, 72, 80, 88, run once & \texttt{key113\_conformance.log} (a log of the run) \\
 1,585 & scalars compared per level, V1's \texttt{pqv\_derive} against the Lean model, levels 80 and 88, at \texttt{09174b0} and at \texttt{991c95c} & \lean{keyharness.conformance_09174b0}, \lean{keyharness.conformance_991c95c} \\
 27.46, 35.46, 31.79, 39.79 & $\log_2(1/\theta)$: honest tries of the lock with tags and the lock with pins, levels 80 and 88 (simulated inputs) & \lean{scripts.a6_3_tries} \\
-54.73, 62.73; 56.94, 64.94 & $1+(\log_2\tfrac1\theta-\log_2\alpha)/2$: the least cost of the plan priced here, success about 0.6 (a calibration under the plan's trial model, $N\alpha$ per try), one plan & \lean{scripts.a6_6_tags_cost}, \lean{scripts.a6_7_pins_cost} \\
+54.73, 62.73; 56.94, 64.94 & $1+(\log_2\tfrac1\theta-\log_2\alpha)/2$: the least cost of the plan priced here as a budget with success chance about 0.6 (a calibration under the plan's trial model, $N\alpha$ per try), one plan & \lean{scripts.a6_6_tags_cost}, \lean{scripts.a6_7_pins_cost} \\
 $-0.27$, $-1.27$, $+1.94$, $+0.94$ & these costs minus Josh's 55 and 64; at most 1.94 bits in absolute value & \lean{scripts.a6_8_right_size} \\
-54.47 & the plan priced here for tags at level 80 at success chance $0.5$ (a calibration under the same model) & by hand (recomputed by the content check) \\
+54.47 & the plan priced here for tags at level 80 as a budget for success chance $0.5$ (a calibration under the same model) & by hand (recomputed by the content check) \\
 2.585; 77.41; 403 & $\log_26$; $79.999-\log_26$; $e^6$ & \lean{scripts.a6_14_six} \\
 30.05, 38.05; about $2^{24}$ & $\log_2(6/\theta)$ at levels 80 and 88, tags: the size of Josh's room; the nonce term with a room of $2^{30}$ nonces and about $2^{27.5}$ rounds & by hand (recomputed by the content check) \\
 7.86, 3.86 & the paper's Remark~3 gain at levels 80 and 88, lock with tags (about 7.9 and 3.9 in the paper) & \lean{scripts.remark3_bits} \\
