@@ -1,0 +1,32 @@
+favilla-key b69cae1249fe6505a8711c89ca144e9fe6239917 (C:\Users\Axel\PycharmProjects\PQSB-ext\favilla-key)
+  sha256 8aece01747b076a4ecf2f9c0dbd1e13ad42118dcd285a7d6868240a98f8fa74f  g0/src/pqv.c
+  sha256 0108af80bec4d113a163c27e531a2fc8cfb43aeb83b4228c2a4321468f6a46eb  g0/src/pqv.h
+  sha256 788ec08ef37aba23fe1982fb4317772b928cc5ea7341f877d2bea933da668a08  g0/src/pqv_glue.inc
+  sha256 c76d792a80314ab853f3b1494b5d39d24c5d132eb81af9a594fca4ec88fccc92  harness/pqsb_split/phone.py
+  driver: driver_strong.c, built by keyharness/build_strong.sh (sanitizers address,undefined, pqv.c unchanged)
+PASS strong.f1_nonce_keyed   [run: pqv.c 608-613 (pqv_nonce), 294 (nkey from the strong root), 291 (strong label); python recomputation]
+     nonce dd478a643986bfca1090c28eb11bde6fe1aeaa7973d4b2cceca5d94bebb3f8a6
+PASS strong.f1_nonce_binds_payment_and_coin   [run: pqv.c 602-607 (pqv_appr_hash), 620-622 (strong_req), glue 194-196, 204; 0 collisions over every byte of the outputs, prev txid, vout, amount]
+     61 approvals through op 3 and 160 hashes through pqv_appr_hash, all different
+PASS strong.f1_nonce_per_seed   [run: pqv.c 291-294, 608-613; two seeds, two indexes, two levels, strong vs ordinary label]
+     seed, index and level each change the nonce; nonce key of the ordinary label is zero
+PASS strong.derive_same_algorithm_other_label   [run: pqv.c 282-334 (pqv_derive_kind: strong only swaps the root label and adds the nkey draw); git diff 991c95c b69cae1]
+     the ordinary and the strong vault of the same words, index 3, level 0xD0: all 113 secrets equal an independent Python derivation under their own label
+PASS strong.f2_approval_before_nonce   [run: glue 251-259 (op 5), 255-257; pqv.c 614-638; hmac_sha512 calls counted]
+     unapproved: rc 0x8B with 229 hmacs (derive alone 229) for right and wrong nonce; approved: right nonce -> pqv_spend (0x84), wrong -> 0x8A
+PASS strong.f3_nonce_last_value_zero   [run: pqv.c 549-552, 567, 614-638 (strong_req, strong_check); glue 255-257; change before the nonce accepted]
+     refusals {'wrong_nonce': '0x8a', 'nonce_moved_first': '0x83', 'nonce_value_1': '0x83', 'nonce_script_6a21': '0x8a', 'nonce_short_6a14': '0x8a', 'nonce_alone': '0x8a', 'no_nonce': '0x8a', 'nonce_twice': '0x83', 'nonce_then_change': '0x83', 'change_unapproved': '0x8b', 'recipient_value_changed': '0x8b'}; opened with change: 0x0
+PASS strong.f5_one_approval_one_opening   [run: glue 157-212 (op 3: 176, 196-201), 235-243, 266-272; pqv.c 701-705, 736]
+     second approvals (outputs, coin, amount, change) -> 0xC4; open twice -> same 1705 bytes; other request -> 0x86; records (1, 1)
+PASS strong.f4_counter_room   [run: pqv.c 598-601 (pqv_room), 635-636 (the room test), 564 (the timelock range), glue 257]
+     level 64: pqv_room = 16903 = counter 1..1, locktime offset 0..16902 at the last counter; level 72: pqv_room = 4327081 = counter 1..1, locktime offset 0..4327080 at the last counter; level 80: pqv_room = 1107732586 = counter 1..3, locktime offset 0..33990761 at the last counter; level 88: pqv_room = 283579541914 = counter 1..529, locktime offset 0..111700377 at the last counter
+PASS strong.f4_counter_in_digest   [run: pqv.c 580-595 (digest: nSequence line 591, hashSequence 667, nLockTime 593, hashOutputs 592, 668), 731 (co-signature on z[H])]
+     co-signatures verify under phone.py's BIP 143 digest of their own request (seq 1 and 2); each fails under the other request's digest
+PASS strong.f6_verdict_matches_coarse_only_decision   [run: pqv.c 672-698 (the verdict of pqv_spend), 367-383 (pqv_coarse_test), 385-394; phone.py 247-266, 441-448]
+     2177 requests on 1500 random transactions (552 with every position passing): accepted 25, UNDECIDED 1550, PINS 602, all equal to phone.py; pqv_coarse_test = coarse_test on 1600 edge cases
+PASS strong.f6_verdict_independent_of_hidden_bits   [run: pqv.c 678-679 (only pqv_coarse of s is read), 721-727 (exact test, key_of); secrets redrawn below bit 204, zeros and ones included]
+     208 redraws (low 204 bits all 0, all 1, random) of every secret: every verdict unchanged, 48 of them openings (rc 0) with the real exact test
+PASS strong.f6_zero_bucket_undecided   [run: pqv.c 385-394 (pqv_coarse_zero), 679 (undecided), 725-727 (key_of zero); phone.py 260-266, 442]
+     pqv_coarse_zero right on 2160 constructed cases (both keys, both ends of the bucket, neighbours); in a transaction found after 3155 tries position 3 (e=+1) holding s = 2 e z1: UNDECIDED, the buckets above and below pass the coarse stage (rc 0, 0: opened)
+PASS strong.sources_b69cae1   [run: sha256 of the four files, git HEAD, the constants of pqv.h]
+     pqv.c, pqv.h, pqv_glue.inc and phone.py hash as at b69cae1

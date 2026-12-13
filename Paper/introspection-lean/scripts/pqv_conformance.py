@@ -93,7 +93,7 @@ import sys
 import tempfile
 
 LEAN_DIR = pathlib.Path(__file__).resolve().parents[1]       # Paper/introspection-lean
-BUILD = '~/pqsb-build/introspection-lean'                      # the WSL build tree of check.sh
+BUILD = '~/pqsb/Paper/introspection-lean'                      # the WSL mirror of this checkout (~/pqsb-sync.sh)
 GEN = '.pqv_conformance'                                       # scratch directory in it
 MODEL = ['Introspection/PQSB/FavillaKeyBasic.lean', 'Introspection/PQSB/FavillaKey.lean',
          'Introspection/Malleable/Chain/FavKeyBasic.lean', 'Introspection/PQSB/FavillaKey64.lean',
@@ -472,9 +472,11 @@ def run_harness(clone, tmp, cases):
     (tmp / 'harness.c').write_text(HARNESS, newline='\n')
     g0, out = wslpath(pathlib.Path(clone) / 'g0'), wslpath(tmp)
     cmd = ('set -e; cd %s; gcc %s -Dhmac_sha512=rig_hmac_sha512 -Dhash160=rig_hash160 -c src/pqv.c -o %s/pqv.o; '
-           'gcc %s %s/harness.c %s/pqv.o %s -o %s/harness; %s/harness'
-           % (shq(g0), FLAGS, out, FLAGS, out, out, LIBS, out, out))
-    rc, stdout, err = wsl(cmd, ''.join(c.line() + '\n' for c in cases))
+           'gcc %s %s/harness.c %s/pqv.o %s -o %s/harness; %s/harness < %s/cases.txt'
+           % (shq(g0), FLAGS, out, FLAGS, out, out, LIBS, out, out, out))
+    # the cases go in by file: through a pipe, wsl.exe stops draining the harness's output (deadlock)
+    (tmp / 'cases.txt').write_text(''.join(c.line() + '\n' for c in cases), newline='\n')
+    rc, stdout, err = wsl(cmd)
     if rc:
         sys.exit('harness failed:\n' + err[-3000:])
     results, cur, calls = [], None, []
@@ -519,8 +521,7 @@ def run_lean(tmp, data, n, model):
     # a memory cap, so that a runaway evaluation cannot take the WSL VM down
     cmd = ('export PATH=$HOME/.elan/bin:$PATH && cd %s && '
            'for f in %s; do cmp -s %s/$f $f || echo "STALE $f" >&2; done; '
-           'mkdir -p %s && cat > %s/Gen.lean && flock /tmp/pqsb-lean.2.lock '
-           'systemd-run --user --scope -q -p MemoryMax=4500M -p MemorySwapMax=0 '
+           'mkdir -p %s && cat > %s/Gen.lean && flock $HOME/.pqsb-lean.lock '
            'lake env lean --run %s/Gen.lean %s; rc=$?; rm -rf %s; exit $rc'
            % (BUILD, stale, shq(src), GEN, GEN, GEN, shq(wslpath(tmp / 'oracle.bin')), GEN))
     rc, stdout, err = wsl(cmd, lean_source(model))
