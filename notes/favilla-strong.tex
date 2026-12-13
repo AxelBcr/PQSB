@@ -1,0 +1,406 @@
+% favilla-strong.tex: answer to question 1 of Josh's comment of 10 December 2026 on EspressoSystems/PQSB issue 7 (the strong vault).
+% Layout: that of favilla-split.tex.
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,left=2.4cm,right=2.4cm,top=2.3cm,bottom=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage{booktabs,tabularx,array,xltabular}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{tcolorbox}
+\usepackage[font=small,labelfont=bf,labelsep=period,skip=8pt]{caption}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{xstring}
+\usepackage{xspace}
+\usepackage[colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+% this PC's LaTeX format predates the tagging hooks that its tabularx calls
+\providecommand{\SuspendTagging}[1]{}
+\providecommand{\ResumeTagging}[1]{}
+
+\definecolor{rulegray}{gray}{0.78}
+\definecolor{soft}{gray}{0.38}
+\definecolor{okgreen}{HTML}{009E73}
+
+% breathing space: loose lines, a gap between paragraphs, a rule under every section title
+\linespread{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlength{\emergencystretch}{2em}
+\setlist{itemsep=0.35em,topsep=0.35em,leftmargin=1.4em}
+\titleformat{\section}{\keep{12\baselineskip}\Large\bfseries}{\thesection}{0.7em}{}[{\vspace{0.35em}\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{2.4em}{1em}
+\titleformat{\subsection}{\keep{6\baselineskip}\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.5em}{0.5em}
+\renewcommand{\arraystretch}{1.3}
+
+% Page breaks as late as possible: \keep reserves space like needspace.sty but without its -100 penalty,
+% which pulled every break up to the next heading; the topskip stretch never shows under \raggedbottom.
+\makeatletter
+\newcommand{\keep}[1]{\begingroup\setlength{\dimen@}{#1}\vskip\z@\@plus\dimen@\penalty\z@\vskip\z@\@plus-\dimen@
+  \vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
+\@secpenalty=\z@
+\makeatother
+\raggedbottom
+\setlength{\topskip}{11pt plus 0.4\textheight}
+
+\newcommand{\lead}[1]{{\color{soft}\itshape #1}\par}
+\newcommand{\answer}[1]{\par\smallskip\noindent{\bfseries #1}\par\smallskip}
+\newcommand{\tsm}{\small\renewcommand{\arraystretch}{1.2}}
+\newtcolorbox{result}{colback=okgreen!5,colframe=okgreen,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=10pt,right=10pt,top=7pt,bottom=7pt,before skip=1em,after skip=1em}
+
+\DeclareUrlCommand\lean{\urlstyle{tt}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+
+% status words: the word carries the meaning, the colour only helps the eye
+\definecolor{stlean}{HTML}{00785C}
+\definecolor{stscript}{HTML}{0060A0}
+\definecolor{stpaper}{gray}{0.35}
+\definecolor{sthand}{HTML}{9A5B00}
+\definecolor{stopen}{HTML}{B3410A}
+\newcommand{\sLean}{\leavevmode{\bfseries\color{stlean}Lean}\xspace}
+\newcommand{\sScript}{\leavevmode{\bfseries\color{stscript}script}\xspace}
+\newcommand{\sRun}{\leavevmode{\bfseries\color{stscript}run}\xspace}
+\newcommand{\sPaper}{\leavevmode{\bfseries\color{stpaper}paper}\xspace}
+\newcommand{\sHand}{\leavevmode{\bfseries\color{sthand}by hand}\xspace}
+\newcommand{\sOpen}{\leavevmode{\bfseries\color{stopen}open}\xspace}
+
+\newcommand{\proofsha}{c34efa4df9593b4121983bd3b0f28477ffffe8a7}
+\newcommand{\proofshort}{\StrLeft{\proofsha}{7}}
+\newcommand{\splitsha}{88ec65111caee7426c2f2a368142f4f3a18c01c5}
+\newcommand{\repo}{https://github.com/AxelBcr/PQSB/blob/\proofsha}
+\newcommand{\lb}{\repo/Paper/introspection-lean}
+\newcommand{\lf}[1]{\href{\lb/Introspection/#1}{\nolinkurl{#1}}}
+\newcommand{\lfl}[2]{\href{\lb/Introspection/#1\#L#2}{\nolinkurl{#1}:#2}}
+\newcommand{\arf}[1]{\href{\repo/autoresearch/#1}{\nolinkurl{autoresearch/#1}}}
+\newcommand{\nfk}{https://github.com/AxelBcr/PQSB/blob/\splitsha/notes}
+\newcommand{\fkn}{https://github.com/Favilla-Pty-Ltd/favilla-key/blob/b69cae1249fe6505a8711c89ca144e9fe6239917}
+\newcommand{\pn}[2]{\href{\fkn/g0/src/pqv.c\#L#1}{#2}}
+\newcommand{\gn}[2]{\href{\fkn/g0/src/pqv_glue.inc\#L#1}{#2}}
+\newcommand{\jdoc}[1]{\href{\fkn/docs/PQSB_SPLIT.md}{#1}}
+\newcommand{\jc}[2]{\href{https://github.com/EspressoSystems/PQSB/issues/7\#issuecomment-#1}{#2}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries The strong vault}\\[0.5em]
+{\large One keyed value per payment and a counter: Theorem~2 for that signer}\\[1em]
+Axel Bouchaud-Roche\qquad December 2026\qquad Note for \href{https://github.com/EspressoSystems/PQSB/issues/7}{EspressoSystems/PQSB, issue 7}
+\end{center}
+
+\vspace{1.2em}
+
+On 10 December (\jc{7586013966}{comment}) Josh described the strong vault of the Favilla KEY and asked three questions. This note answers the first: does one keyed value per payment, with the rounds counted in \texttt{nSequence} and \texttt{nLockTime}, put the strong vault outside Theorem~2 of the paper in a way that matters? It gives the answer and the Lean statement (Section~\ref{sec:salt}), the condition that statement needs (Section~\ref{sec:public}), and what the KEY's code does at \texttt{b69cae1}, the commit with the changes of 12 December (Section~\ref{sec:key}). Section~\ref{sec:checked} lists every claim with its status, Appendix~\ref{app:lean} the Lean names and Appendix~\ref{app:numbers} the numbers.
+
+%==================================================================================================================
+\section{Scope and names}\label{sec:scope}
+
+\lead{The question, the code behind the answer, and the status words.}
+
+\subsection{The question}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}rL{4.2cm}Yr@{}}
+\toprule
+& Question & Answer in one line & Sec. \\
+\midrule
+1 & One keyed value per payment plus a counter: outside Theorem~2 in a way that matters? & Theorem~2 does not apply as written. A new statement in Lean covers this signer against an outsider: the puzzle term is unchanged and the nonce term falls to $Q_c/2^{256}$, given that every verdict of the KEY is a function of public data, which holds at \texttt{b69cae1}. & \ref{sec:salt}, \ref{sec:public} \\
+\bottomrule
+\end{tabularx}
+\caption{Josh's question 1 of 10 December. His questions 2 (a rule on which passing answer the KEY opens) and 3 (what a proof of the outsourced search needs) were answered by aster2024 on 10 and 11 December (\jc{7587427951}{comment}, \jc{7624808356}{comment}).}
+\label{tab:questions}
+\end{table}
+
+\subsection{The code}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{3.3cm}Y@{}}
+\toprule
+What & Where, and the commit \\
+\midrule
+Lean proofs, checks & branch \texttt{strong-vault} of \href{https://github.com/AxelBcr/PQSB}{\texttt{AxelBcr/PQSB}}, commit \href{https://github.com/AxelBcr/PQSB/tree/\proofsha}{\texttt{\proofshort}}, from \texttt{autoresearch/\allowbreak josh-answers-2026-12-09} at \texttt{5acb592}, the proofs of the earlier notes \\
+The KEY & favilla-key at \texttt{b69cae1} (12 December): \texttt{g0/src/pqv.c}, \texttt{pqv.h}, \texttt{pqv\_glue.inc}, and \texttt{harness/\allowbreak pqsb\_split/\allowbreak phone.py}. Run in a C driver that links \texttt{pqv.c} and \texttt{pqv\_glue.inc} unchanged (\arf{keyharness/driver_strong.c}) \\
+Earlier note & \href{\nfk/favilla-split.pdf}{favilla-split.pdf} at \texttt{88ec651}: Theorem~2 at a fresh 32-byte nonce per round, and the searcher that picks \\
+\bottomrule
+\end{tabularx}
+\caption{The code behind this note.}
+\label{tab:commits}
+\end{table}
+
+\subsection{The setting}\label{sec:setting}
+
+\begin{itemize}
+\item Classical forgers, in the random-oracle model; one signing request; the forger is an outsider that names the payment of that request and sees the spend (the attacker of Theorem~2 and of Remark~3).
+\item The strong vault as Josh's document (\jdoc{sections~13.2, 13.3 and 13.7}) and the code at \texttt{b69cae1} describe it: the owner approves the payment on the KEY first (one approval per vault); the KEY gives the value $\sigma$, the first 32 bytes of HMAC-SHA512 under a key \texttt{nkey} derived from the words, over the vault's program and the hash of the approved outputs and coin; $\sigma$ is the last output (\texttt{6a20}, value 0); the search counts its rounds in \texttt{nSequence} and \texttt{nLockTime} inside a room that the KEY enforces.
+\item A searcher that picks among the passing answers is outside this note: Theorem~2 and the statement here have a signer that returns the first passing round.
+\end{itemize}
+
+\subsection{Words and status words}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}Y@{}}
+\toprule
+Word & Meaning \\
+\midrule
+round & one attempt of the signer: one counter value, the transaction it gives, the test whether it passes the lock \\
+$\sigma$ & the keyed value of one payment, 32 bytes: the salt of the statement \\
+counter & the position of a round in the room, read from \texttt{nSequence} and \texttt{nLockTime} \\
+$T$ & the number of rounds: at most the size of the room, $1{,}107{,}732{,}586$ at level 80 \\
+label & what the challenge of a round is computed from: the payment, $\sigma$ and the counter \\
+$Q_c$ & the forger's challenge queries: the transactions it tries \\
+$\alpha$ & Lean's bound on the chance that one transaction the forger tries is a forgery: the puzzle term \\
+verdict & the KEY's answer to a request: open, or one of its refusal codes \\
+\bottomrule
+\end{tabularx}
+\caption{The words of this note.}
+\label{tab:words}
+\end{table}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}Y@{}}
+\toprule
+Status & Meaning \\
+\midrule
+\sLean & A theorem of the branch (Appendix~\ref{app:lean}). \texttt{\#print axioms} lists only \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound} for it. \\
+\sRun & A check that runs the KEY's own C code, \texttt{pqv.c} and \texttt{pqv\_glue.inc} byte for byte as published at \texttt{b69cae1}, in a driver; the check ids are in \arf{checks_strong.py}, the output in \arf{keyharness/strong_b69cae1.log}. \\
+\sHand & Algebra, arithmetic or a reading of the source done by hand, which a reader can redo. \\
+\sOpen & A claim that waits for a proof or a check. \\
+\bottomrule
+\end{tabularx}
+\caption{The status words. A row may carry two.}
+\label{tab:status}
+\end{table}
+
+%==================================================================================================================
+\section{One value per payment}\label{sec:salt}
+
+\lead{Why Theorem~2 does not apply as written, and the statement that replaces it.}
+
+\answer{Against an outsider, one unpredictable 32-byte value per payment plus distinct counters is enough. Lean proves the bound of Theorem~2 for that signer, with the same puzzle term and the nonce term $Q_c/2^{256}$, under one added condition (Section~\ref{sec:public}). The keyed HMAC is taken as a uniform value.}
+
+\subsection{Why Theorem~2 does not apply as written}
+
+\begin{itemize}
+\item Theorem~2 draws a fresh uniform nonce for every round. Step~1 of its proof replaces the challenges of the signer's rounds by fresh ones, and pays for the event that the forger queries the label of a round other than the one released.
+\item With one $\sigma$ per payment that event is certain once the spend is public: the forger reads $\sigma$ in the last output and recomputes the label of every earlier counter. So Step~1, and with it Theorem~2, does not cover the strong vault (\sHand; aster2024 made the same point on 10 December).
+\item The new proof keeps the challenges of all rounds in place after the reply: a failed round answers the forger with the challenge it failed at. Step~1 then pays only for a label of the request queried before the request, which needs $\sigma$. Step~2 must reproduce the failed challenges, which needs the condition of Section~\ref{sec:public}. Step~3 is that of Theorem~2.
+\end{itemize}
+
+\subsection{The statement}
+
+\begin{result}
+Take Construction~2 of the paper with a signer whose round $j$ uses the label $(m,\sigma,e_j)$, with one $\sigma$ drawn uniformly from $2^{256}$ values after the payment $m$ is fixed and distinct counters $e_j$, and that returns the first round that passes. Let the search be simulatable with loss $\Gamma$, let $\alpha$ be the forger's bound of the lock, and let every verdict be a function of the public key and the challenge (\texttt{PublicPass}). A classical forger that makes $Q_c$ challenge queries and one signing request wins with probability at most
+\[
+\Gamma\,\mathrm{Adv}(B_1)+\mathrm{Adv}(B_2)+\frac{Q_c}{2^{256}}+(Q_c+1)\,\alpha .
+\]
+\end{result}
+
+\begin{itemize}
+\item \textbf{The names.} \lean{Script.Construction.unforgeable_salted} for any set of values, \lean{Script.Construction.unforgeable_salted_nonce32} at 32 bytes, and \lean{Script.Construction.unforgeable_salted_exists} with the two base adversaries quantified, as Theorem~2 states them. $B_1$ and $B_2$ are base adversaries against the hash layer, as in Theorem~2.
+\item \textbf{The nonce term} is the attacker of Remark~3: a transaction prepared before the request carries a label with $\sigma$, and the forger meets $\sigma$ only by guessing it (\lean{Script.preHit_salt_le}). Distinct counters give distinct labels, so the term has no collision part, and the room does not enter it.
+\item \textbf{Against Theorem~2.} For any number of rounds $T\ge1$ the new term is at most that of Theorem~2 (\lean{Script.salt_term_le}). Table~\ref{tab:terms} gives both at the KEY's rooms.
+\end{itemize}
+
+\begin{table}[H]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}L{3.2cm}CCC@{}}
+\toprule
+Level, room $T$ & Theorem~2, $(Q_cT+T(T-1)/2)/2^{256}$ & This statement, $Q_c/2^{256}$ & Puzzle term, $(Q_c+1)\,\alpha$ \\
+\midrule
+80, $T\approx2^{30.04}$ & $2^{-161.96}$ & $2^{-192}$ & $2^{-16.0}$ \\
+88, $T\approx2^{38.04}$ & $2^{-153.96}$ & $2^{-192}$ & $2^{-24.0}$ \\
+\bottomrule
+\end{tabularx}
+\caption{The terms at $Q_c=2^{64}$, lock with tags ($\alpha\le2^{-79.999}$ and $2^{-87.999}$), with $T$ the KEY's room (\texttt{pqv\_room}: 1,107,732,586 and 283,579,541,914). The puzzle term is the largest; the nonce terms of both statements are far below it.}
+\label{tab:terms}
+\end{table}
+
+\subsection{From the keyed HMAC to a uniform value}
+
+The statement draws $\sigma$ uniformly. In the random-oracle model of the earlier notes, where HMAC-SHA512 is a random oracle, $\sigma$ is the oracle's answer at \texttt{nkey} and the message \texttt{FVN2}, program, approval hash (\pn{608-L613}{\texttt{pqv\_nonce}, lines 608--613}). The KEY computes it only for the approved payment and once per vault (Section~\ref{sec:key}), so it is one fresh answer unless the forger queries the oracle at \texttt{nkey}. \texttt{nkey} is the oracle's answer for the strong root and the tag \texttt{nkey} (\pn{294}{line 294}), and the root its answer for the label \texttt{Favilla PQSB strong v1} and the 64-byte seed (\pn{291}{line 291}). The forger meets $\sigma$ early by guessing the words ($Q\kappa$, the seed term of the at-rest bound), the root ($Q\,2^{-512}$) or \texttt{nkey} ($Q\,2^{-256}$). This step is \sHand; Lean draws $\sigma$ uniformly.
+
+%==================================================================================================================
+\section{The condition: a public verdict}\label{sec:public}
+
+\lead{The new Step~2 needs the failed rounds to depend on public data only. The KEY meets that since 12 December.}
+
+\answer{The statement needs \texttt{PublicPass}: whether a round passes is a function of the public key and the challenge. At \texttt{b69cae1} the KEY decides on the coarse values and the request alone, and the model gives the forger the coarse values, so the condition holds for the KEY. A signer that decides with the full scalars is outside the statement.}
+
+\begin{itemize}
+\item \textbf{Why it is needed.} After the spend the forger knows $\sigma$, so it knows which counters failed. If the verdict depended on the hidden low 204 bits of a scalar, each failure would tell the forger something about them, and the reduction $B_1$, which holds no scalar, could not reproduce the failures. With a public verdict $B_1$ finds the first passing round from the challenges themselves (\lean{Script.Construction.rounds_dominated_pass}).
+\item \textbf{The definition} (\lean{Script.Construction.PublicPass}): for every key in the support of key generation, the search succeeds at a challenge exactly when a public function of the public key and the challenge says so.
+\item \textbf{The KEY.} \texttt{pqv\_spend} reads only \texttt{pqv\_coarse} of each scalar before its verdict, and since 12 December treats a bucket that may hold a zero opening key as undecided (\pn{672-L698}{lines 672--698}; aster2024's third point of 11 December). The run of Section~\ref{sec:key} confirms it (\sRun). The forger of the at-rest theorems of the KEY receives the coarse values ($s\gg204$), so they count as public.
+\item \textbf{The builder's signer} decides with the full scalars (it tests each challenge against the scalar of the entry). A salted form of that signer is outside this statement (\sHand).
+\item \textbf{In Lean} \texttt{PublicPass} is a hypothesis. A proof that the KEY's model of the lock with tags meets it belongs to the KEY in flight at 113 commitments, which is open (Section~\ref{sec:open}).
+\end{itemize}
+
+%==================================================================================================================
+\section{The KEY at b69cae1}\label{sec:key}
+
+\lead{What the statement assumes of the KEY, checked by running its code.}
+
+\answer{Every fact of Table~\ref{tab:run} holds at \texttt{b69cae1}: the nonce binds the payment and the coin, the approval is looked up before the nonce, one approval and one opening per vault, distinct counters in the room, and verdicts that depend on the coarse values and the request only.}
+
+\begin{table}[htbp]
+\centering\tsm
+\begin{tabularx}{\linewidth}{@{}rL{4.6cm}Y@{}}
+\toprule
+& Fact & What the run found \\
+\midrule
+F1 & $\sigma$ is a keyed hash of the program, every output byte and the coin (txid, vout, amount) & 61 approved payments and 160 direct hashes, no two equal; an independent Python recomputation agrees; two seeds, indexes or levels give different values \\
+F2 & The approval comes before the nonce & An unapproved payment gets 0x8B with a right or a wrong $\sigma$, and the KEY makes no HMAC call for its nonce (229 calls, as for the derivation alone) \\
+F3 & $\sigma$ is the last output, \texttt{6a20}, value 0 & A wrong, moved, repeated, short or valued nonce output is refused; change before it opens when approved \\
+F4 & Distinct counters in the room & The first and last positions of the room pass, the next is refused (0x89); each counter gives its own signed digest \\
+F5 & One approval, one opening & A second approval is refused (0xC4); the same request opens to the same 1,705 bytes; another is refused (0x86) \\
+F6 & A public verdict & 2,177 requests agree with \texttt{phone.py}'s coarse-only decision; 208 redraws of the low 204 bits change no verdict; a forced $s=2ez_1$ is undecided \\
+F7 & The strong derivation & The ordinary derivation under the label \texttt{Favilla PQSB strong v1}, plus the \texttt{nkey} draw; both match an independent derivation \\
+\bottomrule
+\end{tabularx}
+\caption{The run at \texttt{b69cae1} (\sRun, all 13 checks pass; the check ids are in Section~\ref{sec:checked}). The spend opened at the test level 64; at levels 72, 80 and 88 the room and the gates ran.}
+\label{tab:run}
+\end{table}
+
+The derivation of both lock kinds also still agrees with the Lean model of the KEY: \texttt{pqv\_derive} at \texttt{b69cae1} is a wrapper over \texttt{pqv\_derive\_kind} with an unchanged body, and the conformance runs compare 1,506 scalars per level for the lock with pins and 2,152 for the lock with tags (\arf{keyharness/pqv_conformance_b69cae1.log}, \arf{keyharness/key113_conformance_b69cae1.log}).
+
+Three small points from the run:
+\begin{itemize}
+\item The glue accepts a strong vault at any level with tags (64 and 72 too); Josh's section~13.2 names 80 and 88.
+\item Section~13.3 says the same payment is answered from its record; after the opening, op~3 returns 0x86 for it.
+\item The coin binding rests on the amount that the ESP32 proves to the G0, which this run takes as given.
+\end{itemize}
+
+%==================================================================================================================
+\section{What was checked}\label{sec:checked}
+
+\lead{Every claim of this note, with its status and the check behind it.}
+
+\keep{18\baselineskip}
+\subsection{The claims}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.15}
+\begin{xltabular}{\linewidth}{@{}L{6.2cm}L{2.2cm}Y@{}}
+\toprule
+Claim & Status & Check \\
+\midrule
+\endfirsthead
+\toprule
+Claim & Status & Check \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:salt}: one value per payment}} \\*
+Step~1 of Theorem~2 does not cover one $\sigma$ per payment: after the spend the labels of the failed rounds are known & \sHand & the event \texttt{bad} of \lf{Script/Step1.lean} read by hand \\
+The bound $\Gamma\,\mathrm{Adv}(B_1)+\mathrm{Adv}(B_2)+Q_c/|\Sigma|+(Q_c+1)\,\alpha$ for one uniform $\sigma$ and distinct counters, given \texttt{PublicPass}; at 32 bytes $Q_c/2^{256}$ & \sLean & \lean{Script.Construction.unforgeable_salted}, \lean{Script.Construction.unforgeable_salted_exists}, \lean{Script.Construction.unforgeable_salted_nonce32} \\
+The steps: a label of the request queried before it, at most $Q_c/|\Sigma|$; Step~2 with the failed challenges; Step~3 with every label patched & \sLean & \lean{Script.preHit_salt_le}, \lean{Script.Construction.step1_salt}, \lean{Script.Construction.step2_all}, \lean{Script.Construction.step3_all}, \lean{Script.Construction.rounds_dominated_pass} \\
+The new nonce term is at most that of Theorem~2 for $T\ge1$ & \sLean & \lean{Script.salt_term_le} \\
+The terms of Table~\ref{tab:terms} & \sHand & arithmetic on Lean's $\alpha$ and the rooms of \texttt{pqv\_room} \\
+The step from the keyed HMAC to a uniform $\sigma$ costs $Q\kappa+Q\,2^{-512}+Q\,2^{-256}$ in the random-oracle model & \sHand & reading of \texttt{pqv\_derive\_kind} and \texttt{pqv\_nonce} \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:public}: a public verdict}} \\*
+\texttt{PublicPass} is needed for Step~2 as proved & \sLean, \sHand & a hypothesis of \lean{Script.Construction.step2_all}; the reason read by hand \\
+The KEY's verdict is a function of the coarse values and the request & \sRun & \lean{strong.f6_verdict_matches_coarse_only_decision}, \lean{strong.f6_verdict_independent_of_hidden_bits}, \lean{strong.f6_zero_bucket_undecided} \\
+The builder's signer decides with the full scalars & \sHand & \texttt{poolOrd} in \lf{Compose/PoolBasic.lean} \\
+The KEY's Lean model of the lock with tags meets \texttt{PublicPass} & \sOpen & part of the KEY in flight at 113 commitments \\
+\addlinespace
+\multicolumn{3}{@{}l}{\textbf{Section~\ref{sec:key}: the KEY at \texttt{b69cae1}}} \\*
+F1: $\sigma$ binds the program, the outputs and the coin, under a key from the words & \sRun & \lean{strong.f1_nonce_keyed}, \lean{strong.f1_nonce_binds_payment_and_coin}, \lean{strong.f1_nonce_per_seed} \\
+F2: the approval is looked up before the nonce & \sRun & \lean{strong.f2_approval_before_nonce} \\
+F3: $\sigma$ is the last output, \texttt{6a20}, value 0 & \sRun & \lean{strong.f3_nonce_last_value_zero} \\
+F4: distinct counters in the room, each in the signed digest & \sRun & \lean{strong.f4_counter_room}, \lean{strong.f4_counter_in_digest} \\
+F5: one approval and one opening per vault & \sRun & \lean{strong.f5_one_approval_one_opening} \\
+F6: the verdict (the rows of Section~\ref{sec:public}) & \sRun & as above \\
+F7: the strong derivation is the ordinary one under its own label & \sRun & \lean{strong.derive_same_algorithm_other_label} \\
+The run read the published sources & \sRun & \lean{strong.sources_b69cae1} pins the four source files \\
+The derivation agrees with the Lean model of the KEY for both lock kinds & \sRun & the two conformance logs \\
+\end{xltabular}
+\endgroup
+
+\subsection{Open points}\label{sec:open}
+
+\begin{itemize}
+\item The KEY in flight for the lock with tags at 113 commitments, KEY-derived scalars: open, as in the earlier note. The statement here is the generic step of Theorem~2; its composition with the strong vault's own lock, and the proof that the KEY's model meets \texttt{PublicPass}, belong to that theorem.
+\item The keyed HMAC as a uniform value: the step of Section~\ref{sec:salt} is by hand.
+\item The label is one-to-one: the model's challenge on $(m,\sigma,e_j)$ needs the transaction's serialization of the payment, $\sigma$ and the counter to be one-to-one (by hand; open, as in the earlier note).
+\item A searcher that picks among the passing answers, and quantum forgers: outside this note (aster2024's comments of 10 and 11 December treat both under his conditions).
+\item The spend opened only at the test level 64 in the run; at levels 72, 80 and 88 the room and the gates ran. The ESP32 side (\texttt{pqv\_req.h}) and timing were left out.
+\end{itemize}
+
+%==================================================================================================================
+\appendix
+
+\section{The Lean names}\label{app:lean}
+
+\lead{File and line at the proof commit. Names are relative to the namespace \texttt{Introspection}. \texttt{\#print axioms} lists only the three standard axioms for every theorem here.}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{xltabular}{\linewidth}{@{}L{6.4cm}L{4.4cm}Y@{}}
+\toprule
+Name & File and line & Used in \\
+\midrule
+\endfirsthead
+\toprule
+Name & File and line & Used in \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\lean{Script.Construction.unforgeable} (Theorem~2) & \lfl{Script/Main.lean}{104} & \ref{sec:salt} \\
+\lean{Script.Construction.unforgeable_salted} & \lfl{Josh/Salted.lean}{167} & \ref{sec:salt} \\
+\lean{Script.Construction.unforgeable_salted_exists} & \lfl{Josh/Salted.lean}{217} & \ref{sec:salt} \\
+\lean{Script.Construction.unforgeable_salted_nonce32} & \lfl{Josh/Salted.lean}{232} & \ref{sec:salt} \\
+\lean{Script.salt_term_le} & \lfl{Josh/Salted.lean}{250} & \ref{sec:salt} \\
+\lean{Script.Construction.saltAdvantage} (the game) & \lfl{Josh/Salted.lean}{133} & \ref{sec:salt} \\
+\lean{Script.saltNonces} & \lfl{Josh/SaltedSteps.lean}{21} & \ref{sec:salt} \\
+\lean{Script.preHit_salt_le} & \lfl{Josh/SaltedSteps.lean}{45} & \ref{sec:salt} \\
+\lean{Script.Construction.PublicPass} & \lfl{Josh/SaltedSteps.lean}{71} & \ref{sec:public} \\
+\lean{Script.Construction.step1_salt} & \lfl{Josh/SaltedSteps.lean}{174} & \ref{sec:salt} \\
+\lean{Script.Construction.step3_all} & \lfl{Josh/SaltedSteps.lean}{277} & \ref{sec:salt} \\
+\lean{Script.Construction.rounds_dominated_pass} & \lfl{Josh/SaltedStep2.lean}{49} & \ref{sec:public} \\
+\lean{Script.Construction.step2_all} & \lfl{Josh/SaltedStep2.lean}{259} & \ref{sec:salt}, \ref{sec:public} \\
+\end{xltabular}
+\endgroup
+
+%==================================================================================================================
+\section{The numbers recomputed}\label{app:numbers}
+
+\lead{Each number with its conditions and where it comes from.}
+
+\begingroup\small
+\renewcommand{\arraystretch}{1.25}
+\begin{xltabular}{\linewidth}{@{}L{3.6cm}YL{3.8cm}@{}}
+\toprule
+Number & What it is, with its conditions & Check \\
+\midrule
+\endfirsthead
+\toprule
+Number & What it is, with its conditions & Check \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1,107,732,586; 283,579,541,914 & \texttt{pqv\_room} at levels 80 and 88, lock with tags: $\lceil 6/\theta\rceil$, equal to \texttt{phone.py}'s room & \lean{strong.f4_counter_room} \\
+30.04, 38.04 & $\log_2$ of those rooms & by hand (arithmetic) \\
+$2^{-161.96}$, $2^{-153.96}$ & Theorem~2's nonce term at $Q_c=2^{64}$ and $T$ the room, levels 80 and 88 & by hand (arithmetic) \\
+$2^{-192}$ & $Q_c/2^{256}$ at $Q_c=2^{64}$ & by hand (arithmetic) \\
+$2^{-16.0}$, $2^{-24.0}$ & $(Q_c+1)\,\alpha$ at $Q_c=2^{64}$ with $\alpha\le2^{-79.999}$ and $2^{-87.999}$ & by hand, on Lean's $\alpha$ \\
+229 & HMAC-SHA512 calls for the derivation of a strong vault; an unapproved payment adds none & \lean{strong.f2_approval_before_nonce} \\
+2,177; 208 & requests compared with the coarse-only decision; redraws of the low 204 bits & \lean{strong.f6_verdict_matches_coarse_only_decision}, \lean{strong.f6_verdict_independent_of_hidden_bits} \\
+1,506; 2,152 & scalars compared per level with the Lean model, lock with pins (levels 80, 88) and lock with tags (level bytes 208, 216), 10 seeds & the two conformance logs \\
+\end{xltabular}
+\endgroup
+
+\end{document}
