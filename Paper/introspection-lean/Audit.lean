@@ -575,3 +575,12 @@ import Introspection
 #print axioms Introspection.Josh.last32_links_not_disjoint
 #print axioms Introspection.Josh.read_sha256_surj
 #print axioms Introspection.Josh.last32_hits_secret
+#check @Introspection.Script.Construction.unforgeable_salted
+#print axioms Introspection.Script.Construction.unforgeable_salted
+#print axioms Introspection.Script.Construction.unforgeable_salted_exists
+#print axioms Introspection.Script.Construction.unforgeable_salted_nonce32
+#print axioms Introspection.Script.salt_term_le
+#print axioms Introspection.Script.Construction.step1_salt
+#print axioms Introspection.Script.Construction.step2_all
+#print axioms Introspection.Script.Construction.step3_all
+#print axioms Introspection.Script.Construction.rounds_dominated_pass
